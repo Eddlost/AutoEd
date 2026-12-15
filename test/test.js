@@ -30,6 +30,20 @@ test('výkop: objem a zpět/vpřed', () => {
   blizko(v, cekam, 1e4); assert.strictEqual(m.teren.dno.filter(x => x === -3000).length, 32 * 24);
   m.krokZpet(); blizko(m.teren.vykop, 0, 1); m.krokVpred(); blizko(m.teren.vykop, v, 1);
 });
+test('zásyp: vrátí původní terén a vynechá místo pod deskou', () => {
+  const m = novy(), r = { x: 0, y: 0, l: 8000, w: 8000, u: 0 }; m.vykop(r, -2000); assert.ok(m.zasyp(r, 1e6)); blizko(m.teren.vykop, 0, 1); assert.ok(m.teren.dno.every(Number.isNaN));
+  m.krokZpet(); m.kvadr('deska', { x: 0, y: 0, z: -2000, l: 4000, w: 4000, h: 250, u: 0 }); m.zasyp(r, 1e6); assert.strictEqual(m.teren.dno.filter(x => x === -2000).length, 16 * 16);
+});
+test('pasy pod deskou: objem bez překryvu, rýhy a jedno zpět', () => {
+  const m = novy(), d = m.kvadr('deska', { x: 0, y: 0, z: -1000, l: 10000, w: 8000, h: 250, u: 0 }), { pasy } = m.navrhPasu(d, 500, 800); assert.ok(m.pasy('pas', pasy));
+  blizko(m.soucty.get('pas').objem, (80 - 9 * 7) * .8); assert.strictEqual(m.teren.vyska(-4800, 0), -1800); assert.ok(m.navrhPasu(d, 500, 800).chyba);
+  const v = m.navrhPasu1('pas', d, [0, -4000], [0, 4000], 500, 800).pasy; blizko(v[0].l, 7000); m.pasy('pas', v); blizko(m.soucty.get('pas').objem, (17 + 3.5) * .8);
+  m.krokZpet(); m.krokZpet(); assert.strictEqual(m.prvky.size, 1); blizko(m.teren.vykop, 0, 1);
+});
+test('příčka do T se zkrátí k líci a po zbourání stěny se vrátí', () => {
+  const m = novy(), S = dum(m), p = m.stena('stena', [4000, 0], [4000, 6000], 0, 115, 2750, 1); assert.deepStrictEqual(m.prvky.get(p).zkrat, [300, 300]);
+  m.smaz(S[0]); assert.deepStrictEqual(m.prvky.get(p).zkrat, [0, 300]); m.krokZpet(); assert.deepStrictEqual(m.prvky.get(p).zkrat, [300, 300]);
+});
 test('smazání stěny: soused převezme roh, zpět vrátí přesný stav', () => {
   const m = novy(), S = dum(m); m.plast('izolant', S[0], true, 160); const pred = JSON.stringify(m.uloz().prvky.sort((a, b) => a.id - b.id));
   m.smaz(S[0]); assert.strictEqual(m.prvky.size, 3); assert.deepStrictEqual(m.prvky.get(S[1]).zkrat, [0, 0]);

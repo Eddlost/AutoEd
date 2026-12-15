@@ -39,5 +39,5 @@ Prvky jsou kvádry a válce. Složitější tvary (tvarovky, profily oken) budou
 ## Známá omezení
 
 - Rohy stěn se napojují jen v pravém úhlu.
-- Výkop má krok 250 mm, stěny jámy jsou svislé.
+- Výkop má krok 250 mm, stěny jámy jsou svislé. Zásyp vrací terén nejvýš po původní úroveň.
 - Chybí skutečný terén z ČÚZK, sítě, IFC a export výkresů.

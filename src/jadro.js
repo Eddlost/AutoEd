@@ -31,16 +31,27 @@
       const r = this.rohy(i, j), a = fx - i, b = fy - j;
       return (r[0] * (1 - a) + r[1] * a) * (1 - b) + (r[3] * (1 - a) + r[2] * a) * b;
     }
-    // Seznam změn [buňka, předtím, potom] pro výkop obdélníku na úroveň z
-    navrhVykopu(cx, cy, l, w, u, z) {
-      const zm = [], c = Math.cos(u), s = Math.sin(u), R = Math.hypot(l, w) / 2, k = this.krok;
+    // Buňky, jejichž střed leží v obdélníku
+    bunkyV(cx, cy, l, w, u) {
+      const B = [], c = Math.cos(u), s = Math.sin(u), R = Math.hypot(l, w) / 2, k = this.krok;
       const od = v => Math.max(0, Math.floor((v - R + this.pul) / k)), po = v => Math.min(this.n - 1, Math.floor((v + R + this.pul) / k));
       for (let j = od(cy); j <= po(cy); j++) for (let i = od(cx); i <= po(cx); i++) {
         const dx = (i + 0.5) * k - this.pul - cx, dy = (j + 0.5) * k - this.pul - cy;
         if (Math.abs(dx * c + dy * s) > l / 2 || Math.abs(-dx * s + dy * c) > w / 2) continue;
-        const o = j * this.n + i, d = this.dno[o], ted = d === d ? d : this.puvodni(o);
-        if (ted > z) zm.push([o, d, z]);
+        B.push(j * this.n + i);
       }
+      return B;
+    }
+    stred(o) { return [((o % this.n) + 0.5) * this.krok - this.pul, (((o / this.n) | 0) + 0.5) * this.krok - this.pul]; }
+    // Změny terénu jsou [buňka, předtím, potom]; NaN = původní terén
+    navrhVykopu(cx, cy, l, w, u, z) {
+      const zm = [];
+      for (const o of this.bunkyV(cx, cy, l, w, u)) { const d = this.dno[o]; if ((d === d ? d : this.puvodni(o)) > z) zm.push([o, d, z]); }
+      return zm;
+    }
+    navrhZasypu(cx, cy, l, w, u, z) {
+      const zm = [];
+      for (const o of this.bunkyV(cx, cy, l, w, u)) { const d = this.dno[o]; if (d === d && d < z) zm.push([o, d, z >= this.puvodni(o) - 1 ? NaN : z]); }
       return zm;
     }
     objemZmen(zm) {
@@ -180,6 +191,20 @@
       return S;
     }
 
+    // Leží na svislici [x, y] mezi z0 a z1 nějaké těleso?
+    obsazeno(x, y, z0, z1, filtr) {
+      const f = v => Math.floor(v / BUNKA);
+      for (let k = f(z0); k <= f(z1); k++) for (const id of this.bunky.get(this.klic(f(x), f(y), k)) || []) {
+        if (filtr && !filtr(this.prvky.get(id))) continue;
+        for (const t of this.telesa.get(id)) {
+          if (t.z - t.h / 2 > z1 - 1 || t.z + t.h / 2 < z0 + 1) continue;
+          const c = Math.cos(t.u), s = Math.sin(t.u), X = x - t.x, Y = y - t.y;
+          if (Math.abs(X * c + Y * s) < t.l / 2 + .5 && Math.abs(-X * s + Y * c) < t.w / 2 + .5) return true;
+        }
+      }
+      return false;
+    }
+
     paprsek(o, d, max) {
       const best = { t: max }, videno = new Set(), c = [0, 1, 2].map(i => Math.floor(o[i] / BUNKA));
       const kr = d.map(v => v > 0 ? 1 : -1), dt = d.map(v => Math.abs(BUNKA / v));
@@ -228,7 +253,12 @@
           if (x > 0 && y > 0) return q.t;
           if (x < 0 && y < 0) return -q.t;
         }
-        return 0;
+        if (p.rodic) return 0;
+        // Konec uvnitř kolmé starší stěny (příčka do T) se zkrátí k jejímu líci
+        const kolma = q => q.druh === 'linie' && !q.rodic && q.id !== bez && q.id < p.id && Math.abs(q.z - p.z) < 1 && Math.abs(osy(q).d[0] * d[0] + osy(q).d[1] * d[1]) < .01;
+        const X = P[0] + me.n[0] * p.t / 2, Y = P[1] + me.n[1] * p.t / 2, max = Math.min(1000, me.L);
+        let s = 0; while (s < max && this.obsazeno(X + d[0] * (s + 1), Y + d[1] * (s + 1), p.z, p.z + 50, kolma)) s++;
+        return s;
       });
     }
 
@@ -262,6 +292,37 @@
     // ---------- Stavění ----------
     cara(a, b, z) { return this.proved([{ co: 'cara', po: { id: this.dalsi++, a, b, z } }]); }
     vykop(r, z) { const zm = this.teren.navrhVykopu(r.x, r.y, r.l, r.w, r.u, z); return zm.length ? this.proved([{ co: 'teren', zmeny: zm }]) : false; }
+    // Vrátí zeminu nejvýš po původní terén; sloupce, kde už něco stojí, vynechá
+    zasyp(r, z) {
+      const zm = this.teren.navrhZasypu(r.x, r.y, r.l, r.w, r.u, z).filter(([o, d, po]) => { const [x, y] = this.teren.stred(o); return !this.obsazeno(x, y, d, po === po ? po : this.teren.puvodni(o)); });
+      return zm.length ? this.proved([{ co: 'teren', zmeny: zm }]) : false;
+    }
+
+    // ---------- Základové pasy pod deskou ----------
+    navrhPasu(deskaId, s, h) {
+      const p = this.prvky.get(deskaId); if (!p || p.druh !== 'kvadr') return { chyba: 'Miř na základovou desku' };
+      if (p.l <= 2 * s || p.w <= 2 * s) return { chyba: 'Deska je na tak široké pasy moc malá' };
+      const c = Math.cos(p.u), n = Math.sin(p.u);
+      const P = [[0, (p.w - s) / 2, p.l, s], [0, (s - p.w) / 2, p.l, s], [(p.l - s) / 2, 0, s, p.w - 2 * s], [(s - p.l) / 2, 0, s, p.w - 2 * s]]
+        .map(([x, y, l, w]) => ({ x: p.x + x * c - y * n, y: p.y + x * n + y * c, z: p.z - h, l, w, h, u: p.u }));
+      if (P.some(q => this.obsazeno(q.x, q.y, q.z, p.z))) return { chyba: 'Pod deskou už pasy jsou' };
+      return { pasy: P };
+    }
+    // Jeden pas středem po čáře a→b; konce se zkrátí k pasům, do kterých narazí
+    navrhPasu1(typ, deskaId, a, b, s, h) {
+      const p = this.prvky.get(deskaId), L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!p || L < 100) return { pasy: [] };
+      const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], uvnitr = t => this.obsazeno(a[0] + d[0] * t, a[1] + d[1] * t, p.z - h, p.z - 2, q => q.typ === typ);
+      let z = 0, k = L; while (z < L && uvnitr(z + 1)) z += 5; while (k > z && uvnitr(k - 1)) k -= 5;
+      if (k - z < 100) return { chyba: 'Tady už pas je' };
+      const m = (z + k) / 2; return { pasy: [{ x: a[0] + d[0] * m, y: a[1] + d[1] * m, z: p.z - h, l: k - z, w: s, h, u: Math.atan2(d[1], d[0]) }] };
+    }
+    pasy(typ, P) {
+      const Z = new Map(), ops = []; // rýhy se vykopou samy
+      for (const q of P) for (const z of this.teren.navrhVykopu(q.x, q.y, q.l, q.w, q.u, q.z)) Z.set(z[0], z);
+      if (Z.size) ops.push({ co: 'teren', zmeny: [...Z.values()] });
+      for (const q of P) ops.push({ co: 'prvek', po: { id: this.dalsi++, druh: 'kvadr', typ, ...q } });
+      return this.proved(ops);
+    }
     kvadr(typ, r) { return this.proved([{ co: 'prvek', po: { id: this.dalsi++, druh: 'kvadr', typ, ...r } }]) && this.dalsi - 1; }
     novaStena(typ, a, b, z, t, v, strana) {
       const p = { id: this.dalsi, druh: 'linie', typ, a, b, z, t, v, strana, zkrat: [0, 0], otvory: [], plaste: [] };
@@ -311,7 +372,9 @@
       ops.push({ co: 'prvek', pred: p });
       if (r) ops.push({ co: 'prvek', pred: r, po: { ...r, plaste: r.plaste.filter(i => i !== id) } });
       // Sousedé v rozích převezmou roh
-      if (p.druh === 'linie') for (const P of [p.a, p.b]) for (const s of this.vOkoli(P[0], P[1], p.z + 10, 900)) {
+      const okoli = new Set(); if (p.druh === 'linie') for (const P of [p.a, p.b]) for (const s of this.vOkoli(P[0], P[1], p.z + 10, 900)) okoli.add(s);
+      if (p.druh === 'linie') for (const b of this.kde.get(id)) for (const s of this.bunky.get(b)) okoli.add(s);
+      for (const s of okoli) {
         const q = this.prvky.get(s);
         if (!q || s === id || q.druh !== 'linie' || ops.some(o => o.pred && o.pred.id === s)) continue;
         const zk = this.zkraceni(q, id);

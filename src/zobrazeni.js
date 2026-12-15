@@ -30,14 +30,13 @@
   in vec3 aP; in vec4 aN; uniform mat4 uVP; out vec3 vW; out vec3 vN; flat out float vD;
   void main(){ vW=aP; vN=aN.xyz; vD=aN.w; gl_Position=uVP*vec4(aP,1.); }`;
   const FT = `#version 300 es
-  precision highp float; in vec3 vW; in vec3 vN; flat in float vD; uniform float uRez; uniform vec2 uOsy; out vec4 o; ${SVETLO}
+  precision highp float; in vec3 vW; in vec3 vN; flat in float vD; uniform float uRez; uniform float uKrok; uniform float uPruh; uniform vec2 uOsy; out vec4 o; ${SVETLO}
   void main(){ if(vW.z>uRez) discard; vec3 n=normalize(vN); vec3 b=vD>.5?vec3(.53,.40,.28):vec3(.50,.64,.36);
     if(vD>.5 && n.z<.5) b*=.86+.08*sin(vW.z*9.);
     b*=.96+.07*fract(sin(dot(floor(vW.xy*4.),vec2(12.99,78.23)))*43758.5);
     vec2 g=vec2(vW.x*uOsy.x+vW.y*uOsy.y,-vW.x*uOsy.y+vW.y*uOsy.x);
-    if(n.z>.5){ vec2 w=fwidth(g),e=abs(fract(g-.5)-.5)/w; b*=1.-.16*(1.-min(min(e.x,e.y),1.))*clamp(1.-max(w.x,w.y)*3.,0.,1.);
-      vec2 g5=g/5.,w5=fwidth(g5),e5=abs(fract(g5-.5)-.5)/w5; b*=1.-.24*(1.-min(min(e5.x,e5.y)*.7,1.))*clamp(1.-max(w5.x,w5.y)*3.,0.,1.); }
-    o=vec4(nasvit(b,n,vW),1.); }`;
+    if(n.z>.5) for(int i=0;i<3;i++){ float k=i==0?uKrok:i==1?1.:5.; vec2 q=g/k,w=fwidth(q),e=abs(fract(q-.5)-.5)/w; b*=1.-(.10+.06*float(i))*(1.-min(min(e.x,e.y)*(i==2?.7:1.),1.))*clamp(1.-max(w.x,w.y)*3.,0.,1.); }
+    o=vec4(nasvit(b,n,vW),uPruh); }`;
   const VO = `#version 300 es
   out vec2 v; void main(){ v=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(v*2.-1.,.99999,1.); }`;
   const FO = `#version 300 es
@@ -66,7 +65,7 @@
 
   class Zobrazeni {
     constructor(platno) {
-      const gl = this.gl = platno.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+      const gl = this.gl = platno.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
       if (!gl) throw new Error('Prohlížeč nemá WebGL2');
       this.platno = platno;
       this.pP = this.program(VS, FS); this.pT = this.program(VT, FT); this.pO = this.program(VO, FO);
@@ -165,14 +164,19 @@
       gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.BLEND); gl.depthMask(false); gl.useProgram(this.pO.p); gl.uniform1f(this.pO.u.uSklon, kam.sklon); gl.uniform1f(this.pO.u.uPlan, kam.plan ? 1 : 0); gl.bindVertexArray(this.prazdne); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
       const spol = u => { gl.uniformMatrix4fv(u.uVP, false, kam.vp); gl.uniform3fv(u.uOko, kam.oko); gl.uniform1f(u.uMlha, kam.plan ? 0 : 1); gl.uniform1f(u.uRez, kam.rez / 1000); };
-      gl.useProgram(this.pT.p); spol(this.pT.u); gl.uniform2f(this.pT.u.uOsy, Math.cos(kam.osy), Math.sin(kam.osy));
-      for (const d of this.dlazdice) { gl.bindVertexArray(d.vao); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
+      const teren = pruh => {
+        gl.useProgram(this.pT.p); spol(this.pT.u); gl.uniform2f(this.pT.u.uOsy, Math.cos(kam.osy), Math.sin(kam.osy)); gl.uniform1f(this.pT.u.uKrok, kam.krok / 1000); gl.uniform1f(this.pT.u.uPruh, pruh);
+        for (const d of this.dlazdice) { gl.bindVertexArray(d.vao); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
+      };
+      if (!kam.pruhledny) teren(1);
       gl.useProgram(this.pP.p); spol(this.pP.u);
       const kus = (k, duch, val) => { if (!k.n) return; gl.uniform1f(this.pP.u.uDuch, duch); gl.uniform1f(this.pP.u.uValec, val); gl.bindVertexArray(k.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, k.sit.n, k.n); };
       const K = this.kupy; gl.enable(gl.CULL_FACE);
       kus(K.pevne, 0, 0); kus(K.valce, 0, 1); kus(K.cary, 0, 1);
       gl.uniform1f(this.pP.u.uRez, 1e6); kus(K.rez, 0, 0); kus(K.rezV, 0, 1); gl.uniform1f(this.pP.u.uRez, kam.rez / 1000);
-      gl.enable(gl.BLEND); gl.depthMask(false); kus(K.sklo, 0, 0); gl.uniform1f(this.pP.u.uRez, 1e6); if (kam.skrz) gl.disable(gl.DEPTH_TEST); kus(K.duch, 1, 0); gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND); gl.depthMask(false);
+      if (kam.pruhledny) { gl.disable(gl.CULL_FACE); teren(.28); gl.enable(gl.CULL_FACE); gl.useProgram(this.pP.p); }
+      kus(K.sklo, 0, 0); gl.uniform1f(this.pP.u.uRez, 1e6); if (kam.skrz) gl.disable(gl.DEPTH_TEST); kus(K.duch, 1, 0); gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true); gl.disable(gl.CULL_FACE);
       if (dotaz) { gl.endQuery(this.casovac.TIME_ELAPSED_EXT); this.dotazy.push(dotaz); }
     }

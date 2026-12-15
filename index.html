@@ -9,8 +9,10 @@ kbd{font:600 11px ui-monospace,monospace;background:#ffffff26;border-radius:3px;
 #hud>*{position:fixed;pointer-events:none}.panel{background:#14191fcc;border-radius:6px;padding:8px 12px}
 #kriz{left:50%;top:50%;width:22px;height:22px;margin:-11px;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat}.plan #kriz,.meri #kriz{display:none}
 #popis{left:50%;top:50%;margin:16px 0 0 16px;font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #000,0 1px 2px #000;white-space:nowrap}
+#popis small{display:block;font-weight:500;font-size:12px;opacity:.92}
+#zadani{position:fixed;left:50%;top:50%;transform:translate(40px,-50%);width:250px;padding:14px 16px;background:#14191ff2}#zadani[hidden]{display:none}#zadani label{display:grid;grid-template-columns:1fr 96px 22px;align-items:center;gap:8px;margin-top:8px}#zadani input{width:100%;font:600 15px system-ui;text-align:right;color:#fff;background:#2a333d;border:1px solid #ffffff30;border-radius:5px;padding:6px 8px}#zadani input:focus{outline:2px solid #dd7429}#zadani [aria-invalid=true]{border-color:#ff7a5c}#zadani i{font-style:normal;opacity:.6}#zadani button{width:100%;margin:12px 0 8px;background:#c8641e}#zadani p{font-size:12px;opacity:.7}
 #dole{bottom:14px;left:0;right:0;text-align:center}#parametry{display:inline-block;margin-bottom:8px}#parametry:empty{display:none}
-#lista{display:flex;justify-content:center;gap:4px}#lista div{position:relative;width:78px;padding:8px 4px 6px;background:#14191fcc;border:2px solid #0000;border-radius:6px;font-size:12px}
+#lista{display:flex;justify-content:center;gap:4px}#lista div{position:relative;width:74px;padding:8px 4px 6px;background:#14191fcc;border:2px solid #0000;border-radius:6px;font-size:12px}
 #lista .ted{border-color:#fff;background:#2a333dee}#lista i{display:block;width:30px;height:30px;margin:0 auto 5px;border-radius:3px;box-shadow:inset -5px -5px #0003}#lista kbd{position:absolute;left:4px;top:4px;background:none;padding:0}#lista span{display:block;white-space:nowrap}
 #stav{left:14px;top:14px}#pravo{right:14px;top:14px;min-width:190px}#fps{opacity:.7;font-size:12px}#vykaz div{display:flex;justify-content:space-between;gap:18px;font-variant-numeric:tabular-nums}
 #hlaska{left:50%;bottom:150px;transform:translateX(-50%);opacity:0;transition:opacity .15s}#hlaska.je{opacity:1}
@@ -22,8 +24,9 @@ table{width:100%;border-collapse:collapse;margin:12px 0;font-variant-numeric:tab
 @media(max-width:760px){#lista div{width:60px;font-size:10px}}
 </style></head><body>
 <canvas id="platno"></canvas>
-<div id="hud"><div id="kriz"></div><div id="popis"></div><div id="stav" class="panel"></div><div id="pravo" class="panel"><div id="fps"></div><div id="vykaz"></div></div>
+<div id="hud"><div id="kriz"></div><div id="popis"><span> </span><small id="rada"></small></div><div id="stav" class="panel"></div><div id="pravo" class="panel"><div id="fps"></div><div id="vykaz"></div></div>
 <div id="hlaska" class="panel"></div><div id="dole"><div id="parametry" class="panel"></div><div id="lista"></div></div></div>
+<form id="zadani" class="panel" hidden><b id="zadaniNazev"></b><div id="pole"></div><button id="potvrd" type="button">Použít</button><p><kbd>Enter</kbd> potvrdí, <kbd>Esc</kbd> zavře</p></form>
 <div id="menu"><div>
 <h1>OpenStavby</h1><p>Prototyp. Ukázkový pozemek 60 × 60 m, není to skutečná parcela.</p>
 <div class="rada"><button id="stavet">Stavět</button><button id="dum">Vzorový dům</button><button id="novy">Prázdný pozemek</button></div>
@@ -33,9 +36,10 @@ table{width:100%;border-collapse:collapse;margin:12px 0;font-variant-numeric:tab
 <dt><kbd>mezerník</kbd> <kbd>Shift</kbd></dt><dd>nahoru, dolů</dd>
 <dt>pravé tlačítko</dt><dd>staví; čára, stěna, deska a výkop mají dva body</dd>
 <dt>levé tlačítko</dt><dd>bourá a kope, rozdělanou věc zruší</dd>
-<dt><kbd>1</kbd>–<kbd>8</kbd> nebo kolečko</dt><dd>výběr bloku</dd>
+<dt><kbd>1</kbd>–<kbd>0</kbd> nebo kolečko</dt><dd>výběr bloku</dd>
+<dt><kbd>Tab</kbd></dt><dd>zastaví stavbu a otevře zadání čísel, třeba příčka 115</dd>
 <dt>čísla po prvním bodu</dt><dd>přesný rozměr: <kbd>6000</kbd> <kbd>Enter</kbd>, u desky <kbd>8000</kbd> <kbd>X</kbd> <kbd>6000</kbd> <kbd>Enter</kbd></dd>
-<dt><kbd>V</kbd></dt><dd>půdorys a zpět do 3D</dd><dt><kbd>C</kbd></dt><dd>vodorovný řez 1,2 m nad místem, kam míříš</dd>
+<dt><kbd>V</kbd></dt><dd>půdorys a zpět do 3D</dd><dt><kbd>T</kbd></dt><dd>průhledný terén, uvidíš základy</dd><dt><kbd>C</kbd></dt><dd>vodorovný řez 1,2 m nad místem, kam míříš</dd>
 <dt><kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>Z</kbd></dt><dd>zpět, se Shiftem vpřed</dd></dl>
 <p id="mody"></p></div></div>
 <script src="src/jadro.js"></script><script src="src/zobrazeni.js"></script>
