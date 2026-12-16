@@ -74,7 +74,7 @@ const kresli = (v, prvky, pero, m, o) => {
         }
         let B = g.b; if (!tisk && (q[2] - q[0] > rez || q[3] - q[1] > rez) && B.length === 2) B = orezUsecku(B[0], B[1], V) || B; // obří čáry: ořez, ať se nekreslí mimo
         pero.cara(`${b}|${w}|${c}`, B.map(f), g.uz);
-      } else if (o.pridej && (g.k === 'srafa' || g.k === 'plocha')) { for (const h of g.hr) pero.cara(`${b}|${o.pridej}|`, h.map(f), true);
+      } else if (o.pridej && (g.k === 'srafa' || g.k === 'plocha' || g.k === 'maska')) { for (const h of g.hr) pero.cara(`${b}|${o.pridej}|`, h.map(f), true);
       } else if (g.k === 'srafa') {
         const R = g.rady.map(r => abs(-sin(r[0]) * r[3] + cos(r[0]) * r[4]) * k), hust = min(...R); if (!tisk && hust < 1.1) { pero.plocha(g.hr.map(h => h.map(f)), b, .3); continue; } const pruh = !tisk && hust < 4 && b.length === 7 ? Math.round(255 * (.35 + .65 * (hust - 1.1) / 2.9)).toString(16).padStart(2, '0') : '';
         if (g.zdroj._u === undefined || g.zdroj._ur !== g.rady) { Object.defineProperty(g.zdroj, '_u', { value: srafuj(g.hr, g.rady), writable: true, configurable: true, enumerable: false }); Object.defineProperty(g.zdroj, '_ur', { value: g.rady, writable: true, configurable: true, enumerable: false }); }

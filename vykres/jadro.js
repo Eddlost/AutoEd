@@ -341,6 +341,17 @@ const orizni = (e, p, hrany) => {
   }
   return null;
 };
+// Ořezávací čára A–B: u každého prvku, který kříží, udělá totéž co klik v místě křížení. uprav(e, bod, původní) vrací nové prvky, nebo null.
+const podelCary = (v, seznam, A, B, uprav) => {
+  const st = [], no = [], o = ram([A, B]);
+  for (const e of seznam) {
+    if (!/^(cara|kruh|oblouk)$/.test(e.t) || e.skryty) continue; const h = v.hladina(e.hl); if (!h.vid || h.zamek) continue; const r = v.rozloz(e); if (r.o[2] < o[0] || r.o[0] > o[2] || r.o[3] < o[1] || r.o[1] > o[3]) continue;
+    const b = []; for (const g of r.g) if (g.k === 'cara') for (let i = 0; i < g.b.length - (g.uz ? 0 : 1); i++) { const q = prusecik(g.b[i], g.b[(i + 1) % g.b.length], A, B); if (q && !b.some(w => vzd(w, q) < 1e-6)) b.push([q[0], q[1]]); }
+    let kusy = [e], zm = false; for (const p of b) { let k = -1, nej = 1 / 0; kusy.forEach((w, i) => { const l = min(...v.rozloz(w).g.filter(g => g.k === 'cara').flatMap(g => g.b.slice(g.uz ? 0 : 1).map((q, i) => doUsecky(p, g.uz ? g.b[(i + g.b.length - 1) % g.b.length] : g.b[i], q)))); if (l < nej) { nej = l; k = i; } }); if (k < 0 || nej > vzd(A, B) * .01) continue; const n = uprav(kusy[k], p, e); if (n) { kusy.splice(k, 1, ...n); zm = true; } }
+    if (zm) { st.push(e); no.push(...kusy); }
+  }
+  return { st, no };
+};
 // Přesný průsečík přímky s kružnicí nebo obloukem místo s jejich lomenou náhradou
 const zpresni = (a, b, q, e) => {
   if (!e || e.t !== 'kruh' && e.t !== 'oblouk') return q; const l = vzd(a, b); if (!l) return q; const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], t = (e.s[0] - a[0]) * d[0] + (e.s[1] - a[1]) * d[1], k = [a[0] + d[0] * t, a[1] + d[1] * t], h = e.r * e.r - (k[0] - e.s[0]) ** 2 - (k[1] - e.s[1]) ** 2; if (h < 0) return q;
@@ -420,6 +431,6 @@ const uchopy = e => { // body, za které jde prvek tahat: [bod, (nový bod) → 
   return [];
 };
 
-root.OS = { Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, rovnobezka, orizni, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
+root.OS = { Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
 if (typeof module !== 'undefined') module.exports = root.OS;
 })(typeof window !== 'undefined' ? window : globalThis);
