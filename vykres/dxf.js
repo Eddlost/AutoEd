@@ -66,24 +66,26 @@ const cti = text => {
     }
     return e;
   };
+  // Výška prvku: ev = celý prvek v jedné výšce, vz3 = [[x, y, z]…] v každém bodě jiná
+  const vyska = (e, v3) => { if (!v3.some(q => abs(q[2]) > 1e-6)) return; if (v3.every(q => abs(q[2] - v3[0][2]) < 1e-9)) e.ev = v3[0][2]; else e.vz3 = v3; };
   const prvek = (i0) => { // → [prvky, další index]
     let typ = hod(i0).trim(), j = konec(i0), t = tagy(i0, j), e = null; const H = prvni(t, 5), z = [i0, j];
     if (typ === 'POLYLINE') {
-      const b = []; let k = j; while (k < N && hod(k).trim() === 'VERTEX') { const q = konec(k), w = tagy(k, q); if (!(num(w, 70, 0) & 16)) b.push([num(w, 10, 0), num(w, 20, 0), num(w, 42, 0)].slice(0, num(w, 42, 0) ? 3 : 2)); k = q; } if (hod(k).trim() === 'SEQEND') k = konec(k); z[1] = j = k;
-      const f = num(t, 70, 0); if (b.length && !(f & 80)) e = { t: 'cara', b, uz: !!(f & 1) };
+      const b = [], v3 = []; let k = j; while (k < N && hod(k).trim() === 'VERTEX') { const q = konec(k), w = tagy(k, q); if (!(num(w, 70, 0) & 16)) v3.push([num(w, 10, 0), num(w, 20, 0), num(w, 30, 0)]), b.push([num(w, 10, 0), num(w, 20, 0), num(w, 42, 0)].slice(0, num(w, 42, 0) ? 3 : 2)); k = q; } if (hod(k).trim() === 'SEQEND') k = konec(k); z[1] = j = k;
+      const f = num(t, 70, 0); if (b.length && !(f & 80)) { e = { t: 'cara', b, uz: !!(f & 1) }; vyska(e, f & 8 ? v3 : v3.map(q => [q[0], q[1], num(t, 30, 0)])); }
     } else if (typ === 'INSERT') {
       const at = []; if (num(t, 66, 0)) { let k = j; while (k < N && hod(k).trim() === 'ATTRIB') { const q = konec(k), w = tagy(k, q); at.push(spolecne(w, textovy(w, 'ATTRIB'))); k = q; } if (hod(k).trim() === 'SEQEND') k = konec(k); z[1] = j = k; }
-      const zr = num(t, 230, 1) < 0; e = { t: 'blok', nazev: prvni(t, 2, ''), p: [num(t, 10, 0) * (zr ? -1 : 1), num(t, 20, 0)], sx: num(t, 41, 1) * (zr ? -1 : 1), sy: num(t, 42, 1), uhel: num(t, 50, 0) * st * (zr ? -1 : 1), at };
+      const zr = num(t, 230, 1) < 0; e = { t: 'blok', nazev: prvni(t, 2, ''), p: [num(t, 10, 0) * (zr ? -1 : 1), num(t, 20, 0)], sx: num(t, 41, 1) * (zr ? -1 : 1), sy: num(t, 42, 1), uhel: num(t, 50, 0) * st * (zr ? -1 : 1), at }; if (num(t, 43, 1) !== 1) e.sz = num(t, 43, 1); if (abs(num(t, 30, 0)) > 1e-6) e.ev = num(t, 30, 0);
       const sl = num(t, 70, 1), ra = num(t, 71, 1); if (sl > 1 || ra > 1) { const es = [], c = cos(e.uhel), s = sin(e.uhel); for (let a = 0; a < min(sl, 200); a++) for (let b = 0; b < min(ra, 200); b++) { const x = a * num(t, 44, 0), y = b * num(t, 45, 0); es.push(spolecne(t, { ...e, p: [e.p[0] + c * x - s * y, e.p[1] + s * x + c * y] }, z)); } return [es, j, H, t]; }
     } else switch (typ) {
-      case 'LINE': e = { t: 'cara', b: [[num(t, 10, 0), num(t, 20, 0)], [num(t, 11, 0), num(t, 21, 0)]], uz: false }; break;
-      case 'LWPOLYLINE': { const b = []; let w0 = num(t, 43, 0); for (const [k, h] of t) { if (k === 10) b.push([+h, 0]); else if (k === 20 && b.length) b[b.length - 1][1] = +h; else if (k === 42 && b.length && +h) b[b.length - 1][2] = +h; else if (k === 40 && b.length && +h) w0 = max(w0, +h); } if (b.length) { e = { t: 'cara', b, uz: !!(num(t, 70, 0) & 1) }; if (w0) e.w = w0; } break; }
+      case 'LINE': e = { t: 'cara', b: [[num(t, 10, 0), num(t, 20, 0)], [num(t, 11, 0), num(t, 21, 0)]], uz: false }; vyska(e, [[num(t, 10, 0), num(t, 20, 0), num(t, 30, 0)], [num(t, 11, 0), num(t, 21, 0), num(t, 31, 0)]]); break;
+      case 'LWPOLYLINE': { const b = []; let w0 = num(t, 43, 0); for (const [k, h] of t) { if (k === 10) b.push([+h, 0]); else if (k === 20 && b.length) b[b.length - 1][1] = +h; else if (k === 42 && b.length && +h) b[b.length - 1][2] = +h; else if (k === 40 && b.length && +h) w0 = max(w0, +h); } if (b.length) { e = { t: 'cara', b, uz: !!(num(t, 70, 0) & 1) }; if (w0) e.w = w0; if (abs(num(t, 38, 0)) > 1e-6) e.ev = num(t, 38, 0); } break; }
       case 'CIRCLE': e = { t: 'kruh', s: [num(t, 10, 0), num(t, 20, 0)], r: num(t, 40, 1) }; break;
       case 'ARC': e = { t: 'oblouk', s: [num(t, 10, 0), num(t, 20, 0)], r: num(t, 40, 1), a0: num(t, 50, 0) * st, a1: num(t, 51, 0) * st }; break;
       case 'ELLIPSE': { const a = num(t, 41, 0), b = num(t, 42, 2 * PI), cela = abs(b - a - 2 * PI) < 1e-6, q = elipsa([num(t, 10, 0), num(t, 20, 0)], [num(t, 11, 1), num(t, 21, 0)], num(t, 40, 1) * (num(t, 230, 1) < 0 ? -1 : 1), a, b); e = { t: 'cara', b: cela ? q.slice(0, -1) : q, uz: cela, hladka: true }; break; }
       case 'SPLINE': { const c = [], f = [], u = [], w = []; for (const [k, h] of t) { if (k === 10) c.push([+h, 0]); else if (k === 20) c[c.length - 1][1] = +h; else if (k === 11) f.push([+h, 0]); else if (k === 21) f[f.length - 1][1] = +h; else if (k === 40) u.push(+h); else if (k === 41) w.push(+h); } const p = num(t, 71, 3), n3 = f.length - 1; if (p === 3 && n3 > 1 && c.length === 3 * n3 + 1 && u.length === c.length + 4 && f.every((q, i) => OS.vzd(q, c[3 * i]) < 1e-6)) { const uz = OS.vzd(f[0], f[n3]) < 1e-6; e = { t: 'krivka', b: uz ? f.slice(0, -1) : f, uz }; break; } const b = c.length > p && u.length === c.length + p + 1 ? krivka(p, c, w, u, min(400, c.length * 8)) : f.length > 1 ? f : c; if (b.length > 1) e = { t: 'cara', b, uz: false, hladka: true }; break; }
       case 'TEXT': case 'MTEXT': case 'ATTDEF': e = textovy(t, typ); break;
-      case 'POINT': e = { t: 'bod', p: [num(t, 10, 0), num(t, 20, 0)], skryty: true }; break;
+      case 'POINT': e = { t: 'bod', p: [num(t, 10, 0), num(t, 20, 0)], skryty: true }; if (abs(num(t, 30, 0)) > 1e-6) e.ev = num(t, 30, 0); break;
       case 'SOLID': case 'TRACE': { const q = [0, 1, 3, 2].map(k => [num(t, 10 + k, num(t, 12, 0)), num(t, 20 + k, num(t, 22, 0))]); e = { t: 'srafa', hr: [q], vzor: 'SOLID', rady: [] }; break; }
       case '3DFACE': e = { t: 'sit', b: [[0, 1, 2, 3].map(k => [num(t, 10 + k, 0), num(t, 20 + k, 0)])] }; break;
       case 'LEADER': { const b = []; for (const [k, h] of t) { if (k === 10) b.push([+h, 0]); else if (k === 20 && b.length) b[b.length - 1][1] = +h; } if (b.length > 1) e = { t: 'cara', b, uz: false }; break; }
@@ -188,11 +190,11 @@ const zapis = (v) => {
   const tab = (n, radky) => pridej(T(n).konec, radky), barva = (b, o) => { if (typeof b === 'string') o.push(62, 7, 420, parseInt(b.slice(1), 16)); else if (b !== undefined && b !== 256) o.push(62, b); };
   const ven = q => { const o = []; for (let i = 0; i < q.length; i += 2) o.push(String(q[i]).padStart(3), typeof q[i + 1] === 'number' ? (q[i] >= 10 && q[i] < 60 || q[i] >= 140 && q[i] < 148 || q[i] >= 210 && q[i] < 240 ? f(q[i + 1]) : String(q[i + 1])) : q[i + 1]); return o; };
   // typy čar, písma a hladiny, které v původním souboru nejsou
-  for (const h of v.hladiny.values()) if (!v.typy.has(h.typ)) { const q = TYPY.find(w => w[0] === h.typ); if (q) v.typy.set(q[0], { nazev: q[0], popis: q[1], vzor: q[2].map(d => ({ d })) }); }
-  for (const t of v.typy.values()) if (!T('LTYPE').jmena[t.nazev]) tab('LTYPE', ven([0, 'LTYPE', 5, H(), 330, T('LTYPE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbLinetypeTableRecord', 2, t.nazev, 70, 0, 3, t.popis, 72, 65, 73, t.vzor.length, 40, t.vzor.reduce((s, q) => s + abs(q.d), 0), ...t.vzor.flatMap(q => [49, q.d, 74, 0])]));
-  const styl = {}; for (const s of v.styly.values()) if (s.nazev && !T('STYLE').jmena[s.nazev]) { const h = H(); styl[s.nazev] = h; tab('STYLE', ven([0, 'STYLE', 5, h, 330, T('STYLE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbTextStyleTableRecord', 2, s.nazev, 70, 0, 40, 0, 41, s.sirka || 1, 50, 0, 71, 0, 42, 2.5, 3, s.font, 4, ''])); }
+  for (const h of v.hladiny.values()) if (!h.docasna && !v.typy.has(h.typ)) { const q = TYPY.find(w => w[0] === h.typ); if (q) v.typy.set(q[0], { nazev: q[0], popis: q[1], vzor: q[2].map(d => ({ d })) }); }
+  for (const t of v.typy.values()) if (!t.docasna && !T('LTYPE').jmena[t.nazev]) tab('LTYPE', ven([0, 'LTYPE', 5, H(), 330, T('LTYPE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbLinetypeTableRecord', 2, t.nazev, 70, 0, 3, t.popis, 72, 65, 73, t.vzor.length, 40, t.vzor.reduce((s, q) => s + abs(q.d), 0), ...t.vzor.flatMap(q => [49, q.d, 74, 0])]));
+  const styl = {}; for (const s of v.styly.values()) if (s.nazev && !s.docasna && !T('STYLE').jmena[s.nazev]) { const h = H(); styl[s.nazev] = h; tab('STYLE', ven([0, 'STYLE', 5, h, 330, T('STYLE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbTextStyleTableRecord', 2, s.nazev, 70, 0, 40, 0, 41, s.sirka || 1, 50, 0, 71, 0, 42, 2.5, 3, s.font, 4, ''])); }
   for (const h of v.hladiny.values()) {
-    const b = typeof h.barva === 'string' ? 7 : h.barva;
+    if (h.docasna) continue; const b = typeof h.barva === 'string' ? 7 : h.barva;
     if (!h.z) tab('LAYER', ven([0, 'LAYER', 5, H(), 330, T('LAYER').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbLayerTableRecord', 2, h.nazev, 70, h.zamek ? 4 : 0, 62, h.vid ? b : -b, ...(typeof h.barva === 'string' ? [420, parseInt(h.barva.slice(1), 16)] : []), 6, h.typ, 290, h.tisk ? 1 : 0, 370, tlDxf(h.tl), 390, Z.placeholder || '0']));
     else if (h.zm) { const o = []; let r = 0, l = 0; for (let i = h.z[0]; i < h.z[1]; i += 2) { const k = +R[i]; if (k === 420 || k === 290) continue; if (k === 2) { o.push(R[i], h.nazev); continue; } if (k === 62) { o.push(R[i], String(h.vid ? b : -b)); if (typeof h.barva === 'string') o.push('420', String(parseInt(h.barva.slice(1), 16))); r = 1; } else if (k === 6) o.push(R[i], h.typ, '290', h.tisk ? '1' : '0'); else if (k === 370) { o.push(R[i], String(tlDxf(h.tl))); l = 1; } else if (k === 70) o.push(R[i], String((+R[i + 1] & ~5) | (h.zamek ? 4 : 0) | (h.zmraz && !h.vid ? 1 : 0))); else o.push(R[i], R[i + 1]); } upr.push([h.z[0], h.z[1], o]); }
   }
@@ -210,8 +212,8 @@ const zapis = (v) => {
     const text = (t, typ, hh, hlava) => { const z = t.zar || 0, s = t.svis || 0, d = z || s, w = OS.Vykres.sirka(t.s, t.v, v.styly.get(t.styl)) * (t.sirka || 1), p = d ? [t.p[0] - cos(t.uhel || 0) * w * z / 2, t.p[1] - sin(t.uhel || 0) * w * z / 2] : t.p; return [...hlava, 100, 'AcDbText', 10, p[0], 20, p[1], 30, 0, 40, t.v, 1, escDxf(t.s.replace(/\n/g, ' ')), 50, u(t.uhel || 0), ...(t.sirka ? [41, t.sirka] : []), 7, t.styl || 'Standard', 72, z, ...(d ? [11, t.p[0], 21, t.p[1], 31, 0] : []), ...(typ === 'TEXT' ? [100, 'AcDbText', ...(s ? [73, s] : [])] : [])]; };
     switch (e.t) {
       case 'cara':
-        if (e.b.length === 2 && !e.uz && !e.w && !e.b[0][2]) return ven(hl('LINE', [100, 'AcDbLine', 10, e.b[0][0], 20, e.b[0][1], 30, 0, 11, e.b[1][0], 21, e.b[1][1], 31, 0]));
-        return ven(hl('LWPOLYLINE', [100, 'AcDbPolyline', 90, e.b.length, 70, (e.uz ? 1 : 0) + 128, 43, e.w || 0, ...e.b.flatMap(q => [10, q[0], 20, q[1], ...(q[2] ? [42, q[2]] : [])])]));
+        if (e.b.length === 2 && !e.uz && !e.w && !e.b[0][2]) return ven(hl('LINE', [100, 'AcDbLine', 10, e.b[0][0], 20, e.b[0][1], 30, OS.vyskaBodu(e, 0) || 0, 11, e.b[1][0], 21, e.b[1][1], 31, OS.vyskaBodu(e, 1) || 0]));
+        return ven(hl('LWPOLYLINE', [100, 'AcDbPolyline', 90, e.b.length, 70, (e.uz ? 1 : 0) + 128, 43, e.w || 0, ...(e.ev ? [38, e.ev] : []), ...e.b.flatMap(q => [10, q[0], 20, q[1], ...(q[2] ? [42, q[2]] : [])])]));
       case 'krivka': { const c = OS.bezier(e.b, e.uz), n = (c.length - 1) / 3, u = [0, ...Array.from({ length: n + 1 }, (_, i) => [i, i, i]).flat(), n], f = e.uz ? [...e.b, e.b[0]] : e.b; return ven(hl('SPLINE', [100, 'AcDbSpline', 210, 0, 220, 0, 230, 1, 70, 8, 71, 3, 72, u.length, 73, c.length, 74, f.length, 42, 1e-7, 43, 1e-7, 44, 1e-10, ...u.flatMap(q => [40, q]), ...c.flatMap(q => [10, q[0], 20, q[1], 30, 0]), ...f.flatMap(q => [11, q[0], 21, q[1], 31, 0])])); }
       case 'kruh': return ven(hl('CIRCLE', [100, 'AcDbCircle', 10, e.s[0], 20, e.s[1], 30, 0, 40, e.r]));
       case 'oblouk': return ven(hl('ARC', [100, 'AcDbCircle', 10, e.s[0], 20, e.s[1], 30, 0, 40, e.r, 100, 'AcDbArc', 50, u(e.a0), 51, u(e.a1)]));
@@ -244,8 +246,8 @@ const zapis = (v) => {
   const hatch = e => { const pl = !e.rady.length; return [100, 'AcDbHatch', 10, 0, 20, 0, 30, 0, 210, 0, 220, 0, 230, 1, 2, pl ? 'SOLID' : (e.vzor || 'OS').normalize('NFD').replace(/[^\w -]/g, '').toUpperCase().slice(0, 31), 70, pl ? 1 : 0, 71, 0, 91, e.hr.length, ...e.hr.flatMap((q, i) => [92, i ? 16 + 2 : 3, 72, 0, 73, 1, 93, q.length, ...q.flatMap(p => [10, p[0], 20, p[1]]), 97, 0]), 75, 0, 76, pl ? 1 : 2, ...(pl ? [] : [52, e.natoceni || 0, 41, e.mer || 1, 77, 0, 78, e.rady.length, ...e.rady.flatMap(r => [53, r[0] / st, 43, r[1], 44, r[2], 45, r[3], 46, r[4], 79, r[5].length, ...r[5].flatMap(d => [49, d])])]), 98, 0]; };
 
   // nové bloky (razítko…)
-  const uzite = new Set(), projdi = p => { for (const e of p) if (e.t === 'blok' && !uzite.has(e.nazev)) { uzite.add(e.nazev); const b = v.bloky.get(e.nazev); if (b) projdi(b.prvky); } }; v.listy.forEach(l => projdi(l.prvky)); for (const b of v.bloky.values()) if (b.zm || b.vlastni) { uzite.add(b.nazev); projdi(b.prvky); }
-  for (const b of v.bloky.values()) if (!Z.bloky[b.nazev] && uzite.has(b.nazev)) blok(b.nazev, b.prvky, b.baze);
+  const uzite = new Set(), projdi = p => { for (const e of p) if (e.t === 'blok' && !uzite.has(e.nazev)) { uzite.add(e.nazev); const b = v.bloky.get(e.nazev); if (b && !b.xref) projdi(b.prvky); } }; v.listy.forEach(l => projdi(l.prvky)); for (const b of v.bloky.values()) if (b.zm || b.vlastni) { uzite.add(b.nazev); projdi(b.prvky); }
+  for (const b of v.bloky.values()) if (!Z.bloky[b.nazev] && uzite.has(b.nazev)) blok(b.nazev, b.xref ? [] : b.prvky, b.baze);
   // prvky: původní zůstanou, smazané pryč, nové na konec své části
   const puvodni = Z.puvodni;
   for (const l of v.listy) {

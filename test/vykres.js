@@ -1,5 +1,5 @@
 // node test/vykres.js
-const OS = require('../vykres/dxf.js'); require('../vykres/otvory.js'); require('../vykres/skica.js'); globalThis.OS = OS; require('../pluginy/architektura.js'); const a = require('assert'), fs = require('fs'), path = require('path');
+const OS = require('../vykres/dxf.js'); require('../vykres/otvory.js'); require('../vykres/skica.js'); require('../vykres/teren.js'); globalThis.OS = OS; require('../pluginy/architektura.js'); const a = require('assert'), fs = require('fs'), path = require('path');
 let n = 0; const t = (jm, f) => { f(); n++; console.log('OK  ' + jm); }, H = 'Konstrukce v řezu', blizko = (x, y, e = 1e-6) => a(Math.abs(x - y) < e, `${x} ≠ ${y}`);
 const cara = (b, uz = false) => ({ t: 'cara', hl: H, b, uz }), obd = (x, y, w, h) => cara([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true);
 const us = v => v.rovne(v.model);
@@ -114,4 +114,24 @@ t('přesun do zrcadla a zpět vrátí původní čáru', () => { const e = cara(
 t('DWG se odmítne srozumitelně', () => a.throws(() => OS.dekoduj(new TextEncoder().encode('AC1032\0\0\0').buffer), /DWG/));
 t('šrafa jde v souboru pod čáry', () => { const v = OS.cti(OS.zapis((() => { const w = OS.prazdny(); w.zmen(w.model, [], [obd(0, 0, 9, 9)]); return w; })())); v.zmen(v.model, [], [{ t: 'srafa', spod: true, hl: 'Šrafy', hr: [[[0, 0], [9, 0], [9, 9]]], vzor: 'Zdivo', rady: OS.radyVzoru('Zdivo', 1) }]); a.deepEqual(OS.cti(OS.zapis(v)).model.prvky.map(e => e.t), ['srafa', 'cara']); });
 t('výkresy nikam nic neposílají a nemají balíčky', () => { const k = path.join(__dirname, '..'), h = fs.readFileSync(path.join(k, 'index.html'), 'utf8'); a(/default-src 'none'/.test(h) && !/connect-src/.test(h)); a(!fs.existsSync(path.join(k, 'package.json')) && !fs.existsSync(path.join(k, 'node_modules'))); for (const f of fs.readdirSync(path.join(k, 'vykres'))) a(!/\bfetch\(|XMLHttpRequest|https?:\/\/(?!www\.w3\.org)/.test(fs.readFileSync(path.join(k, 'vykres', f), 'utf8')), f); });
+const svah = v => { const L = []; for (let i = 0; i <= 20; i++) L.push({ t: 'cara', hl: '0', b: [[-30000, i * 2000 - 20000], [0, i * 2000 - 20000], [30000, i * 2000 - 20000]], uz: false, ev: 100000 + i * 200 }); v.zmen(v.model, [], L); }; // svah 10 %, v y = 0 je 102,00
+t('výška prvku přežije uložení, i po zkrácení skloněné čáry', () => {
+  const v = OS.prazdny(); v.zmen(v.model, [], [{ ...cara([[0, 0], [5, 5], [9, 0]]), ev: 793200 }, { ...cara([[0, 0], [10, 0]]), vz3: [[0, 0, 100], [10, 0, 200]] }]); const w = OS.cti(OS.zapis(v)), [a1, b1] = w.model.prvky; a.equal(a1.ev, 793200); a.equal(OS.vyskaBodu(b1, 1), 200);
+  w.zmen(w.model, [b1], [{ ...OS.kopie(b1), b: [[0, 0], [5, 0]] }]); blizko(OS.vyskaBodu(OS.cti(OS.zapis(w)).model.prvky[1], 1), 150);
+});
+t('terén: výška na svahu, rovina, kubatury proti přesnému výpočtu', () => {
+  const v = OS.prazdny(); svah(v); const T = OS.teren(v); a.equal(T.krok, .2); blizko(T.h([1234, 0]), 102, .002); blizko(T.h([0, 5500]), 102.55, .002); a.equal(T.h([0, 99000]), null);
+  const b = [[-5000, -5000], [5000, -5000], [5000, 5000], [-5000, 5000]], r = { b, p: [0, 0], vyska: 102, spad: 0, smer: 0, vykop: 0, nasyp: 0 }, g = OS.spoctiTeren(T, [r]); blizko(g.vykop, 12.5, .4); blizko(g.nasyp, 12.5, .4); blizko(OS.vyrovnejRovinu(T, [r], 0), 102, .03);
+  const s = OS.spoctiTeren(T, [{ ...r, vykop: 2, nasyp: 2 }]); a(s.vykop > 13 && s.nasyp > 13); const R = OS.pripravRoviny({ model: { prvky: [] } }, T); a.equal(R.length, 0);
+});
+t('terén: rovina ve spádu, výšky v rozích a nové vrstevnice se uloží', () => {
+  const v = OS.prazdny(); svah(v); const o = obd(-4000, -4000, 8000, 8000); v.zmen(v.model, [], [o, OS.vytvorRovinu(v, { vyska: 102, spad: 5, smer: 0, vykop: 1, nasyp: 1 }, [0, 0], 100, 'Standard')]); const T = OS.teren(v), R = OS.pripravRoviny(v, T); blizko(OS.vyskaV(T, R, [2000, 0]).nova, 101.9, 1e-6); blizko(OS.vyskaV(T, R, [0, 15000]).nova, OS.vyskaV(T, R, [0, 15000]).puvodni);
+  const q = OS.prepoctiTeren(v, { k: 100, styl: 'Standard' }); v.zmen(v.model, q.smaz, q.nove); const w = OS.cti(OS.zapis(v)), n = w.model.prvky.filter(e => e.hl === OS.HLADINY_TERENU.nove && e.t === 'cara'); a(n.length > 3); a(n.every(e => e.ev > 1e5)); a.equal(OS.roviny(w)[0].spad, 5); a.equal(OS.teren(w).car, 21); a.equal(OS.prepoctiTeren(w, { k: 100, styl: 'Standard' }).smaz.length, q.nove.length);
+  const z = OS.prazdny(); svah(z); z.zmen(z.model, [], [o, OS.vytvorRovinu(z, { vyska: 102, spad: 0, vykop: 1, nasyp: 1, rohy: [101, 101, 103, 103] }, [0, 0], 100, 'Standard')]); const U = OS.teren(z), Q = OS.pripravRoviny(z, U); blizko(OS.vyskaV(U, Q, [1000, 0]).nova, 102, 1e-6); blizko(OS.vyskaV(U, Q, [0, 2000]).nova, 102.5, 1e-6);
+});
+t('celý výkres: čára k nule S-JTSK pohled nerozhodí', () => { const v = OS.prazdny(), L = []; for (let i = 0; i < 40; i++) L.push(obd(i * 100, 0, 90, 4000)); v.zmen(v.model, [], [...L, cara([[0, 0], [9e8, 6e8]])]); const o = v.rozsahPohledu(v.model); a(o[2] < 5000); v.zmen(v.model, [v.model.prvky[40]], []); a.deepEqual(v.rozsahPohledu(v.model), v.rozsah(v.model)); });
+t('připojený výkres v metrech se ukáže, dá terén a do souboru se nezapíše', () => {
+  const u = OS.prazdny('m'), L = []; for (let i = 0; i <= 10; i++) L.push({ t: 'cara', hl: 'VRST', b: [[0, i], [20, i]], uz: false, ev: 790 + i * .2 }); u.zmen(u.model, [], L); const v = OS.prazdny(); v.bloky.set('Geo', { nazev: 'Geo', baze: [0, 0], prvky: [], xref: '..\\x\\Zaměření.dwg' }); v.zmen(v.model, [], [{ t: 'blok', hl: '0', nazev: 'Geo', p: [1000, 0], sx: 1000, sy: 1000, uhel: 0, at: [] }]);
+  a.equal(OS.xrefy(v)[0].chybi, true); a.equal(OS.pripojXrefy(v, new Map([[OS.jmenoSouboru('Zaměření.dxf'.normalize('NFD')), u]])), 1); const T = OS.teren(v); a.equal(T.zdroj, 'Geo'); blizko(T.h([11000, 5000]), 791, .002); a(!/VRST/.test(OS.zapis(v))); const n = OS.vrstevniceDoVykresu(v); a.equal(n.length, 11); blizko(n[5].ev, 791000, 1e-6); v.zmen(v.model, [], n); a.equal(OS.teren(v).zdroj, OS.HLADINY_TERENU.puvodni);
+});
 console.log(`\n${n} testů v pořádku`);

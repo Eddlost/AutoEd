@@ -21,6 +21,8 @@ Vlastní AI agent (Claude Code, Codex, Cursor…): postup je v [AGENTS.md](AGENT
 - **Vlastní bloky:** nový z výběru (B), úprava dvojklikem (BE). „Moje bloky“ si prohlížeč pamatuje pro všechny výkresy.
 - **Připomínky pro agenta (KM):** klikneš nebo táhneš přes oblast a napíšeš, co opravit. „Předat agentovi“ uloží soubor. Agent připomínky přečte přes `node nastroje/agent.js vykres.dxf`, výkres opraví a program ho sám načte.
 - **Podklad (PK):** cizí DXF, například katastr, jako zamčený šedý blok pod výkresem.
+- **Připojené výkresy (XR):** vybereš DXF a program je dosadí na místo referencí. Obsah reference se do souboru nezapisuje.
+- **Terén:** z vrstevnic s výškou (i z připojeného zaměření) udělá plochu. RV srovná uzavřenou čáru do roviny, vodorovné, se spádem nebo podle výšek v rozích, dopočítá svahy, nové vrstevnice a kubatury a umí vyrovnat výkop s násypem. VT ukáže výšku pod kurzorem, RT udělá řez, VV dá vrstevnice k ruční úpravě, PT přepočítá.
 - **Bloky:** dveře (jednokřídlé, dvoukřídlé, posuvné, jen otvor) a okna jako parametrický blok. Najdou si stěnu pod kurzorem i její tloušťku, rozměry jdou měnit kdykoli. Na ose nesou značku s bublinou (druh, číslo, rozměry), stejný výrobek dostane stejné číslo.
 - **Popsat:** text, řetězcové kóty, výškové kóty, odkazy, bloky.
 - **Upravit:** posun, kopie, otočení, zrcadlení, odsazení, oříznutí, prodloužení, spojení, zaoblení rohu, protažení, přerušení, rozbití, převzetí vzhledu.
@@ -49,11 +51,12 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `vykres/otvory.js` | dveře, okna a hledání stěny |
 | `vykres/skica.js` | místnosti, stěny z místností, tabulky, schody, knihovna |
 | `pluginy/architektura.js` | bloky pro architekturu; vzor, jak napsat vlastní plugin |
+| `vykres/teren.js` | připojené výkresy, síť z vrstevnic, roviny, kubatury |
 | `vykres/kresba.js` | kreslení na obrazovku i do PDF |
 | `vykres/app.js` | příkazy, myš, klávesnice, panely |
 | `test/vykres.js` | `node test/vykres.js` |
 
-**Neumí zatím:** zobrazit odkazy MULTILEADER, obrázky a připojené výkresy (xref), upravovat úhlové a poloměrové kóty, kreslit stěnu jako jeden prvek.
+**Neumí zatím:** zobrazit odkazy MULTILEADER, obrázky, upravovat úhlové a poloměrové kóty, kreslit stěnu jako jeden prvek.
 
 # 3D studie
 

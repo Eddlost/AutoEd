@@ -165,6 +165,12 @@ const bezier = (b, uz) => { const n = b.length, B = i => uz ? b[(i + n) % n] : b
 const hladka = (b, uz, N = 14) => { if (b.length < 3) return b.map(q => [q[0], q[1]]); const c = bezier(b, uz), o = [c[0]]; for (let i = 0; i + 3 < c.length; i += 3) for (let k = 1; k <= N; k++) { const t = k / N, s = 1 - t; o.push([0, 1].map(j => s * s * s * c[i][j] + 3 * s * s * t * c[i + 1][j] + 3 * s * t * t * c[i + 2][j] + t * t * t * c[i + 3][j])); } if (uz) o.pop(); return o; };
 
 // ── prvky ──
+// Výška bodu čáry v jednotkách výkresu. Skloněná čára si pamatuje původní body (vz3), takže po zkrácení i prodloužení se výška dopočítá.
+const vyskaBodu = (e, i) => {
+  if (e.ev !== undefined) return e.ev; const z = e.vz3; if (!z) return undefined; const p = e.b[i], n = z.find(q => hypot(q[0] - p[0], q[1] - p[1]) < 1e-6); if (n) return n[2];
+  if (z.length === 2) { const [a, b] = z, d = [b[0] - a[0], b[1] - a[1]], l = d[0] * d[0] + d[1] * d[1]; if (l && Math.abs((p[0] - a[0]) * d[1] - (p[1] - a[1]) * d[0]) < 1e-6 * l) return a[2] + (b[2] - a[2]) * ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l; }
+  return e.b.length === z.length ? z[i][2] : undefined; // posunutá nebo otočená
+};
 const kopie = e => { const n = { ...e }; delete n._; delete n.z; for (const k of ['b', 's', 'p', 'a', 'hr', 'rady', 'at', 'stred', 'g']) if (Array.isArray(n[k])) n[k] = JSON.parse(JSON.stringify(n[k], (q, w) => q === '_' || q === 'z' ? undefined : w)); if (e.t === 'kota') { n.b = [...e.b]; if (e.tp) n.tp = [...e.tp]; if (e.z) n.zr = e.z; } return n; };
 const preved = (e, m) => { // prvek po transformaci, vždy nový
   const n = kopie(e), f = p => M.bod(m, p), k = hypot(m[0], m[1]), det = m[0] * m[3] - m[1] * m[2], zrc = det < 0, u = atan2(m[1], m[0]), uh = a => zrc ? u - a : u + a;
@@ -179,6 +185,7 @@ const preved = (e, m) => { // prvek po transformaci, vždy nový
     case 'kota': n.a = f(e.a); n.b = f(e.b); n.p = f(e.p); if (e.tp) n.tp = f(e.tp); if (e.uhel != null) n.uhel = uh(e.uhel); if (abs(k - 1) > 1e-9) n.v = e.v * k; if (e.g && !zrc) n.g = e.g.map(q => preved(q, m)); else delete n.g; break;
     case 'blok': n.p = f(e.p); n.sx = e.sx * k; n.sy = (zrc ? -1 : 1) * e.sy * k; n.uhel = uh(e.uhel); n.at = (e.at || []).map(t => preved(t, m)); break;
     case 'vyrez': n.s = f(e.s); break;
+    case 'bod': n.p = f(e.p); break;
     case 'sit': n.b = e.b.map(h => h.map(f)); break;
   }
   return n;
@@ -296,7 +303,14 @@ class Vykres {
     return g;
   }
   hodnotaKoty(L, e) { if (!e) e = {}; const S = this.stylKoty(e), D = e.dec !== undefined ? e.dec : S.dec, t = cislo(L * S.lfac, D); return S.nuly || !D ? t : t.replace(/,?0+$/, q => q[0] === ',' ? '' : t.includes(',') ? '' : q); }
-  rozsah(list, jenVidet = true) { const o = [1 / 0, 1 / 0, -1 / 0, -1 / 0]; for (const e of list.prvky) { if (jenVidet && !this.hladina(e.hl).vid) continue; const r = this.rozloz(e).o; if (r[0] <= r[2]) ram([[r[0], r[1]], [r[2], r[3]]], o); } return o[0] <= o[2] ? o : null; }
+// Rozsah bez ustřelených prvků: geodet nechává ve výkresu čáru až k nule S-JTSK, dům by pak byl neviditelná tečka
+  rozsahPohledu(list) {
+    const cely = this.rozsah(list); if (!cely) return null; const B = [], P = { g: g => { let h = g.hr ? g.hr.flat() : g.b || (g.p && [g.p]) || (g.s && [g.s]); if (!h || !h.length) return; const r = ram(h); if (isFinite(r[0] + r[1] + r[2] + r[3])) B.push(r); } };
+    for (const e of list.prvky) if (this.hladina(e.hl).vid) for (const g of this.rozloz(e).g) if (!g.hl || this.hladina(g.hl).vid) P.g(g);
+    if (B.length < 20) return cely; const q = (k, a) => { const s = B.map(r => (r[k] + r[k + 2]) / 2).sort((x, y) => x - y); return s[floor((s.length - 1) * a)]; }, j = [q(0, .05), q(1, .05), q(0, .95), q(1, .95)], m = max(j[2] - j[0], j[3] - j[1]); if (!(m > 0) || max(cely[2] - cely[0], cely[3] - cely[1]) < 40 * m) return cely;
+    const o = [1 / 0, 1 / 0, -1 / 0, -1 / 0]; for (const r of B) if (r[0] > j[0] - 3 * m && r[2] < j[2] + 3 * m && r[1] > j[1] - 3 * m && r[3] < j[3] + 3 * m) ram([[r[0], r[1]], [r[2], r[3]]], o); return o[0] < o[2] ? o : cely;
+  }
+    rozsah(list, jenVidet = true) { const o = [1 / 0, 1 / 0, -1 / 0, -1 / 0]; for (const e of list.prvky) { if (jenVidet && !this.hladina(e.hl).vid) continue; const r = this.rozloz(e).o; if (r[0] <= r[2]) ram([[r[0], r[1]], [r[2], r[3]]], o); } return o[0] <= o[2] ? o : null; }
   rovne(list, o) { // rovné i obloukové úseky v okně, pro průsečíky, ořez a hledání oblasti
     const v = []; for (const e of list.prvky) { const h = this.hladina(e.hl); if (!h.vid || /srafa|kota|text|vyrez/.test(e.t) || jePodklad(e)) continue; const r = this.rozloz(e); if (o && (r.o[2] < o[0] || r.o[0] > o[2] || r.o[3] < o[1] || r.o[1] > o[3])) continue; for (const g of r.g) if (g.k === 'cara') for (let i = 0; i < g.b.length - (g.uz ? 0 : 1); i++) { const a = g.b[i], b = g.b[(i + 1) % g.b.length]; if (!o || !(max(a[0], b[0]) < o[0] || min(a[0], b[0]) > o[2] || max(a[1], b[1]) < o[1] || min(a[1], b[1]) > o[3])) v.push([a, b, e]); } }
     return v;
@@ -431,6 +445,6 @@ const uchopy = e => { // body, za které jde prvek tahat: [bod, (nový bod) → 
   return [];
 };
 
-root.OS = { Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
+root.OS = { Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
 if (typeof module !== 'undefined') module.exports = root.OS;
 })(typeof window !== 'undefined' ? window : globalThis);
