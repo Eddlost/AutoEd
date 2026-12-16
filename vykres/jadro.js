@@ -1,0 +1,423 @@
+// Výkres: data, geometrie, šrafy, kóty. Běží i bez prohlížeče.
+// Prvek: {t, hl, barva?, tl?, typ?, mt?, …}. Souřadnice v jednotkách výkresu, úhly v radiánech, proti směru hodin.
+//  cara {b:[[x,y,vyduti?]], uz, w?}   kruh {s,r}   oblouk {s,r,a0,a1}   text {p,v,s,uhel,zar,svis,sirka,styl}
+//  srafa {hr:[[[x,y]]], vzor, rady:[[uhel,x,y,dx,dy,[carky]]]}   kota {a,b,p,uhel,v,text?,g?}   blok {nazev,p,sx,sy,uhel,at:[text]}
+//  vyrez {s:[x,y],w,h,stred:[x,y],vm,uhel} (jen na listu; vm = výška výřezu v modelu)
+(function (root) {
+'use strict';
+const PI = Math.PI, TAU = 2 * PI, EPS = 1e-9;
+const { hypot, sin, cos, atan2, abs, min, max, floor, ceil, round, sqrt, tan } = Math;
+
+// ── barvy AutoCADu ──
+const ACI = (() => {
+  const c = ['#000000', '#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#000000', '#808080', '#c0c0c0'], V = [1, 1, .65, .65, .5, .5, .3, .3, .15, .15];
+  const x = n => round(n * 255).toString(16).padStart(2, '0');
+  for (let i = 10; i < 250; i++) {
+    const h = (floor(i / 10) - 1) / 4, v = V[i % 10], s = i % 2 ? .5 : 1, k = n => { const q = (n + h) % 6; return v - v * s * max(0, min(q, 4 - q, 1)); };
+    c[i] = '#' + x(k(5)) + x(k(3)) + x(k(1));
+  }
+  [51, 91, 132, 173, 214, 255].forEach((g, i) => { c[250 + i] = '#' + x(g / 255).repeat(3); });
+  return c;
+})();
+
+// ── geometrie ──
+const vzd = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
+const oblouk = (s, r, a0, a1, kr) => { // body oblouku a0→a1 proti směru hodin
+  let d = a1 - a0; while (d <= EPS) d += TAU; while (d > TAU + EPS) d -= TAU;
+  const n = max(2, ceil(d / (kr || PI / 24))), v = [];
+  for (let i = 0; i <= n; i++) v.push([s[0] + r * cos(a0 + d * i / n), s[1] + r * sin(a0 + d * i / n)]);
+  return v;
+};
+const zVyduti = (a, b, k) => { // střed a poloměr oblouku z vydutí (bulge)
+  const d = vzd(a, b), h = (1 - k * k) / (4 * k), s = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * h, (a[1] + b[1]) / 2 + (b[0] - a[0]) * h];
+  return { s, r: d * (1 + k * k) / (4 * abs(k)), a0: atan2(a[1] - s[1], a[0] - s[0]), a1: atan2(b[1] - s[1], b[0] - s[0]) };
+};
+const narovnej = (b, uz) => {
+  const v = [];
+  for (let i = 0; i < b.length; i++) {
+    v.push([b[i][0], b[i][1]]);
+    const k = b[i][2], n = b[(i + 1) % b.length];
+    if (k && (uz || i < b.length - 1) && vzd(b[i], n) > EPS) {
+      const o = zVyduti(b[i], n, k), body = k > 0 ? oblouk(o.s, o.r, o.a0, o.a1) : oblouk(o.s, o.r, o.a1, o.a0).reverse();
+      v.push(...body.slice(1, -1));
+    }
+  }
+  return v;
+};
+const prusecik = (a, b, c, d, usecky = true) => {
+  const x = b[0] - a[0], y = b[1] - a[1], u = d[0] - c[0], w = d[1] - c[1], j = x * w - y * u;
+  if (abs(j) < EPS * (abs(x) + abs(y)) * (abs(u) + abs(w))) return null;
+  const t = ((c[0] - a[0]) * w - (c[1] - a[1]) * u) / j, s = ((c[0] - a[0]) * y - (c[1] - a[1]) * x) / j, e = 1e-7;
+  if (usecky && (t < -e || t > 1 + e || s < -e || s > 1 + e)) return null;
+  return Object.assign([a[0] + x * t, a[1] + y * t], { t, s });
+};
+const kolmice = (p, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], q = x * x + y * y, t = q ? ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / q : 0; return Object.assign([a[0] + x * t, a[1] + y * t], { t }); };
+const doUsecky = (p, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], q = x * x + y * y, t = q ? max(0, min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / q)) : 0; return hypot(p[0] - a[0] - x * t, p[1] - a[1] - y * t); };
+const uvnitr = (p, hr) => { let v = false; for (const h of hr) for (let i = 0, j = h.length - 1; i < h.length; j = i++) if ((h[i][1] > p[1]) !== (h[j][1] > p[1]) && p[0] < (h[j][0] - h[i][0]) * (p[1] - h[i][1]) / (h[j][1] - h[i][1]) + h[i][0]) v = !v; return v; };
+const plocha = b => { let s = 0; for (let i = 0, j = b.length - 1; i < b.length; j = i++) s += b[j][0] * b[i][1] - b[i][0] * b[j][1]; return s / 2; };
+const ram = (b, o = [1 / 0, 1 / 0, -1 / 0, -1 / 0]) => { for (const p of b) { if (p[0] < o[0]) o[0] = p[0]; if (p[1] < o[1]) o[1] = p[1]; if (p[0] > o[2]) o[2] = p[0]; if (p[1] > o[3]) o[3] = p[1]; } return o; };
+
+// ── matice [a,b,c,d,e,f]: x' = a·x + c·y + e, y' = b·x + d·y + f ──
+const M = {
+  posun: (x, y) => [1, 0, 0, 1, x, y],
+  nasob: (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]],
+  otoc: (u, s = [0, 0]) => { const c = cos(u), q = sin(u); return [c, q, -q, c, s[0] - c * s[0] + q * s[1], s[1] - q * s[0] - c * s[1]]; },
+  meritko: (k, s = [0, 0]) => [k, 0, 0, k, s[0] - k * s[0], s[1] - k * s[1]],
+  zrcadli: (a, b) => { const u = 2 * atan2(b[1] - a[1], b[0] - a[0]), c = cos(u), q = sin(u); return [c, q, q, -c, a[0] - c * a[0] - q * a[1], a[1] - q * a[0] + c * a[1]]; },
+  bod: (m, p) => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]],
+};
+
+// ── šrafy: řady rovnoběžek [úhel°, x, y, dx, dy, [čárky]] v milimetrech na papíře, dx podél čáry ──
+const K = 45, VZORY = {
+  'Plná výplň': null,
+  'Železobeton': [[K, 0, 0, 0, 2.5, []], [K, 1, 0, 0, 2.5, []], [K, 2.3, 0, 1.2, 2.5, [1.6, -.9, 0, -.9]]],
+  'Beton prostý': [[K, 0, 0, 0, 3, []], [K, 2.1, 0, 1, 3, [2, -1, 0, -1]]],
+  'Zdivo': [[K, 0, 0, 0, 2, []], [K, 1, 0, 0, 2, []]],
+  'Příčky': [[K, 0, 0, 0, 1.2, []]],
+  'Izolace tuhá': [[60, 0, 0, 0, 1.8, []], [120, 0, 0, 0, 1.8, []]],
+  'Zemina původní': [[K, 0, 0, 0, 6, []], [K, 1.1, 0, 0, 6, []], [K, 2.2, 0, 0, 6, []]],
+  'Násyp': [[K, 0, 0, 3, 3, [3, -3]], [135, 0, 0, 3, 3, [3, -3]]],
+  'Štěrk': [[20, 0, 0, 1.7, 1.9, [1.1, -2.1]], [80, 1, .4, 1.1, 2.1, [.9, -2.3]], [140, .4, 1.2, 1.3, 2.3, [1, -1.9]]],
+  'Dřevo': [[0, 0, 0, 0, 1, []], [0, 0, .4, 2, 3, [5, -2]]],
+  'Dlažba': [[0, 0, 0, 0, 2.5, []], [90, 0, 0, 0, 2.5, []]],
+  'Tráva': [[90, 0, 0, 2.7, 2.1, [.9, -5]], [65, .3, 0, 2.7, 2.6, [.7, -5.4]], [115, -.3, 0, 2.7, 2.6, [.7, -5.4]]],
+  'Voda': [[0, 0, 0, 3, 1.5, [6, -2, 2, -2]]],
+};
+const radyVzoru = (nazev, k, p = [0, 0]) => (VZORY[nazev] || []).map(([u, x, y, dx, dy, c]) => { // k = jednotek výkresu na 1 mm papíru
+  const r = u * PI / 180, q = cos(r), s = sin(r);
+  return [r, p[0] + x * k, p[1] + y * k, (dx * q - dy * s) * k, (dx * s + dy * q) * k, c.map(d => d * k)];
+});
+// Úsečky šrafy oříznuté do hranic (sudá-lichá). strop = nejvyšší počet úseček, pak vrátí null.
+const srafuj = (hr, rady, strop = 40000) => {
+  const v = [], o = [1 / 0, 1 / 0, -1 / 0, -1 / 0]; hr.forEach(h => ram(h, o));
+  for (const [u, x0, y0, dx, dy, carky] of rady) {
+    const c = cos(u), s = sin(u), kolmo = -s * dx + c * dy, podel = c * dx + s * dy; if (abs(kolmo) < EPS) continue;
+    const L = hr.map(h => h.map(p => { const x = p[0] - x0, y = p[1] - y0; return [c * x + s * y, (-s * x + c * y) / kolmo]; }));
+    let n0 = 1 / 0, n1 = -1 / 0; for (const h of L) for (const p of h) { n0 = min(n0, p[1]); n1 = max(n1, p[1]); }
+    n0 = ceil(n0 - 1e-7); n1 = floor(n1 + 1e-7); if (n1 - n0 > strop) return null;
+    const rez = new Map();
+    for (const h of L) for (let i = 0, j = h.length - 1; i < h.length; j = i++) {
+      const a = h[j], b = h[i], lo = min(a[1], b[1]), hi = max(a[1], b[1]);
+      for (let n = ceil(lo); n < hi; n++) { const t = a[0] + (b[0] - a[0]) * (n - a[1]) / (b[1] - a[1]); rez.has(n) ? rez.get(n).push(t) : rez.set(n, [t]); }
+    }
+    const delka = carky.reduce((q, d) => q + abs(d), 0);
+    for (const [n, t] of rez) {
+      t.sort((a, b) => a - b); const bx = x0 - s * n * kolmo, by = y0 + c * n * kolmo, usek = (p, q) => v.push([[bx + c * p, by + s * p], [bx + c * q, by + s * q]]);
+      for (let i = 0; i + 1 < t.length; i += 2) {
+        if (t[i + 1] - t[i] < EPS) continue;
+        if (!delka) { usek(t[i], t[i + 1]); continue; }
+        let q = n * podel + floor((t[i] - n * podel) / delka) * delka, kolik = 0;
+        while (q < t[i + 1] && kolik++ < strop) for (const d of carky) { const e = q + abs(d); if (d >= 0) { const l = max(q, t[i]), r = min(e, t[i + 1]); if (r >= l) usek(l, r); } q = e; }
+        if (v.length > strop) return null;
+      }
+      if (v.length > strop) return null;
+    }
+  }
+  return v;
+};
+// Najdi uzavřenou oblast kolem bodu: projde síť úseček po levé ruce. usecky = [[a,b]]
+const oblast = (p, usecky) => {
+  const body = [], klic = new Map(), o = ram(usecky.flat()), tol = max(o[2] - o[0], o[3] - o[1], 1e-6) * 1e-7, id = q => {
+    const gx = round(q[0] / tol / 4), gy = round(q[1] / tol / 4);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const n = klic.get((gx + i) + ',' + (gy + j)); if (n !== undefined && vzd(body[n], q) < tol * 4) return n; }
+    klic.set(gx + ',' + gy, body.push([q[0], q[1]]) - 1); return body.length - 1;
+  };
+  const sousedi = [], hrana = (a, b) => { if (a === b) return; (sousedi[a] = sousedi[a] || new Set()).add(b); (sousedi[b] = sousedi[b] || new Set()).add(a); };
+  const R = usecky.map(u => ram(u));
+  usecky.forEach((u, i) => {
+    const rez = [[0, u[0]], [1, u[1]]], d = vzd(u[0], u[1]); if (d < tol) return;
+    usecky.forEach((w, j) => {
+      if (i === j || R[i][0] > R[j][2] + tol || R[j][0] > R[i][2] + tol || R[i][1] > R[j][3] + tol || R[j][1] > R[i][3] + tol) return;
+      const q = prusecik(u[0], u[1], w[0], w[1], false), dw = vzd(w[0], w[1]);
+      if (q) { if (q.t > -tol / d && q.t < 1 + tol / d && q.s > -tol / dw && q.s < 1 + tol / dw) rez.push([q.t, q]); }
+      else for (const k of w) { const z = kolmice(k, u[0], u[1]); if (vzd(z, k) < tol && z.t > 0 && z.t < 1) rez.push([z.t, k]); }
+    });
+    rez.sort((a, b) => a[0] - b[0]); for (let k = 1; k < rez.length; k++) hrana(id(rez[k - 1][1]), id(rez[k][1]));
+  });
+  const smycka = (a, b) => { // projdi stěnu vlevo od hrany a→b
+    const v = [a]; let x = a, y = b, n = 0;
+    do {
+      v.push(y); const z = atan2(body[x][1] - body[y][1], body[x][0] - body[y][0]); let nej = -1, uh = 1 / 0;
+      for (const s of sousedi[y]) { let d = z - atan2(body[s][1] - body[y][1], body[s][0] - body[y][0]); while (d <= EPS) d += TAU; if (s === x) d = TAU; if (d < uh) { uh = d; nej = s; } }
+      x = y; y = nej; if (++n > 20000) return null;
+    } while (x !== a || y !== b);
+    v.pop(); return v.map(i => body[i]);
+  };
+  const hrany = []; sousedi.forEach((s, a) => s && s.forEach(b => { if (a < b) hrany.push([a, b]); }));
+  const pres = hrany.map(([a, b]) => { const A = body[a], B = body[b]; if ((A[1] > p[1]) === (B[1] > p[1])) return null; const x = A[0] + (B[0] - A[0]) * (p[1] - A[1]) / (B[1] - A[1]); return x > p[0] ? { x, a, b } : null; }).filter(Boolean).sort((a, b) => a.x - b.x);
+  for (const h of pres) {
+    const [a, b] = body[h.a][1] < body[h.b][1] ? [h.a, h.b] : [h.b, h.a], s = smycka(a, b);
+    if (s && plocha(s) > 0 && uvnitr(p, [s])) { // vnitřní díry: zbylé obrysy uvnitř oblasti
+      const diry = [], hotovo = new Set(), vnejsi = new Set(s.map(q => id(q)));
+      for (const [c, d] of hrany) for (const [e, f] of [[c, d], [d, c]]) {
+        if (hotovo.has(e + '>' + f) || vnejsi.has(e) || !uvnitr(body[e], [s])) continue;
+        const z = smycka(e, f); if (!z) continue; z.forEach((q, i) => hotovo.add(id(q) + '>' + id(z[(i + 1) % z.length])));
+        if (plocha(z) < -EPS) diry.push(z);
+      }
+      return [s, ...diry.filter(z => !uvnitr(p, [z]))];
+    }
+  }
+  return null;
+};
+
+// Hladká křivka přes zadané body (Catmull-Rom) → řídicí body kubických Bézierů [P0, C, C, P1, C, C, P2…]
+const bezier = (b, uz) => { const n = b.length, B = i => uz ? b[(i + n) % n] : b[max(0, min(n - 1, i))], o = [B(0).slice(0, 2)]; for (let i = 0; i < (uz ? n : n - 1); i++) { const [a, p, q, c] = [B(i - 1), B(i), B(i + 1), B(i + 2)], l = vzd(p, q), m = (x, y, z) => { const d1 = vzd(x, y), d2 = vzd(y, z); return d1 < EPS || d2 < EPS ? [(z[0] - x[0]) / 2 * (d1 < EPS || d2 < EPS ? 1 : 1) / max(l, EPS), (z[1] - x[1]) / 2 / max(l, EPS)] : [0, 1].map(k => ((y[k] - x[k]) / d1 * d2 + (z[k] - y[k]) / d2 * d1) / (d1 + d2)); }, t = m(a, p, q), u = m(p, q, c); o.push([p[0] + t[0] * l / 3, p[1] + t[1] * l / 3], [q[0] - u[0] * l / 3, q[1] - u[1] * l / 3], q.slice(0, 2)); } return o; };
+const hladka = (b, uz, N = 14) => { if (b.length < 3) return b.map(q => [q[0], q[1]]); const c = bezier(b, uz), o = [c[0]]; for (let i = 0; i + 3 < c.length; i += 3) for (let k = 1; k <= N; k++) { const t = k / N, s = 1 - t; o.push([0, 1].map(j => s * s * s * c[i][j] + 3 * s * s * t * c[i + 1][j] + 3 * s * t * t * c[i + 2][j] + t * t * t * c[i + 3][j])); } if (uz) o.pop(); return o; };
+
+// ── prvky ──
+const kopie = e => { const n = { ...e }; delete n._; delete n.z; for (const k of ['b', 's', 'p', 'a', 'hr', 'rady', 'at', 'stred', 'g']) if (Array.isArray(n[k])) n[k] = JSON.parse(JSON.stringify(n[k], (q, w) => q === '_' || q === 'z' ? undefined : w)); if (e.t === 'kota') { n.b = [...e.b]; if (e.tp) n.tp = [...e.tp]; if (e.z) n.zr = e.z; } return n; };
+const preved = (e, m) => { // prvek po transformaci, vždy nový
+  const n = kopie(e), f = p => M.bod(m, p), k = hypot(m[0], m[1]), det = m[0] * m[3] - m[1] * m[2], zrc = det < 0, u = atan2(m[1], m[0]), uh = a => zrc ? u - a : u + a;
+  switch (e.t) {
+    case 'krivka': n.b = e.b.map(f); break;
+    case 'cara': n.b = e.b.map(q => q[2] ? [...f(q), zrc ? -q[2] : q[2]] : f(q)); if (e.w) n.w = e.w * k; break;
+    case 'kruh': n.s = f(e.s); n.r = e.r * k; break;
+    case 'oblouk': n.s = f(e.s); n.r = e.r * k; n.a0 = uh(zrc ? e.a1 : e.a0); n.a1 = uh(zrc ? e.a0 : e.a1); break;
+    case 'text': n.p = f(e.p); n.v = e.v * k; if (e.sl) n.sl = e.sl * k; // text se nezrcadlí, zůstává čitelný
+      n.uhel = uh(e.uhel || 0); if (zrc) { if (cos(n.uhel) * cos(e.uhel || 0) + sin(n.uhel) * sin(e.uhel || 0) < -.01) n.uhel += PI; const h = [cos(e.uhel || 0), sin(e.uhel || 0)], H = [m[0] * h[0] + m[2] * h[1], m[1] * h[0] + m[3] * h[1]]; if (H[0] * cos(n.uhel) + H[1] * sin(n.uhel) < 0) n.zar = 2 - (e.zar || 0); } break;
+    case 'srafa': n.hr = e.hr.map(h => h.map(f)); n.rady = (e.rady || []).map(([a, x, y, dx, dy, c]) => [uh(a), ...f([x, y]), m[0] * dx + m[2] * dy, m[1] * dx + m[3] * dy, c.map(d => d * k)]); break;
+    case 'kota': n.a = f(e.a); n.b = f(e.b); n.p = f(e.p); if (e.tp) n.tp = f(e.tp); if (e.uhel != null) n.uhel = uh(e.uhel); if (abs(k - 1) > 1e-9) n.v = e.v * k; if (e.g && !zrc) n.g = e.g.map(q => preved(q, m)); else delete n.g; break;
+    case 'blok': n.p = f(e.p); n.sx = e.sx * k; n.sy = (zrc ? -1 : 1) * e.sy * k; n.uhel = uh(e.uhel); n.at = (e.at || []).map(t => preved(t, m)); break;
+    case 'vyrez': n.s = f(e.s); break;
+    case 'sit': n.b = e.b.map(h => h.map(f)); break;
+  }
+  return n;
+};
+const cislo = (v, des, carka = ',') => { const s = (round(v * 10 ** des) / 10 ** des).toFixed(des).replace('-0', abs(v) < .5 / 10 ** des ? '0' : '-0'); return s.replace('.', carka).replace('-', '−'); };
+
+const jePodklad = e => e.t === 'blok' && e.nazev.startsWith('Podklad '); // na podklad se jen chytá, stěny a šrafy ho neberou
+class Vykres {
+  constructor() {
+    this.jednotka = 'mm'; this.hladiny = new Map(); this.typy = new Map(); this.styly = new Map(); this.bloky = new Map(); this.kotStyly = new Map();
+    this.listy = [{ nazev: 'Model', model: true, prvky: [] }]; this.ltscale = 1; this.psltscale = 1; this.zpetne = []; this.dalsi = []; this.verze = 0;
+  }
+  get model() { return this.listy[0]; }
+  naMm() { return this.jednotka === 'm' ? 1000 : this.jednotka === 'cm' ? 10 : 1; } // kolik mm je 1 jednotka
+  hladina(n) { return this.hladiny.get(n) || this.hladiny.get('0') || { nazev: '0', barva: 7, tl: .25, typ: 'Continuous', vid: true, tisk: true }; }
+  // Zásah: smaž a přidej prvky na listu; celý jde vzít zpět.
+  zmen(list, smaz, pridej, extra) { // prvek se spod: true jde pod ostatní (šrafy)
+    const pred = list.prvky, pryc = new Set(smaz), misto = new Map();
+    if (smaz.length === pridej.length) smaz.forEach((e, i) => misto.set(e, pridej[i])); // úprava drží pořadí kreslení
+    const po = misto.size ? pred.map(e => misto.get(e) || e) : [...pridej.filter(e => e.spod), ...pred.filter(e => !pryc.has(e)), ...pridej.filter(e => !e.spod)];
+    this.zapis({ u: () => { list.prvky = pred; }, d: () => { list.prvky = po; }, list }); if (extra) extra(); return pridej;
+  }
+  zapis(k) { k.d(); this.zpetne.push(k); this.dalsi = []; if (this.zpetne.length > 300) this.zpetne.shift(); this.verze++; }
+  zpet() { const k = this.zpetne.pop(); if (!k) return null; k.u(); this.dalsi.push(k); this.verze++; return k; }
+  vpred() { const k = this.dalsi.pop(); if (!k) return null; k.d(); this.zpetne.push(k); this.verze++; return k; }
+  zmenHladinu(n, zm) {
+    const stara = this.hladiny.get(n), nova = { ...stara, ...zm, z: zm.z || stara && stara.z, zm: true };
+    this.zapis({ u: () => { stara ? this.hladiny.set(n, stara) : this.hladiny.delete(n); this.zahod(); }, d: () => { this.hladiny.set(n, nova); this.zahod(); } });
+  }
+  // Přejmenuje hladinu i u všech prvků; v původním souboru se jména přepíšou až při uložení
+  prejmenujHladinu(a, b) {
+    const jdi = (x, y) => { const h = this.hladiny.get(x), m = new Map(); for (const [k, q] of this.hladiny) m.set(k === x ? y : k, k === x ? { ...h, nazev: y, zm: true } : q); this.hladiny = m; const p = e => { if (e.hl === x) e.hl = y; (e.at || []).forEach(p); }; this.listy.forEach(l => l.prvky.forEach(p)); this.bloky.forEach(q => q.prvky.forEach(p)); this.jmenaH = new Map(this.jmenaH || []); const puv = [...this.jmenaH].find(q => q[1] === x); this.jmenaH.set(puv ? puv[0] : x, y); this.zahod(); };
+    this.zapis({ u: () => jdi(b, a), d: () => jdi(a, b) });
+  }
+  zahod() { for (const l of this.listy) for (const e of l.prvky) delete e._; for (const b of this.bloky.values()) for (const e of b.prvky) delete e._; }
+
+  // ── vzhled ──
+  vzhled(e, rodic) { // → {barva, aci, tl, typ}
+    const h0 = e.hl === '0' && rodic ? rodic.h : this.hladina(e.hl), h = rodic && e.hl === '0' ? rodic.h : h0;
+    let b = e.barva, tl = e.tl, typ = e.typ;
+    if (b === undefined || b === 256) b = h.barva; else if (b === 0) b = rodic ? rodic.barva : 7;
+    if (tl === undefined || tl === -1) tl = h.tl; else if (tl === -2) tl = rodic ? rodic.tl : .25; if (tl === -3) tl = .25;
+    if (!typ || /^bylayer$/i.test(typ)) typ = h.typ; else if (/^byblock$/i.test(typ)) typ = rodic ? rodic.typ : 'Continuous';
+    return { h, barva: b, tl, typ };
+  }
+  // Rozklad na kresby: {k:'cara'|'plocha'|'text'|'maska', …, vz}. Ukládá se k prvku.
+  rozloz(e, rodic, hl) {
+    if (!rodic && e._ && e._.g) return e._;
+    const v = [], chyt = [], vz = this.vzhled(e, rodic), cara = (b, uz, o) => v.push({ k: 'cara', b, uz: !!uz, vz, mt: e.mt || 1, ...o }), vidi = !rodic || (e.hl === '0' ? true : vz.h.vid);
+    if (vidi) switch (e.t) {
+      case 'cara': {
+        const b = narovnej(e.b, e.uz); cara(b, e.uz, { w: e.w, rovna: !e.b.some(q => q[2]) });
+        e.b.forEach((q, i) => { chyt.push([q[0], q[1], 'konec']); const n = e.b[i + 1] || (e.uz && e.b[0]); if (n) chyt.push(q[2] ? [...(() => { const o = zVyduti(q, n, q[2]), B = q[2] > 0 ? oblouk(o.s, o.r, o.a0, o.a1) : oblouk(o.s, o.r, o.a1, o.a0); return B[B.length >> 1]; })(), 'střed'] : [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2, 'střed']); });
+        break;
+      }
+      case 'krivka': cara(hladka(e.b, e.uz), e.uz); e.b.forEach(q => chyt.push([q[0], q[1], 'konec'])); break;
+      case 'kruh': cara(oblouk(e.s, e.r, 0, TAU, PI / 36).slice(0, -1), true); chyt.push([...e.s, 'osa']); for (let i = 0; i < 4; i++) chyt.push([e.s[0] + e.r * cos(i * PI / 2), e.s[1] + e.r * sin(i * PI / 2), 'kvadrant']); break;
+      case 'oblouk': { const b = oblouk(e.s, e.r, e.a0, e.a1); cara(b, false); chyt.push([...e.s, 'osa'], [...b[0], 'konec'], [...b[b.length - 1], 'konec'], [...b[b.length >> 1], 'střed']); break; }
+      case 'sit': e.b.forEach(h => cara(h, true)); break;
+      case 'bod': cara([e.p, e.p]); chyt.push([...e.p, 'bod']); break;
+      case 'text': if (!e.skryty) { v.push({ k: 'text', e: e.sablona && !e.s ? { ...e, s: e.tag } : e, vz }); chyt.push([...e.p, 'vložení']); } break;
+      case 'srafa':
+        if (e.maska) v.push({ k: 'maska', hr: e.hr, vz });
+        else if (!e.rady || !e.rady.length) v.push({ k: 'plocha', hr: e.hr, vz, pruh: e.pruh });
+        else v.push({ k: 'srafa', hr: e.hr, rady: e.rady, vz, zdroj: e });
+        break;
+      case 'kota': for (const g of e.g || this.kresbaKoty(e)) v.push(...this.rozloz(g, { ...vz }).g); chyt.push([...e.a, 'konec'], [...e.b, 'konec']); break;
+      case 'blok': {
+        const b = this.bloky.get(e.nazev); if (!b || (hl || 0) > 8) break;
+        const c = cos(e.uhel), s = sin(e.uhel), m = M.nasob([c * e.sx, s * e.sx, -s * e.sy, c * e.sy, e.p[0], e.p[1]], M.posun(-b.baze[0], -b.baze[1]));
+        for (const q of b.prvky) { if (q.t === 'text' && q.sablona) continue; const r = this.rozloz(this.prevedVBloku(q, m), vz, (hl || 0) + 1); for (const g of r.g) v.push(g); if (b.prvky.length < 400 || jePodklad(e)) for (const g of r.chyt) chyt.push(g); }
+        for (const t of e.at || []) v.push(...this.rozloz(t, vz).g);
+        chyt.push([...e.p, 'vložení']); break;
+      }
+      case 'vyrez': cara([[e.s[0] - e.w / 2, e.s[1] - e.h / 2], [e.s[0] + e.w / 2, e.s[1] - e.h / 2], [e.s[0] + e.w / 2, e.s[1] + e.h / 2], [e.s[0] - e.w / 2, e.s[1] + e.h / 2]], true); break;
+    }
+    const o = [1 / 0, 1 / 0, -1 / 0, -1 / 0];
+    for (const g of v) {
+      if (g.k === 'cara') ram(g.b, o); else if (g.hr) g.hr.forEach(h => ram(h, o));
+      else if (g.k === 'text') ram(this.ramTextu(g.e), o);
+    }
+    const r = { g: v, chyt, o }; if (!rodic) Object.defineProperty(e, '_', { value: r, configurable: true, writable: true, enumerable: false }); return r;
+  }
+  prevedVBloku(q, m) { // nestejné měřítko bloku: oblouky na lomenou čáru, aby tvar seděl
+    const kx = hypot(m[0], m[1]), ky = hypot(m[2], m[3]);
+    if (abs(kx - ky) > 1e-6 * kx && /kruh|oblouk/.test(q.t)) { const b = q.t === 'kruh' ? oblouk(q.s, q.r, 0, TAU).slice(0, -1) : oblouk(q.s, q.r, q.a0, q.a1); return preved({ ...q, t: 'cara', b, uz: q.t === 'kruh' }, m); }
+    const n = preved(q, m);
+    if (q.t === 'text' && m[0] * m[3] - m[1] * m[2] < 0) n.p = M.bod(m, q.p);
+    if (q.t === 'kota' && q.g) n.g = q.g.map(x => this.prevedVBloku(x, m));
+    return n;
+  }
+  radky(e) { return String(e.s).split('\n'); }
+  ramTextu(e) { // čtyři rohy textu, šířka odhadem nebo z měřidla prohlížeče
+    const r = this.radky(e), w = max(...r.map(t => Vykres.sirka(t, e.v, this.styly.get(e.styl)))) * (e.sirka || 1), h = e.v * (1 + (r.length - 1) * 1.6667 * (e.rad || 1)), z = e.zar || 0, sv = e.svis || 0;
+    const x = -w * z / 2, y = sv === 3 ? e.v - h - e.v : sv === 2 ? -h / 2 : sv === 1 ? 0 : e.v - h, c = cos(e.uhel || 0), s = sin(e.uhel || 0);
+    return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(p => [e.p[0] + c * p[0] - s * p[1], e.p[1] + s * p[0] + c * p[1]]);
+  }
+  // Kótovací styl v jednotkách výkresu. Bez stylu platí výchozí vzhled podle výšky písma.
+  stylKoty(e) { const k = e.ks && this.kotStyly.get(e.ks); return k || { txt: e.v, asz: e.v, exo: e.v * .6, exe: e.v * .6, dle: e.v * .6, gap: e.v * .4, lfac: 1, dec: this.jednotka === 'm' ? 2 : this.jednotka === 'cm' ? 1 : 0, nuly: this.jednotka === 'm', vychozi: true }; }
+  osaKoty(e) { const u = e.uhel == null ? atan2(e.b[1] - e.a[1], e.b[0] - e.a[0]) : e.uhel, d = [cos(u), sin(u)], na = q => { const t = (q[0] - e.p[0]) * d[0] + (q[1] - e.p[1]) * d[1]; return [e.p[0] + d[0] * t, e.p[1] + d[1] * t]; }; return { u, d, A: na(e.a), B: na(e.b) }; }
+  textKoty(e) { const { A, B } = this.osaKoty(e), m = this.hodnotaKoty(vzd(A, B), e), t = e.text ? e.text.replace(/<>/g, m) : m; return t.split('\\X'); } // [nad čarou, pod čarou]
+  // a, b = měřené body, p = bod na kótovací čáře, uhel = směr (null = rovnoběžně s body), tp = ručně umístěný střed textu
+  stredTextu(e) { const { u, d, A, B } = this.osaKoty(e), S = this.stylKoty(e), L = vzd(A, B); if (e.tp) return e.tp; let tu = u; while (tu > PI / 2 + 1e-6) tu -= PI; while (tu <= -PI / 2 + 1e-6) tu += PI;
+    const r = this.textKoty(e), st = this.styly.get(e.styl), w = max(...r.map(t => Vykres.sirka(t, S.txt, st))), k = [-sin(tu), cos(tu)], sm = L > EPS ? [(B[0] - A[0]) / L, (B[1] - A[1]) / L] : d, o = r.length > 1 ? 0 : S.gap + S.txt / 2, s = w + S.gap * 2 > L ? [B[0] + sm[0] * (w / 2 + S.asz), B[1] + sm[1] * (w / 2 + S.asz)] : [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; return [s[0] + k[0] * o, s[1] + k[1] * o]; }
+  kresbaKoty(e) {
+    const { u, d, A, B } = this.osaKoty(e), S = this.stylKoty(e), L = vzd(A, B), z = { hl: '0', barva: 0, tl: S.lwd > 0 ? S.lwd / 100 : -2 }, g = [], cara = (a, b, o) => g.push({ t: 'cara', b: [a, b], ...z, typ: 'Continuous', ...o }), sm = L > EPS ? [(B[0] - A[0]) / L, (B[1] - A[1]) / L] : d;
+    cara([A[0] - sm[0] * S.dle, A[1] - sm[1] * S.dle], [B[0] + sm[0] * S.dle, B[1] + sm[1] * S.dle]);
+    for (const [q, Q] of [[e.a, A], [e.b, B]]) {
+      const l = vzd(q, Q); if (l > S.exo) { const k = [(Q[0] - q[0]) / l, (Q[1] - q[1]) / l]; cara([q[0] + k[0] * S.exo, q[1] + k[1] * S.exo], [Q[0] + k[0] * S.exe, Q[1] + k[1] * S.exe], S.lwe > 0 ? { tl: S.lwe / 100 } : {}); }
+      const t = [cos(u + PI / 4) * S.asz * Math.SQRT1_2, sin(u + PI / 4) * S.asz * Math.SQRT1_2]; cara([Q[0] - t[0], Q[1] - t[1]], [Q[0] + t[0], Q[1] + t[1]], S.vychozi ? { tl: .35 } : {});
+    }
+    let tu = u; while (tu > PI / 2 + 1e-6) tu -= PI; while (tu <= -PI / 2 + 1e-6) tu += PI;
+    const r = this.textKoty(e), T = this.stredTextu(e), k = [-sin(tu), cos(tu)]; r.forEach((t, i) => { const o = r.length > 1 ? (i ? -1 : 1) * (S.gap + S.txt / 2) : 0; if (t.trim()) g.push({ t: 'text', p: [T[0] + k[0] * o, T[1] + k[1] * o], v: S.txt, s: t, uhel: tu, zar: 1, svis: 2, styl: e.styl, ...z }); }); return g;
+  }
+  hodnotaKoty(L, e) { if (!e) e = {}; const S = this.stylKoty(e), D = e.dec !== undefined ? e.dec : S.dec, t = cislo(L * S.lfac, D); return S.nuly || !D ? t : t.replace(/,?0+$/, q => q[0] === ',' ? '' : t.includes(',') ? '' : q); }
+  rozsah(list, jenVidet = true) { const o = [1 / 0, 1 / 0, -1 / 0, -1 / 0]; for (const e of list.prvky) { if (jenVidet && !this.hladina(e.hl).vid) continue; const r = this.rozloz(e).o; if (r[0] <= r[2]) ram([[r[0], r[1]], [r[2], r[3]]], o); } return o[0] <= o[2] ? o : null; }
+  rovne(list, o) { // rovné i obloukové úseky v okně, pro průsečíky, ořez a hledání oblasti
+    const v = []; for (const e of list.prvky) { const h = this.hladina(e.hl); if (!h.vid || /srafa|kota|text|vyrez/.test(e.t) || jePodklad(e)) continue; const r = this.rozloz(e); if (o && (r.o[2] < o[0] || r.o[0] > o[2] || r.o[3] < o[1] || r.o[1] > o[3])) continue; for (const g of r.g) if (g.k === 'cara') for (let i = 0; i < g.b.length - (g.uz ? 0 : 1); i++) { const a = g.b[i], b = g.b[(i + 1) % g.b.length]; if (!o || !(max(a[0], b[0]) < o[0] || min(a[0], b[0]) > o[2] || max(a[1], b[1]) < o[1] || min(a[1], b[1]) > o[3])) v.push([a, b, e]); } }
+    return v;
+  }
+}
+Vykres.sirka = (t, v) => t.length * v * .78; // prohlížeč nahradí skutečným měřením
+
+// ── úpravy ──
+const rovnobezka = (e, d, strana) => { // odsazení čáry, kruhu a oblouku o d na stranu bodu
+  if (e.t === 'kruh' || e.t === 'oblouk') { const r = e.r + (vzd(strana, e.s) > e.r ? d : -d); return r > EPS ? { ...kopie(e), r } : null; }
+  if (e.t !== 'cara' || e.b.some(q => q[2])) return null;
+  const b = e.b.filter((q, i) => !i || vzd(q, e.b[i - 1]) > EPS), n = b.length, pocet = e.uz ? n : n - 1, us = []; let nej = 1 / 0, zn = 1;
+  for (let i = 0; i < pocet; i++) { const p = b[i], q = b[(i + 1) % n], l = doUsecky(strana, p, q); if (l < nej - EPS) { nej = l; zn = ((q[0] - p[0]) * (strana[1] - p[1]) - (q[1] - p[1]) * (strana[0] - p[0])) > 0 ? 1 : -1; } }
+  if (e.uz && n > 2) zn = uvnitr(strana, [b]) === plocha(b) > 0 ? 1 : -1;
+  for (let i = 0; i < pocet; i++) { const p = b[i], q = b[(i + 1) % n], l = vzd(p, q), x = -(q[1] - p[1]) / l * d * zn, y = (q[0] - p[0]) / l * d * zn; us.push([[p[0] + x, p[1] + y], [q[0] + x, q[1] + y]]); }
+  const v = [];
+  for (let i = 0; i < n; i++) { const P = us[(i - 1 + pocet) % pocet], N = us[i % pocet]; if (!e.uz && !i) v.push(N[0]); else if (!e.uz && i === n - 1) v.push(P[1]); else v.push((r => r ? [r[0], r[1]] : N[0])(prusecik(P[0], P[1], N[0], N[1], false))); }
+  return { ...kopie(e), b: v };
+};
+const naUseky = e => { const n = []; for (let i = 0; i < e.b.length - (e.uz ? 0 : 1); i++) n.push({ ...kopie(e), uz: false, b: [e.b[i].slice(0, 3), e.b[(i + 1) % e.b.length].slice(0, 2)] }); return n; };
+// Ořízne kliknutý kus mezi nejbližšími průsečíky. Vrací nové prvky místo původního, nebo null.
+const orizni = (e, p, hrany) => {
+  const cizi = hrany.filter(h => h[2] !== e);
+  if (e.t === 'cara') {
+    const b = e.b, n = b.length, poc = e.uz ? n : n - 1; let kde = -1, nej = 1 / 0;
+    for (let i = 0; i < poc; i++) { const l = doUsecky(p, b[i], b[(i + 1) % n]); if (l < nej) { nej = l; kde = i; } } if (kde < 0 || b.some(q => q[2])) return null;
+    const rez = []; // průsečíky po délce čáry, v jednotkách úseků
+    for (let i = 0; i < poc; i++) for (const h of cizi) { let q = prusecik(b[i], b[(i + 1) % n], h[0], h[1]); if (q) q = zpresni(b[i], b[(i + 1) % n], q, h[2]); if (q) rez.push([i + max(0, min(1, q.t)), [q[0], q[1]]]); }
+    const t = kde + max(0, min(1, kolmice(p, b[kde], b[(kde + 1) % n]).t)), pred = rez.filter(q => q[0] < t - 1e-7).sort((x, y) => y[0] - x[0])[0], po = rez.filter(q => q[0] > t + 1e-7).sort((x, y) => x[0] - y[0])[0];
+    const kus = (od, doo) => { const v = [od[1]]; for (let i = floor(od[0]) + 1; i < doo[0] - 1e-7; i++) v.push([b[i % n][0], b[i % n][1]]); v.push(doo[1]); return v.filter((q, i) => !i || vzd(q, v[i - 1]) > 1e-7); };
+    if (e.uz) { if (rez.length < 2) return null; const P = pred || (q => [q[0] - n, q[1]])(rez.sort((x, y) => y[0] - x[0])[0]), N = po || (q => [q[0] + n, q[1]])(rez.sort((x, y) => x[0] - y[0])[0]), v = kus(N, [P[0] + n, P[1]]); return v.length > 1 ? [{ ...kopie(e), uz: false, b: v }] : []; }
+    if (!pred && !po) return null;
+    return [pred && kus([0, b[0].slice(0, 2)], pred), po && kus(po, [n - 1, b[n - 1].slice(0, 2)])].filter(v => v && v.length > 1).map(v => ({ ...kopie(e), b: v }));
+  }
+  if (e.t === 'kruh' || e.t === 'oblouk') {
+    const uh = [], norm = a => ((a % TAU) + TAU) % TAU, z = e.t === 'kruh' ? 0 : e.a0;
+    for (const [a, b] of cizi) { const dx = b[0] - a[0], dy = b[1] - a[1], fx = a[0] - e.s[0], fy = a[1] - e.s[1], A = dx * dx + dy * dy, B = fx * dx + fy * dy, C = fx * fx + fy * fy - e.r * e.r, D = B * B - A * C; if (D < 0 || !A) continue; for (const s of [-1, 1]) { const t = (-B + s * sqrt(D)) / A; if (t >= -1e-9 && t <= 1 + 1e-9) uh.push(norm(atan2(fy + dy * t, fx + dx * t) - z)); } }
+    const t = norm(atan2(p[1] - e.s[1], p[0] - e.s[0]) - z), konec = e.t === 'kruh' ? TAU : norm(e.a1 - e.a0) || TAU; let u = uh.filter(a => a > 1e-7 && a < konec - 1e-7).sort((a, b) => a - b); if (!u.length) return null;
+    const pr = u.filter(a => a < t).pop(), po = u.find(a => a > t), ob = (x, y) => ({ ...kopie(e), t: 'oblouk', a0: z + x, a1: z + y });
+    if (e.t === 'kruh') { if (u.length < 2) return null; return [ob(po === undefined ? u[0] : po, (pr === undefined ? u[u.length - 1] - TAU : pr) + (po === undefined ? 0 : TAU))]; }
+    return [pr !== undefined && ob(0, pr), po !== undefined && ob(po, konec)].filter(Boolean);
+  }
+  return null;
+};
+// Přesný průsečík přímky s kružnicí nebo obloukem místo s jejich lomenou náhradou
+const zpresni = (a, b, q, e) => {
+  if (!e || e.t !== 'kruh' && e.t !== 'oblouk') return q; const l = vzd(a, b); if (!l) return q; const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], t = (e.s[0] - a[0]) * d[0] + (e.s[1] - a[1]) * d[1], k = [a[0] + d[0] * t, a[1] + d[1] * t], h = e.r * e.r - (k[0] - e.s[0]) ** 2 - (k[1] - e.s[1]) ** 2; if (h < 0) return q;
+  const [x, y] = [-1, 1].map(z => t + z * sqrt(h)), T = (q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1], v = abs(x - T) < abs(y - T) ? x : y; return Object.assign([a[0] + d[0] * v, a[1] + d[1] * v], { t: v / l, s: q.s });
+};
+// Prodlouží bližší konec čáry nebo oblouku k nejbližší hraně. Když v cestě žádná není, stačí i hrana, která by cestu protla po svém prodloužení.
+const prodluz = (e, p, hrany) => {
+  const cizi = hrany.filter(h => h[2] !== e);
+  if (e.t === 'oblouk') {
+    const kon = [0, 1].map(i => [e.s[0] + e.r * cos(i ? e.a1 : e.a0), e.s[1] + e.r * sin(i ? e.a1 : e.a0)]), zac = vzd(p, kon[0]) < vzd(p, kon[1]), norm = a => ((a % TAU) + TAU) % TAU, rozsah = norm(e.a1 - e.a0); let nej = TAU - rozsah - 1e-7;
+    for (const [a, b] of cizi) { const dx = b[0] - a[0], dy = b[1] - a[1], fx = a[0] - e.s[0], fy = a[1] - e.s[1], A = dx * dx + dy * dy, B = fx * dx + fy * dy, D = B * B - A * (fx * fx + fy * fy - e.r * e.r); if (D < 0 || !A) continue; for (const z of [-1, 1]) { const t = (-B + z * sqrt(D)) / A; if (t < -1e-9 || t > 1 + 1e-9) continue; const u = atan2(fy + dy * t, fx + dx * t), o = zac ? norm(e.a0 - u) : norm(u - e.a1); if (o > 1e-7 && o < nej) nej = o; } }
+    if (nej >= TAU - rozsah - 1e-7) return null; return { ...kopie(e), ...(zac ? { a0: e.a0 - nej } : { a1: e.a1 + nej }) };
+  }
+  if (e.t !== 'cara' || e.uz || e.b.length < 2) return null;
+  const n = e.b.length, zac = vzd(p, e.b[0]) < vzd(p, e.b[n - 1]), K = zac ? e.b[0] : e.b[n - 1], P = zac ? e.b[1] : e.b[n - 2], l = vzd(K, P); if (!l || (zac ? e.b[0][2] : e.b[n - 2][2])) return null;
+  const hledej = pomyslne => { let nej = null; for (const h of cizi) { if (pomyslne && h[2].t !== 'cara') continue; let q = prusecik(P, K, h[0], h[1], false); if (!q || !pomyslne && (q.s < -1e-7 || q.s > 1 + 1e-7)) continue; q = zpresni(P, K, q, h[2]); if (q.t > 1 + 1e-7 / l && (q.t - 1) * l > 1e-6 && (!nej || q.t < nej.t)) nej = q; } return nej; };
+  const nej = hledej(false) || hledej(true); if (!nej) return null; const v = kopie(e); v.b[zac ? 0 : n - 1] = [nej[0], nej[1]]; return v;
+};
+// Spojí čáry a oblouky, které na sebe navazují konci. Úsečky na jedné přímce spojí i přes mezeru. Vrací { nove, pouzite }.
+const spoj = (prvky, tol = 1e-3) => {
+  const ks = prvky.filter(e => e.t === 'cara' && !e.uz && e.b.length > 1 || e.t === 'oblouk').map(e => ({ z: [e], b: e.t === 'cara' ? e.b.map(q => [...q]) : (() => { let d = e.a1 - e.a0; while (d <= 0) d += TAU; return [[e.s[0] + e.r * cos(e.a0), e.s[1] + e.r * sin(e.a0), tan(d / 4)], [e.s[0] + e.r * cos(e.a1), e.s[1] + e.r * sin(e.a1)]]; })() }));
+  const otoc = b => { const n = b.length; return b.map((q, i) => { const r = b[n - 1 - i], k = i < n - 1 ? b[n - 2 - i][2] : 0; return k ? [r[0], r[1], -k] : [r[0], r[1]]; }); }, kon = b => b[b.length - 1], rovny = k => k.b.length === 2 && !k.b[0][2];
+  for (let zm = true; zm;) { zm = false; hl: for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
+    let a = ks[i].b, b = ks[j].b; if (rovny(ks[i]) && rovny(ks[j])) { // jedna přímka
+      const l = vzd(a[0], a[1]), m = vzd(b[0], b[1]); if (l && m && b.every(q => abs((q[0] - a[0][0]) * (a[1][1] - a[0][1]) - (q[1] - a[0][1]) * (a[1][0] - a[0][0])) / l < max(tol, l * 1e-7))) { const d = [(a[1][0] - a[0][0]) / l, (a[1][1] - a[0][1]) / l], v = [...a, ...b].map(q => [q, (q[0] - a[0][0]) * d[0] + (q[1] - a[0][1]) * d[1]]).sort((x, y) => x[1] - y[1]); ks[i] = { z: [...ks[i].z, ...ks[j].z], b: [v[0][0], v[3][0]] }; ks.splice(j, 1); zm = true; break hl; } }
+    if (vzd(kon(a), b[0]) < tol); else if (vzd(kon(a), kon(b)) < tol) b = otoc(b); else if (vzd(a[0], kon(b)) < tol) [a, b] = [b, a]; else if (vzd(a[0], b[0]) < tol) a = otoc(a); else continue;
+    ks[i] = { z: [...ks[i].z, ...ks[j].z], b: [...a.slice(0, -1), ...b] }; ks.splice(j, 1); zm = true; break hl;
+  } }
+  const hot = ks.filter(k => k.z.length > 1 || k.b.length > 3 && vzd(k.b[0], kon(k.b)) < tol); return { pouzite: hot.flatMap(k => k.z), nove: hot.map(k => { const uz = k.b.length > 2 && vzd(k.b[0], kon(k.b)) < tol, n = kopie(k.z[0]); for (const q of ['s', 'r', 'a0', 'a1', 'hladka']) delete n[q]; return { ...n, t: 'cara', b: uz ? k.b.slice(0, -1) : k.b, uz }; }) };
+};
+// Zaoblí roh dvou úseček; poloměr 0 = ostrý roh. p1, p2 = kde uživatel klikl (ta část zůstane).
+const zaobli = (e1, p1, e2, p2, r) => {
+  if ([e1, e2].some(e => e.t !== 'cara')) return null; const usek = (e, p) => { let nej = 1 / 0, i = 0; for (let k = 0; k < e.b.length - (e.uz ? 0 : 1); k++) { const l = doUsecky(p, e.b[k], e.b[(k + 1) % e.b.length]); if (l < nej) { nej = l; i = k; } } return i; }, i = usek(e1, p1), j = usek(e2, p2), B = (e, k) => e.b[(k + e.b.length) % e.b.length];
+  const roh = (A, pa, C, pc) => { const I = prusecik(A[0], A[1], C[0], C[1], false); if (!I) return null; const sm = (Q, p) => { const l = vzd(Q[0], Q[1]), d = [(Q[1][0] - Q[0][0]) / l, (Q[1][1] - Q[0][1]) / l], z = (p[0] - I[0]) * d[0] + (p[1] - I[1]) * d[1] >= 0 ? 1 : -1; return [d[0] * z, d[1] * z]; }, u = sm(A, pa), w = sm(C, pc), uh = Math.acos(max(-1, min(1, u[0] * w[0] + u[1] * w[1]))), t = r ? r / tan(uh / 2) : 0, far = (Q, d) => (Q[0][0] - I[0]) * d[0] + (Q[0][1] - I[1]) * d[1] > (Q[1][0] - I[0]) * d[0] + (Q[1][1] - I[1]) * d[1] ? 0 : 1, fa = far(A, u), fc = far(C, w); if (t > vzd(A[fa], I) + 1e-9 || t > vzd(C[fc], I) + 1e-9) return null;
+    return { I, fa, fc, T1: [I[0] + u[0] * t, I[1] + u[1] * t], T2: [I[0] + w[0] * t, I[1] + w[1] * t], k: r ? tan((PI - uh) / 4) * ((u[0] * w[1] - u[1] * w[0]) < 0 ? 1 : -1) : 0, u, w, uh }; };
+  if (e1 === e2) { // roh jedné křivky
+    const n = e1.b.length, [a, b] = (i + 1) % n === j ? [i, j] : (j + 1) % n === i ? [j, i] : [-1, -1]; if (a < 0 || B(e1, a)[2] || B(e1, b)[2]) return null; const q = roh([B(e1, a), B(e1, a + 1)], B(e1, a), [B(e1, b), B(e1, b + 1)], B(e1, b + 1), r); if (!q) return null; const v = kopie(e1); v.b.splice((a + 1) % n, 1, ...(r ? [[...q.T1, q.k], q.T2] : [q.T1])); return [v];
+  }
+  if (e1.b.length !== 2 || e2.b.length !== 2) return null; const q = roh(e1.b, p1, e2.b, p2); if (!q) return null; const x = kopie(e1), y = kopie(e2); x.b[1 - q.fa] = q.T1; y.b[1 - q.fc] = q.T2; if (!r) return [x, y];
+  const m = [q.u[0] + q.w[0], q.u[1] + q.w[1]], l = hypot(...m), S = [q.I[0] + m[0] / l * r / sin(q.uh / 2), q.I[1] + m[1] / l * r / sin(q.uh / 2)], a = atan2(q.T1[1] - S[1], q.T1[0] - S[0]), b = atan2(q.T2[1] - S[1], q.T2[0] - S[0]), kl = q.k > 0 ? [a, b] : [b, a], ob = { ...kopie(e1), t: 'oblouk', s: S, r, a0: kl[0], a1: kl[1] }; delete ob.b; delete ob.uz; return [x, y, ob];
+};
+// Přerušení: v jednom bodě rozdělí, mezi dvěma body vyjme kus. Vrací nové prvky nebo null.
+const naKrivce = (e, p) => { // nejbližší místo na lomené čáře: [úsek, podíl, bod]
+  let nej = null, d = 1 / 0; const n = e.b.length; for (let i = 0; i < n - (e.uz ? 0 : 1); i++) { const a = e.b[i], b = e.b[(i + 1) % n]; let t, q; if (a[2]) { const o = zVyduti(a, b, a[2]), uh = 4 * Math.atan(a[2]); let x = atan2(p[1] - o.s[1], p[0] - o.s[0]) - o.a0; if (uh > 0) while (x < -1e-9) x += TAU; else while (x > 1e-9) x -= TAU; t = x / uh; if (t > 1) t = vzd(p, a) < vzd(p, b) ? 0 : 1; q = [o.s[0] + o.r * cos(o.a0 + uh * t), o.s[1] + o.r * sin(o.a0 + uh * t)]; } else { t = max(0, min(1, kolmice(p, a, b).t)); q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; } const l = vzd(p, q); if (l < d - 1e-12) { d = l; nej = [i, t, q]; } } return nej;
+};
+const vyrez = (e, A, B) => { // kus lomené čáry od místa A do místa B ve směru kreslení
+  const n = e.b.length, o = [], vyd = (i, x, y) => { const k = e.b[i % n][2]; return k ? tan(Math.atan(k) * (y - x)) : 0; }, dej = (q, k) => o.push(k ? [q[0], q[1], k] : [q[0], q[1]]); let i = A[0], t = A[1], konec = B[0] + (e.uz && (B[0] < A[0] || B[0] === A[0] && B[1] <= A[1] + 1e-12) ? n : 0);
+  for (let z = A[2]; i < konec; i++) { dej(z, vyd(i, t, 1)); z = e.b[(i + 1) % n]; t = 0; if (i + 1 === konec) { dej(z, vyd(i + 1, 0, B[1])); o.push([B[2][0], B[2][1]]); return cisti(o); } } dej(A[2], vyd(i, A[1], B[1])); o.push([B[2][0], B[2][1]]); return cisti(o);
+}, cisti = b => { const o = b.filter((q, i) => i === b.length - 1 || vzd(q, b[i + 1]) > 1e-7); return o.length > 1 ? o : null; };
+const prerus = (e, p, q) => {
+  if (e.t === 'cara') { let A = naKrivce(e, p), B = q ? naKrivce(e, q) : A; const n = e.b.length, zac = [0, 0, e.b[0]], kon = [n - 2, 1, e.b[n - 1]]; if (e.uz) { const v = vyrez(e, B, A); return v && [{ ...kopie(e), uz: false, b: v }]; } if (A[0] + A[1] > B[0] + B[1]) [A, B] = [B, A]; const v = [A[0] + A[1] > 1e-9 && vyrez(e, zac, A), B[0] + B[1] < n - 1 - 1e-9 && vyrez(e, B, kon)].filter(Boolean); return q || v.length === 2 ? v.map(b => ({ ...kopie(e), b })) : null; }
+  if (e.t === 'kruh' || e.t === 'oblouk') { const u = z => atan2(z[1] - e.s[1], z[0] - e.s[0]), ob = (a, b) => { const n = { ...kopie(e), t: 'oblouk', a0: a, a1: b }; return n; }, norm = a => ((a % TAU) + TAU) % TAU; if (e.t === 'kruh') return q && vzd(p, q) > 1e-9 ? [ob(u(q), u(p))] : null; const R = norm(e.a1 - e.a0) || TAU; let a = norm(u(p) - e.a0), b = q ? norm(u(q) - e.a0) : a; if (a > R) a = a - R < TAU - a ? R : 0; if (b > R) b = b - R < TAU - b ? R : 0; if (a > b) [a, b] = [b, a]; const v = [a > 1e-9 && ob(e.a0, e.a0 + a), b < R - 1e-9 && ob(e.a0 + b, e.a1)].filter(Boolean); return q || v.length === 2 ? v : null; }
+  return null;
+};
+// Řady šrafy v jiném měřítku a natočení
+const upravRady = (rady, k, u = 0) => { const c = cos(u) * k, s = sin(u) * k; return rady.map(([a, x, y, dx, dy, d]) => [a + u, x * c - y * s, x * s + y * c, dx * c - dy * s, dx * s + dy * c, d.map(q => q * k)]); };
+// Protažení: posune jen body uvnitř okna
+const protahni = (e, o, d) => {
+  const v = q => q[0] >= o[0] && q[0] <= o[2] && q[1] >= o[1] && q[1] <= o[3], f = q => v(q) ? [q[0] + d[0], q[1] + d[1], ...q.slice(2)] : q, n = kopie(e);
+  if (e.t === 'cara') n.b = e.b.map(f); else if (e.t === 'srafa') n.hr = e.hr.map(h => h.map(f)); else if (e.t === 'kota') { const a = v(e.a), b = v(e.b); n.a = f(e.a); n.b = f(e.b); if (v(e.p) || a && b) n.p = [e.p[0] + d[0], e.p[1] + d[1]]; if (e.tp) { const k = a && b ? 1 : a || b ? .5 : 0; n.tp = [e.tp[0] + d[0] * k, e.tp[1] + d[1] * k]; } delete n.g; }
+  else if (v(e.s || e.p || [1 / 0, 0])) return preved(e, M.posun(d[0], d[1])); else return e; return n;
+};
+const uchopy = e => { // body, za které jde prvek tahat: [bod, (nový bod) → nový prvek]
+  const zm = f => p => { const n = kopie(e); f(n, p); return n; };
+  switch (e.t) {
+    case 'cara': if (e.b.length === 2 && !e.uz) { const s = [(e.b[0][0] + e.b[1][0]) / 2, (e.b[0][1] + e.b[1][1]) / 2]; return [...e.b.map((q, i) => [q.slice(0, 2), zm((n, p) => { n.b[i] = [p[0], p[1], ...q.slice(2)]; })]), [s, p => preved(e, M.posun(p[0] - s[0], p[1] - s[1])), 'posun']]; }
+      return e.b.length > 400 ? [] : [...e.b.map((q, i) => [q.slice(0, 2), zm((n, p) => { n.b[i] = [p[0], p[1], ...q.slice(2)]; })]), ...(e.b.length > 2 || e.uz ? e.b.flatMap((q, i) => { const j = (i + 1) % e.b.length; if (!e.uz && i === e.b.length - 1 || q[2]) return []; const s = [(q[0] + e.b[j][0]) / 2, (q[1] + e.b[j][1]) / 2]; return [[s, zm((n, p) => { const x = p[0] - s[0], y = p[1] - s[1]; n.b[i] = [q[0] + x, q[1] + y]; n.b[j] = [e.b[j][0] + x, e.b[j][1] + y, ...e.b[j].slice(2)]; }), 'strana', abs(q[0] - e.b[j][0]) < abs(q[1] - e.b[j][1])]]; }) : [])];
+    case 'krivka': return e.b.map((q, i) => [[q[0], q[1]], zm((n, p) => { n.b[i] = [p[0], p[1]]; })]);
+    case 'kruh': return [[e.s, zm((n, p) => { n.s = p; })], ...[[1, 0], [0, 1], [-1, 0], [0, -1]].map(([x, y]) => [[e.s[0] + x * e.r, e.s[1] + y * e.r], zm((n, p) => { n.r = max(EPS, vzd(p, e.s)); })])];
+    case 'oblouk': return [[e.s, zm((n, p) => { n.s = p; })], ...['a0', 'a1'].map(k => [[e.s[0] + e.r * cos(e[k]), e.s[1] + e.r * sin(e[k])], zm((n, p) => { n[k] = atan2(p[1] - e.s[1], p[0] - e.s[0]); })])];
+    case 'srafa': return e.maska || e.hr.reduce((n, h) => n + h.length, 0) > 80 ? [] : e.hr.flatMap((h, i) => h.filter((q, j) => j < h.length - 1 || vzd(q, h[0]) > 1e-9).map((q, j) => [[q[0], q[1]], zm((n, p) => { n.hr[i][j] = [p[0], p[1]]; if (j === 0 && vzd(h[h.length - 1], h[0]) < 1e-9) n.hr[i][h.length - 1] = [p[0], p[1]]; }), 'šrafa']));
+    case 'text': case 'blok': return [[e.p, p => preved(e, M.posun(p[0] - e.p[0], p[1] - e.p[1]))]];
+    case 'kota': { const { d, A, B } = Vykres.prototype.osaKoty(e), N = [-d[1], d[0]], du = (n, x, y) => { if (n.tp) n.tp = [n.tp[0] + x, n.tp[1] + y]; }; // měřené body, konce kótovací čáry, text
+      return [...['a', 'b'].map(k => [e[k], zm((n, p) => { const t = ((p[0] - e[k][0]) * d[0] + (p[1] - e[k][1]) * d[1]) / 2; n[k] = [p[0], p[1]]; if (e.uhel != null) du(n, d[0] * t, d[1] * t); delete n.g; }), 'bod']), ...[A, B].map(q => [q, zm((n, p) => { const t = (p[0] - q[0]) * N[0] + (p[1] - q[1]) * N[1]; n.p = [e.p[0] + N[0] * t, e.p[1] + N[1] * t]; du(n, N[0] * t, N[1] * t); delete n.g; }), 'čára'])]; }
+    case 'vyrez': return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [[e.s[0] + i * e.w / 2, e.s[1] + j * e.h / 2], zm((n, p) => { const x = e.s[0] - i * e.w / 2, y = e.s[1] - j * e.h / 2, m = e.vm / e.h; n.w = max(5, abs(p[0] - x)); n.h = max(5, abs(p[1] - y)); n.s = [(p[0] + x) / 2, (p[1] + y) / 2]; n.vm = n.h * m; n.stred = [e.stred[0] + (n.s[0] - e.s[0]) * m, e.stred[1] + (n.s[1] - e.s[1]) * m]; })]);
+  }
+  return [];
+};
+
+root.OS = { Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, rovnobezka, orizni, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
+if (typeof module !== 'undefined') module.exports = root.OS;
+})(typeof window !== 'undefined' ? window : globalThis);

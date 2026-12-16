@@ -12,7 +12,7 @@
   uniform vec3 uOko; uniform float uMlha;
   vec3 nasvit(vec3 b, vec3 n, vec3 w){ float s=max(dot(n,normalize(vec3(-.45,-.65,.75))),0.); float h=.5+.5*n.z;
     vec3 c=b*(mix(vec3(.42,.40,.40),vec3(.58,.63,.70),h)+vec3(.50,.46,.38)*s);
-    return mix(c,vec3(.79,.87,.94),(1.-exp(-distance(w,uOko)*.0035))*uMlha); }`;
+    return mix(c,vec3(.79,.87,.94),(1.-exp(-distance(w,uOko)*.0018))*uMlha); }`;
   const FS = `#version 300 es
   precision highp float; in vec3 vL; in vec3 vN; in vec3 vNs; in vec3 vR; in vec3 vW; in vec4 vB; flat in float vV;
   uniform float uRez; uniform float uDuch; uniform float uValec; out vec4 o; ${SVETLO}
@@ -30,12 +30,15 @@
   in vec3 aP; in vec4 aN; uniform mat4 uVP; out vec3 vW; out vec3 vN; flat out float vD;
   void main(){ vW=aP; vN=aN.xyz; vD=aN.w; gl_Position=uVP*vec4(aP,1.); }`;
   const FT = `#version 300 es
-  precision highp float; in vec3 vW; in vec3 vN; flat in float vD; uniform float uRez; uniform float uKrok; uniform float uPruh; uniform vec2 uOsy; out vec4 o; ${SVETLO}
-  void main(){ if(vW.z>uRez) discard; vec3 n=normalize(vN); vec3 b=vD>.5?vec3(.53,.40,.28):vec3(.50,.64,.36);
+  precision highp float; in vec3 vW; in vec3 vN; flat in float vD; uniform float uRez; uniform float uKrok; uniform float uPruh; uniform vec2 uOsy; uniform sampler2D uFoto; uniform float uMaFoto; uniform float uPul; out vec4 o; ${SVETLO}
+  void main(){ if(vW.z>uRez) discard; vec3 n=normalize(vN); vec3 b=vD>1.5?(n.z>.5?vec3(.70,.68,.66):vec3(.86,.85,.82)):vD>.5?vec3(.53,.40,.28):vec3(.50,.64,.36);
+    if(vD>15.){ float c=floor(vD-16.+.5); vec3 q=vec3(floor(c/16384.),mod(floor(c/128.),128.),mod(c,128.))/127.; vec3 d=normalize(vW-uOko),m=gl_FrontFacing?n:-n; float l=max(0.,1.+dot(d,m)); vec3 e=nasvit(q,m,vW); o=vec4(mix(e,vec3(.80,.88,.95),pow(l,4.)*(q.b<.3&&q.r<.3?.65:.18)),1.); return; } // volný tvar: barva 3×7 bitů
+    if(vD>1.5){ o=vec4(nasvit(b,n,vW),1.); return; }
     if(vD>.5 && n.z<.5) b*=.86+.08*sin(vW.z*9.);
     b*=.96+.07*fract(sin(dot(floor(vW.xy*4.),vec2(12.99,78.23)))*43758.5);
+    if(vD<.5 && uMaFoto>.5){ vec4 t=texture(uFoto,(vW.xy+uPul)/(2.*uPul)); b=mix(b,pow(t.rgb,vec3(.85))*1.2,t.a); }
     vec2 g=vec2(vW.x*uOsy.x+vW.y*uOsy.y,-vW.x*uOsy.y+vW.y*uOsy.x);
-    if(n.z>.5) for(int i=0;i<3;i++){ float k=i==0?uKrok:i==1?1.:5.; vec2 q=g/k,w=fwidth(q),e=abs(fract(q-.5)-.5)/w; b*=1.-(.10+.06*float(i))*(1.-min(min(e.x,e.y)*(i==2?.7:1.),1.))*clamp(1.-max(w.x,w.y)*3.,0.,1.); }
+    if(n.z>.5) for(int i=0;i<3;i++){ float k=i==0?uKrok:i==1?1.:5.; vec2 q=g/k,w=fwidth(q),e=abs(fract(q-.5)-.5)/w; b*=1.-(.10+.06*float(i))*(uMaFoto>.5?.45:1.)*(1.-min(min(e.x,e.y)*(i==2?.7:1.),1.))*clamp(1.-max(w.x,w.y)*3.,0.,1.); }
     o=vec4(nasvit(b,n,vW),uPruh); }`;
   const VO = `#version 300 es
   out vec2 v; void main(){ v=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(v*2.-1.,.99999,1.); }`;
@@ -122,33 +125,76 @@
       k.novy = false; k.od = Infinity; k.po = -1;
     }
 
+    // Podklad terénu (snímek, katastr) nakreslený na plátno
+    podklad(p) {
+      const gl = this.gl; if (!p) { this.maFoto = false; return; }
+      if (!this.foto) this.foto = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.foto); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const a = gl.getExtension('EXT_texture_filter_anisotropic'); if (a) gl.texParameterf(gl.TEXTURE_2D, a.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      this.maFoto = true;
+    }
+    // Okolní domy: svislé stěny a plochá střecha; jen pro orientaci, nejsou součást stavby
+    okoli(domy) {
+      const V = [], m = 1e-3;
+      for (const d of domy) {
+        const a = d.z * m, b = d.vrch * m;
+        d.rings.forEach((r, k) => {
+          let pl = 0; r.forEach((p, i) => { const q = r[(i + 1) % r.length]; pl += p[0] * q[1] - q[0] * p[1]; }); const R = (pl > 0) === (k === 0) ? r : [...r].reverse();
+          R.forEach((p, i) => { const q = R[(i + 1) % R.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, N = [(q[1] - p[1]) / L, (p[0] - q[0]) / L, 0, 2], x = (c, z) => V.push(c[0] * m, c[1] * m, z, ...N); x(p, a); x(q, a); x(q, b); x(p, a); x(q, b); x(p, b); });
+        });
+        for (const p of G.OpenStavby.trojuhelniky(d.rings)) V.push(p[0] * m, p[1] * m, b, 0, 0, 1, 2);
+      }
+      const gl = this.gl; if (!this.sousedi) this.sousedi = this.pole();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.sousedi.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW); this.sousedi.n = V.length / 7;
+    }
+    // Volný tvar ze souboru: trojúhelníky s hladkými normálami, jen k prohlížení
+    vize(v) {
+      const gl = this.gl, V = []; if (!this.tvar) this.tvar = this.pole();
+      for (const c of v ? v.casti : []) {
+        const P = c.body, T = c.troj, N = new Float32Array(P.length), q = 16 + (c.barva[0] >> 1) * 16384 + (c.barva[1] >> 1) * 128 + (c.barva[2] >> 1);
+        for (let i = 0; i < T.length; i += 3) { const [a, b, d] = [T[i] * 3, T[i + 1] * 3, T[i + 2] * 3], u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], w = [P[d] - P[a], P[d + 1] - P[a + 1], P[d + 2] - P[a + 2]], n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const k of [a, b, d]) for (let j = 0; j < 3; j++) N[k + j] += n[j]; }
+        for (const i of T) { const k = i * 3, L = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1; V.push(P[k] / 1000, P[k + 1] / 1000, P[k + 2] / 1000, N[k] / L, N[k + 1] / L, N[k + 2] / L, q); }
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.tvar.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW); this.tvar.n = V.length / 7;
+    }
+    pole() {
+      const gl = this.gl, q = { vao: gl.createVertexArray(), b: gl.createBuffer(), n: 0 };
+      gl.bindVertexArray(q.vao); gl.bindBuffer(gl.ARRAY_BUFFER, q.b); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12); return q;
+    }
+
     // Terén po dlaždicích 40×40 buněk; po výkopu se přestaví jen dotčené
     teren(T, bunky) {
-      const D = 40, N = T.n / D;
-      if (!bunky) { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.dlazdice_(T, i, j, D, N); return; }
+      const D = 40, N = T.n / D, gl = this.gl;
+      if (!bunky) { for (const d of this.dlazdice) { gl.deleteBuffer(d.b); gl.deleteVertexArray(d.vao); } this.dlazdice = []; this.pulTerenu = T.pul / 1000; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.dlazdice_(T, i, j, D, N); return; }
       const S = new Set();
       for (const b of bunky) { const i = b % T.n, j = (b / T.n) | 0; for (const [a, c] of [[0, 0], [-1, 0], [0, -1]]) if (i + a >= 0 && j + c >= 0) S.add(((j + c) / D | 0) * N + ((i + a) / D | 0)); }
       for (const s of S) this.dlazdice_(T, s % N, s / N | 0, D, N);
     }
     dlazdice_(T, di, dj, D, N) {
-      const gl = this.gl, V = [], k = T.krok, m = 1e-3, n = T.n, p = T.pul, spod = -6000;
+      const gl = this.gl, V = [], K = T.krok, m = 1e-3, n = T.n, p = T.pul, spod = Math.min(T.vrch[0], T.vrch[n], T.vrch[T.vrch.length - 1], -2000) - 4000;
+      // Nedotčená dlaždice se kreslí po 1 m, kopaná po 250 mm
+      let H = 4; for (let j = dj * D; j <= Math.min(n - 1, (dj + 1) * D) && H > 1; j++) for (let i = di * D; i <= Math.min(n - 1, (di + 1) * D); i++) { const d = T.dno[j * n + i]; if (d === d) { H = 1; break; } }
+      const k = K, W = K * H, hr = (i, j) => T.vrch[j * (n + 1) + i], rohy = H === 1 ? (i, j) => T.rohy(i, j) : (i, j) => [hr(i, j), hr(i + H, j), hr(i + H, j + H), hr(i, j + H)];
       const bod = (x, y, z, N) => V.push(x * m, y * m, z * m, N[0], N[1], N[2], N[3]);
       const stena = (x1, y1, a1, b1, x2, y2, a2, b2, N) => { if (Math.abs(a1 - b1) < .5 && Math.abs(a2 - b2) < .5) return; bod(x1, y1, a1, N); bod(x2, y2, a2, N); bod(x2, y2, b2, N); bod(x1, y1, a1, N); bod(x2, y2, b2, N); bod(x1, y1, b1, N); };
-      for (let j = dj * D; j < (dj + 1) * D; j++) for (let i = di * D; i < (di + 1) * D; i++) {
-        const r = T.rohy(i, j), x = i * k - p, y = j * k - p, d = T.dno[j * n + i], kop = d === d ? 1 : 0;
-        const nx = (r[0] + r[3] - r[1] - r[2]) / (2 * k), ny = (r[0] + r[1] - r[2] - r[3]) / (2 * k), l = Math.hypot(nx, ny, 1), Q = [nx / l, ny / l, 1 / l, kop];
-        bod(x, y, r[0], Q); bod(x + k, y, r[1], Q); bod(x + k, y + k, r[2], Q); bod(x, y, r[0], Q); bod(x + k, y + k, r[2], Q); bod(x, y + k, r[3], Q);
+      for (let j = dj * D; j < (dj + 1) * D; j += H) for (let i = di * D; i < (di + 1) * D; i += H) {
+        const r = rohy(i, j), x = i * k - p, y = j * k - p, d = T.dno[j * n + i], kop = d === d ? 1 : 0;
+        const nx = (r[0] + r[3] - r[1] - r[2]) / (2 * W), ny = (r[0] + r[1] - r[2] - r[3]) / (2 * W), l = Math.hypot(nx, ny, 1), Q = [nx / l, ny / l, 1 / l, kop];
+        bod(x, y, r[0], Q); bod(x + W, y, r[1], Q); bod(x + W, y + W, r[2], Q); bod(x, y, r[0], Q); bod(x + W, y + W, r[2], Q); bod(x, y + W, r[3], Q);
+        if (H > 1) {
+          if (i + H === n) stena(x + W, y, r[1], spod, x + W, y + W, r[2], spod, [1, 0, 0, 1]); if (j + H === n) stena(x, y + W, r[3], spod, x + W, y + W, r[2], spod, [0, 1, 0, 1]);
+          if (!i) stena(x, y, r[0], spod, x, y + W, r[3], spod, [-1, 0, 0, 1]); if (!j) stena(x, y, r[0], spod, x + W, y, r[1], spod, [0, -1, 0, 1]);
+          continue;
+        }
         if (i + 1 < n) { const q = T.rohy(i + 1, j), s = r[1] > q[0] ? 1 : -1; stena(x + k, y, r[1], q[0], x + k, y + k, r[2], q[3], [s, 0, 0, 1]); } else stena(x + k, y, r[1], spod, x + k, y + k, r[2], spod, [1, 0, 0, 1]);
         if (j + 1 < n) { const q = T.rohy(i, j + 1), s = r[3] > q[0] ? 1 : -1; stena(x, y + k, r[3], q[0], x + k, y + k, r[2], q[1], [0, s, 0, 1]); } else stena(x, y + k, r[3], spod, x + k, y + k, r[2], spod, [0, 1, 0, 1]);
         if (!i) stena(x, y, r[0], spod, x, y + k, r[3], spod, [-1, 0, 0, 1]);
         if (!j) stena(x, y, r[0], spod, x + k, y, r[1], spod, [0, -1, 0, 1]);
       }
       let q = this.dlazdice[dj * N + di];
-      if (!q) {
-        q = this.dlazdice[dj * N + di] = { vao: gl.createVertexArray(), b: gl.createBuffer() };
-        gl.bindVertexArray(q.vao); gl.bindBuffer(gl.ARRAY_BUFFER, q.b); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
-        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
-      }
+      if (!q) q = this.dlazdice[dj * N + di] = this.pole();
       gl.bindBuffer(gl.ARRAY_BUFFER, q.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.DYNAMIC_DRAW); q.n = V.length / 7;
     }
 
@@ -164,22 +210,52 @@
       gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.BLEND); gl.depthMask(false); gl.useProgram(this.pO.p); gl.uniform1f(this.pO.u.uSklon, kam.sklon); gl.uniform1f(this.pO.u.uPlan, kam.plan ? 1 : 0); gl.bindVertexArray(this.prazdne); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
       const spol = u => { gl.uniformMatrix4fv(u.uVP, false, kam.vp); gl.uniform3fv(u.uOko, kam.oko); gl.uniform1f(u.uMlha, kam.plan ? 0 : 1); gl.uniform1f(u.uRez, kam.rez / 1000); };
-      const teren = pruh => {
-        gl.useProgram(this.pT.p); spol(this.pT.u); gl.uniform2f(this.pT.u.uOsy, Math.cos(kam.osy), Math.sin(kam.osy)); gl.uniform1f(this.pT.u.uKrok, kam.krok / 1000); gl.uniform1f(this.pT.u.uPruh, pruh);
-        for (const d of this.dlazdice) { gl.bindVertexArray(d.vao); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
+      const teren = (pruh, co) => {
+        gl.useProgram(this.pT.p); spol(this.pT.u); gl.uniform2f(this.pT.u.uOsy, Math.cos(kam.osy), Math.sin(kam.osy)); gl.uniform1f(this.pT.u.uKrok, kam.krok / 1000); gl.uniform1f(this.pT.u.uPruh, pruh); gl.uniform1f(this.pT.u.uMaFoto, this.maFoto ? 1 : 0); gl.uniform1f(this.pT.u.uPul, this.pulTerenu); if (this.maFoto) gl.bindTexture(gl.TEXTURE_2D, this.foto);
+        for (const d of co) { gl.bindVertexArray(d.vao); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
       };
-      if (!kam.pruhledny) teren(1);
+      if (!kam.pruhledny) teren(1, this.dlazdice);
+      if (this.sousedi && this.sousedi.n) teren(1, [this.sousedi]);
+      if (this.tvar && this.tvar.n) teren(1, [this.tvar]);
       gl.useProgram(this.pP.p); spol(this.pP.u);
       const kus = (k, duch, val) => { if (!k.n) return; gl.uniform1f(this.pP.u.uDuch, duch); gl.uniform1f(this.pP.u.uValec, val); gl.bindVertexArray(k.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, k.sit.n, k.n); };
       const K = this.kupy; gl.enable(gl.CULL_FACE);
       kus(K.pevne, 0, 0); kus(K.valce, 0, 1); kus(K.cary, 0, 1);
       gl.uniform1f(this.pP.u.uRez, 1e6); kus(K.rez, 0, 0); kus(K.rezV, 0, 1); gl.uniform1f(this.pP.u.uRez, kam.rez / 1000);
       gl.enable(gl.BLEND); gl.depthMask(false);
-      if (kam.pruhledny) { gl.disable(gl.CULL_FACE); teren(.28); gl.enable(gl.CULL_FACE); gl.useProgram(this.pP.p); }
+      if (kam.pruhledny) { gl.disable(gl.CULL_FACE); teren(.28, this.dlazdice); gl.enable(gl.CULL_FACE); gl.useProgram(this.pP.p); }
       kus(K.sklo, 0, 0); gl.uniform1f(this.pP.u.uRez, 1e6); if (kam.skrz) gl.disable(gl.DEPTH_TEST); kus(K.duch, 1, 0); gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true); gl.disable(gl.CULL_FACE);
       if (dotaz) { gl.endQuery(this.casovac.TIME_ELAPSED_EXT); this.dotazy.push(dotaz); }
     }
+  }
+
+  // Rozklad mnohoúhelníku s otvory na trojúhelníky (ořezávání uší), vrací body po třech
+  function trojuhelniky(rings) {
+    const pl = r => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0), kr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const V = []; const vne = rings.filter(r => r.length > 2 && pl(r) < 0), diry = rings.filter(r => r.length > 2 && pl(r) >= 0); if (!vne.length) { vne.push(...diry.splice(0)); } // ESRI: obrys po směru hodin
+    const prot = (a, b, c, d) => kr(a, b, c) * kr(a, b, d) < 0 && kr(c, d, a) * kr(c, d, b) < 0;
+    const vPoly = (r, p) => { let v = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) v = !v; return v; };
+    for (const o of vne) {
+      let P = pl(o) > 0 ? [...o] : [...o].reverse(); // proti směru hodin
+      for (const h of diry.filter(h => vPoly(o, h[0]))) { // díra se připojí mostem
+        const D = pl(h) < 0 ? h : [...h].reverse(); let nej = Infinity, a = 0, b = 0;
+        P.forEach((p, i) => D.forEach((q, j) => { const v = Math.hypot(p[0] - q[0], p[1] - q[1]); if (v < nej && !P.some((s, k) => prot(p, q, s, P[(k + 1) % P.length])) && !D.some((s, k) => prot(p, q, s, D[(k + 1) % D.length]))) { nej = v; a = i; b = j; } }));
+        P = [...P.slice(0, a + 1), ...D.slice(b), ...D.slice(0, b + 1), ...P.slice(a)];
+      }
+      for (let poj = P.length * P.length; P.length > 3 && poj > 0;) {
+        let nasel = false;
+        for (let i = 0; i < P.length; i++, poj--) {
+          const a = P[(i + P.length - 1) % P.length], b = P[i], c = P[(i + 1) % P.length], k = kr(a, b, c);
+          if (Math.abs(k) < 1) { P.splice(i, 1); nasel = true; break; }
+          if (k < 0 || P.some(p => p !== a && p !== b && p !== c && !(p[0] === a[0] && p[1] === a[1]) && !(p[0] === b[0] && p[1] === b[1]) && !(p[0] === c[0] && p[1] === c[1]) && kr(a, b, p) >= 0 && kr(b, c, p) >= 0 && kr(c, a, p) >= 0)) continue;
+          V.push(a, b, c); P.splice(i, 1); nasel = true; break;
+        }
+        if (!nasel) break;
+      }
+      if (P.length === 3) V.push(...P);
+    }
+    return V;
   }
 
   // Matice (sloupcově), metry
@@ -187,5 +263,5 @@
   const pohled = (o, p, n, v) => [p[0], n[0], -v[0], 0, p[1], n[1], -v[1], 0, p[2], n[2], -v[2], 0, -(p[0] * o[0] + p[1] * o[1] + p[2] * o[2]), -(n[0] * o[0] + n[1] * o[1] + n[2] * o[2]), v[0] * o[0] + v[1] * o[1] + v[2] * o[2], 1];
   const persp = (fov, as, n, f) => { const t = 1 / Math.tan(fov / 2); return [t / as, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; };
   const orto = (w, h, n, f) => [1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, 2 / (n - f), 0, 0, 0, (f + n) / (n - f), 1];
-  Object.assign(G.OpenStavby, { Zobrazeni, mat: { nasob, pohled, persp, orto } });
+  Object.assign(G.OpenStavby, { Zobrazeni, trojuhelniky, mat: { nasob, pohled, persp, orto } });
 })(globalThis);

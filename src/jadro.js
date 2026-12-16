@@ -5,14 +5,19 @@
 
   // ---------- Terén: výšková síť, do které se kope ----------
   class Teren {
-    constructor(n = 240, krok = 250) {
+    // pozemek = výšky po 1 m ze skutečného terénu; bez něj vznikne ukázkový kopec 60 × 60 m
+    constructor(pozemek) {
+      const S = pozemek ? pozemek.strana : 60, krok = 250, n = S * 4; this.max = -Infinity;
       this.n = n; this.krok = krok; this.pul = n * krok / 2;
       this.vrch = new Float32Array((n + 1) * (n + 1));
       this.dno = new Float32Array(n * n).fill(NaN); // NaN = nekopáno
       this.vykop = 0; // mm3
+      const metr = pozemek ? (i, j) => pozemek.vysky[j * (S + 1) + i]
+        : (i, j) => { const x = i - S / 2, y = j - S / 2; return 1000 * (x * 0.022 + y * 0.03 + Math.sin(x * 0.11) * 0.22 + Math.cos(y * 0.13 + x * 0.05) * 0.2); };
       for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-        const x = (i * krok - this.pul) / 1000, y = (j * krok - this.pul) / 1000;
-        this.vrch[j * (n + 1) + i] = 1000 * (x * 0.022 + y * 0.03 + Math.sin(x * 0.11) * 0.22 + Math.cos(y * 0.13 + x * 0.05) * 0.2);
+        const a = Math.min(S - 1, i >> 2), b = Math.min(S - 1, j >> 2), u = i / 4 - a, v = j / 4 - b;
+        const z = (metr(a, b) * (1 - u) + metr(a + 1, b) * u) * (1 - v) + (metr(a, b + 1) * (1 - u) + metr(a + 1, b + 1) * u) * v;
+        this.vrch[j * (n + 1) + i] = z; if (z > this.max) this.max = z;
       }
     }
     rohy(i, j) {
@@ -25,10 +30,11 @@
       const i = k % this.n, j = (k / this.n) | 0, m = this.n + 1, o = j * m + i, v = this.vrch;
       return (v[o] + v[o + 1] + v[o + m] + v[o + m + 1]) / 4;
     }
-    vyska(x, y) {
+    // puvodni = výška před výkopy
+    vyska(x, y, puvodni) {
       const fx = (x + this.pul) / this.krok, fy = (y + this.pul) / this.krok, i = Math.floor(fx), j = Math.floor(fy);
       if (i < 0 || j < 0 || i >= this.n || j >= this.n) return NaN;
-      const r = this.rohy(i, j), a = fx - i, b = fy - j;
+      const m = this.n + 1, o = j * m + i, v = this.vrch, r = puvodni ? [v[o], v[o + 1], v[o + m + 1], v[o + m]] : this.rohy(i, j), a = fx - i, b = fy - j;
       return (r[0] * (1 - a) + r[1] * a) * (1 - b) + (r[3] * (1 - a) + r[2] * a) * b;
     }
     // Buňky, jejichž střed leží v obdélníku
@@ -65,20 +71,20 @@
       for (const z of zm) this.dno[z[0]] = zpet ? z[1] : z[2];
     }
     paprsek(o, d, max) {
-      const krok = 60; let p = null;
+      let p = null, krok = 60;
       for (let t = 0; t <= max; t += krok) {
         const x = o[0] + d[0] * t, y = o[1] + d[1] * t, z = o[2] + d[2] * t, h = this.vyska(x, y);
         if (h === h && z <= h) {
           if (p === null) return null; // kamera je pod terénem
           let a = p, b = t;
-          for (let i = 0; i < 12; i++) {
+          for (let i = 0; i < 16; i++) {
             const m = (a + b) / 2;
             if (o[2] + d[2] * m <= this.vyska(o[0] + d[0] * m, o[1] + d[1] * m)) b = m; else a = m;
           }
           const X = o[0] + d[0] * a, Y = o[1] + d[1] * a, hh = this.vyska(X, Y);
           return { t: a, x: X, y: Y, z: hh === hh ? hh : h };
         }
-        p = t;
+        p = t; krok = h === h ? Math.max(60, Math.min(2000, (z - h) * .4)) : 250; // vysoko nad terénem delší kroky
       }
       return null;
     }
@@ -124,10 +130,10 @@
       this.typy = new Map(); this.naZmenu = () => {};
       this.vycisti();
     }
-    vycisti() {
-      this.teren = new Teren(); this.prvky = new Map(); this.cary = new Map(); this.telesa = new Map();
-      this.bunky = new Map(); this.kde = new Map(); this.soucty = new Map();
-      this.zpet = []; this.vpred = []; this.dalsi = 1; this.maxZ = 3000;
+    vycisti(pozemek = null) {
+      this.vize = null; this.pozemek = pozemek; this.teren = new Teren(pozemek); this.prvky = new Map(); this.cary = new Map(); this.telesa = new Map();
+      this.seznamHmot = new Map(); this.seznamSituace = new Map(); this.bunky = new Map(); this.kde = new Map(); this.soucty = new Map();
+      this.zpet = []; this.vpred = []; this.dalsi = 1; this.maxZ = 3000; this.faze = pozemek ? 'pozemek' : 'objem'; this.projekt = G.OpenStavby.novyProjekt();
     }
     typ(id) { return this.typy.get(id) || { id, nazev: id, barva: [200, 80, 200, 255] }; }
 
@@ -137,6 +143,8 @@
         const rodic = p.rodic && this.prvky.get(p.rodic);
         return telesaLinie(p, typ, (rodic || p).otvory || [], p.posun || 0);
       }
+      if (p.druh === 'hmota') return this.telesaHmoty(p);
+      if (p.druh === 'situace') return []; // náčrt nemá těleso, kreslí se na papír a na terén
       if (p.druh === 'trubka') {
         const dx = p.b[0] - p.a[0], dy = p.b[1] - p.a[1], dz = p.b[2] - p.a[2], svisle = Math.abs(dz) > Math.hypot(dx, dy);
         return [{ x: (p.a[0] + p.b[0]) / 2, y: (p.a[1] + p.b[1]) / 2, z: (p.a[2] + p.b[2]) / 2,
@@ -175,13 +183,14 @@
         if (t.z + t.h / 2 > this.maxZ) this.maxZ = t.z + t.h / 2;
       }
       for (const k of K) { let b = this.bunky.get(k); if (!b) this.bunky.set(k, b = new Set()); b.add(p.id); }
+      if (p.druh === 'hmota') this.seznamHmot.set(p.id, p); else if (p.druh === 'situace') this.seznamSituace.set(p.id, p);
       this.prvky.set(p.id, p); this.telesa.set(p.id, T); this.kde.set(p.id, K); this.pricti(p, T, 1);
     }
     vyjmi(id) {
       const p = this.prvky.get(id);
       for (const k of this.kde.get(id)) { const b = this.bunky.get(k); b.delete(id); if (!b.size) this.bunky.delete(k); }
       this.pricti(p, this.telesa.get(id), -1);
-      this.prvky.delete(id); this.telesa.delete(id); this.kde.delete(id);
+      this.seznamHmot.delete(id); this.seznamSituace.delete(id); this.prvky.delete(id); this.telesa.delete(id); this.kde.delete(id);
     }
     vOkoli(x, y, z, r) {
       const S = new Set(), f = v => Math.floor(v / BUNKA);
@@ -195,7 +204,7 @@
     obsazeno(x, y, z0, z1, filtr) {
       const f = v => Math.floor(v / BUNKA);
       for (let k = f(z0); k <= f(z1); k++) for (const id of this.bunky.get(this.klic(f(x), f(y), k)) || []) {
-        if (filtr && !filtr(this.prvky.get(id))) continue;
+        const q = this.prvky.get(id); if (q.druh === 'hmota' || filtr && !filtr(q)) continue; // objem je jen záměr, nic nenese
         for (const t of this.telesa.get(id)) {
           if (t.z - t.h / 2 > z1 - 1 || t.z + t.h / 2 < z0 + 1) continue;
           const c = Math.cos(t.u), s = Math.sin(t.u), X = x - t.x, Y = y - t.y;
@@ -205,14 +214,14 @@
       return false;
     }
 
-    paprsek(o, d, max) {
+    paprsek(o, d, max, filtr) {
       const best = { t: max }, videno = new Set(), c = [0, 1, 2].map(i => Math.floor(o[i] / BUNKA));
       const kr = d.map(v => v > 0 ? 1 : -1), dt = d.map(v => Math.abs(BUNKA / v));
       const tm = [0, 1, 2].map(i => d[i] === 0 ? Infinity : ((c[i] + (d[i] > 0 ? 1 : 0)) * BUNKA - o[i]) / d[i]);
       for (let t = 0; t <= best.t;) {
         const b = this.bunky.get(this.klic(c[0], c[1], c[2]));
         if (b) for (const id of b) {
-          if (videno.has(id)) continue; videno.add(id);
+          if (videno.has(id)) continue; videno.add(id); if (filtr && !filtr(this.prvky.get(id))) continue;
           for (const q of this.telesa.get(id)) this.zasah(q, o, d, best);
         }
         const i = tm[0] < tm[1] ? (tm[0] < tm[2] ? 0 : 2) : (tm[1] < tm[2] ? 1 : 2);
@@ -272,8 +281,10 @@
           if (po) { this.vloz(po); zm.pridane.push(po.id); }
         } else if (o.co === 'cara') {
           if (pred) this.cary.delete(pred.id); if (po) this.cary.set(po.id, po); zm.cary = true;
+        } else if (o.co === 'projekt') { this.projekt = po; this.prepocitejHmoty(zm);
         } else { this.teren.pouzij(o.zmeny, zpet); for (const z of o.zmeny) zm.bunky.push(z[0]); zm.cary = true; }
       }
+      if (!zm.hmoty && ops.some(o => o.co === 'prvek' && (o.pred || o.po).druh === 'hmota')) this.prepocitejHmoty(zm); // sousední atiky
       // Plášť přebírá otvory z rodiče, proto se po změně stěny přepočítá
       const hotovo = new Set(zm.pridane);
       for (const id of [...zm.pridane]) for (const d of this.deti(id)) if (!hotovo.has(d.id)) {
@@ -385,15 +396,16 @@
     smazCaru(id) { const c = this.cary.get(id); return c ? this.proved([{ co: 'cara', pred: c }]) : false; }
 
     // Hromadné vložení bez historie (zátěžový test, načtení souboru)
-    davka(P) { for (const p of P) { if (!p.id) p.id = this.dalsi++; else this.dalsi = Math.max(this.dalsi, p.id + 1); this.vloz(p); } this.naZmenu({ vse: true }); }
+    davka(P) { for (const p of P) { if (!p.id) p.id = this.dalsi++; else this.dalsi = Math.max(this.dalsi, p.id + 1); this.vloz(p); } for (const p of this.hmoty()) { this.vyjmi(p.id); this.vloz(p); } this.naZmenu({ vse: true }); }
 
     uloz() {
       const d = []; this.teren.dno.forEach((v, i) => { if (v === v) d.push([i, v]); });
-      return { format: 'openstavby/0.1', jednotky: 'mm', prvky: [...this.prvky.values()].sort((a, b) => a.id - b.id), cary: [...this.cary.values()], vykop: d };
+      return { format: 'openstavby/0.2', jednotky: 'mm', faze: this.faze, projekt: this.projekt, prvky: [...this.prvky.values()].sort((a, b) => a.id - b.id), cary: [...this.cary.values()], vykop: d, pozemek: this.pozemek, ...(this.vize ? { vize: this.vize } : {}) };
     }
     nacti(o) {
-      if (!o || o.format !== 'openstavby/0.1') throw new Error('Neznámý formát souboru');
-      this.vycisti();
+      if (!o || !['openstavby/0.1', 'openstavby/0.2'].includes(o.format)) throw new Error('Neznámý formát souboru');
+      this.vycisti(o.pozemek || null); this.vize = o.vize || null; // volný tvar odjinud, jen k prohlížení
+      const z = this.projekt; this.projekt = { ...z, ...(o.projekt || {}), limity: { ...z.limity, ...((o.projekt || {}).limity || {}) } }; this.faze = o.faze || (o.prvky.length ? 'konstrukce' : this.faze);
       this.teren.pouzij(o.vykop.map(([i, v]) => [i, NaN, v]));
       for (const c of o.cary) { this.cary.set(c.id, c); this.dalsi = Math.max(this.dalsi, c.id + 1); }
       this.davka([...o.prvky].sort((a, b) => a.id - b.id));

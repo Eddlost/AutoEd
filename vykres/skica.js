@@ -1,0 +1,80 @@
+// Skica místností, schody, stěny z místností, tabulka a legenda. Místnost je blok, rozměry nese jeho název.
+(function (root) {
+'use strict';
+const OS = typeof module !== 'undefined' ? require('./jadro.js') : root.OS, { abs, max, min, round, hypot, cos, sin, PI } = Math, Z0 = { hl: '0', barva: 0 };
+const text = (tag, p, v, s, styl, o) => ({ t: 'text', tag, s: String(s), p, v, uhel: 0, zar: 1, svis: 2, styl, ...Z0, tl: -2, ...o });
+// ── místnost: počátek vlevo dole ──
+const MIST = /^OS-MISTNOST-(\d+)x(\d+)-M([\d.]+)$/, mistnost = e => { const m = e && e.t === 'blok' && MIST.exec(e.nazev); return m ? { w: +m[1], h: +m[2], m: +m[3] } : null; };
+const plocha = o => OS.cislo(o.w * o.h / 1e6, 2) + ' m²', POPIS = { CISLO: 'Číslo', NAZEV: 'Název', PLOCHA: 'Plocha' };
+const radky = (v, o, h, styl) => { const U = 1 / v.naMm(), k = o.m * U, x = o.w / 2 * U, y = o.h / 2 * U; return [text('CISLO', [x, y + 3.8 * k], 2.5 * k, h.CISLO ?? '', styl), text('NAZEV', [x, y], 2.2 * k, h.NAZEV ?? '', styl), text('PLOCHA', [x, y - 3.6 * k], 2 * k, plocha(o), styl)]; };
+const vytvorMistnost = (v, o, p, u, hl, h = {}, styl = 'Standard') => {
+  o = { w: max(100, round(o.w)), h: max(100, round(o.h)), m: o.m }; const U = 1 / v.naMm(), n = `OS-MISTNOST-${o.w}x${o.h}-M${o.m}`, c = cos(u), s = sin(u), na = q => [p[0] + c * q[0] - s * q[1], p[1] + s * q[0] + c * q[1]];
+  if (!v.bloky.has(n)) v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: [{ t: 'cara', b: [[0, 0], [o.w * U, 0], [o.w * U, o.h * U], [0, o.h * U]], uz: true, ...Z0, tl: .3 }, ...radky(v, o, {}, 'Standard').map(a => ({ ...a, s: '', sablona: true, vyzva: POPIS[a.tag] }))] });
+  return { t: 'blok', nazev: n, hl, p, sx: 1, sy: 1, uhel: u, at: radky(v, o, h, styl).map(a => ({ ...a, p: na(a.p) })) };
+};
+const hodnoty = e => Object.fromEntries((e.at || []).map(a => [a.tag, a.s]));
+const upravMistnost = (v, e, zm) => { const o = { ...mistnost(e), ...zm }, n = vytvorMistnost(v, o, zm.p || e.p, e.uhel, e.hl, { ...hodnoty(e), ...zm.hodnoty }, (e.at[0] || {}).styl); for (const k of ['barva', 'tl', 'typ']) if (e[k] !== undefined) n[k] = e[k]; return n; };
+const ramMistnosti = (v, e) => { const o = mistnost(e), U = 1 / v.naMm(); return OS.ram([[0, 0], [o.w, 0], [o.w, o.h], [0, o.h]].map(([x, y]) => [e.p[0] + (cos(e.uhel) * x - sin(e.uhel) * y) * U, e.p[1] + (sin(e.uhel) * x + cos(e.uhel) * y) * U])); };
+// Otočenou nebo zrcadlenou skicu vrátí na pravoúhlou s vodorovným popisem
+const srovnejMistnost = (v, e) => { const o = mistnost(e); if (!o || abs(sin(2 * e.uhel)) > 1e-6 || abs(abs(e.sx) - 1) > 1e-9) return e; const U = v.naMm(), r = OS.ram([[0, 0], [o.w, 0], [o.w, o.h], [0, o.h]].map(([x, y]) => { y *= e.sy; return [e.p[0] + (cos(e.uhel) * x - sin(e.uhel) * y) / U, e.p[1] + (sin(e.uhel) * x + cos(e.uhel) * y) / U]; })); return upravMistnost(v, { ...e, uhel: 0, sy: 1 }, { w: (r[2] - r[0]) * U, h: (r[3] - r[1]) * U, p: [r[0], r[1]] }); };
+const uchopyMistnosti = (v, e) => { const o = mistnost(e), U = v.naMm(), c = cos(e.uhel), s = sin(e.uhel), na = (x, y) => [e.p[0] + (c * x - s * y) / U, e.p[1] + (s * x + c * y) / U], zp = q => [((q[0] - e.p[0]) * c + (q[1] - e.p[1]) * s) * U, (-(q[0] - e.p[0]) * s + (q[1] - e.p[1]) * c) * U];
+  return [[0, 0], [1, 0], [1, 1], [0, 1], [.5, 0], [1, .5], [.5, 1], [0, .5]].map(([i, j], n) => [na(i * o.w, j * o.h), q => { const [x, y] = zp(q); let x0 = 0, x1 = o.w, y0 = 0, y1 = o.h; if (i === 0) x0 = min(x, x1 - 100); if (i === 1) x1 = max(x, 100); if (j === 0) y0 = min(y, y1 - 100); if (j === 1) y1 = max(y, 100); return upravMistnost(v, e, { w: x1 - x0, h: y1 - y0, p: na(x0, y0) }); }, n > 3 ? 'strana' : 'roh', n === 5 || n === 7]); };
+// Magnety: hrany ostatních místností (zarovnání) a hrany s mezerou na příčku
+const magnety = (v, seznam, krome, mezera) => { const m = { x0: [], x1: [], y0: [], y1: [] }, g = mezera / v.naMm(); for (const e of seznam) { if (krome.has(e)) continue; if (e.t === 'cara' && e.b.length < 60) { e.b.forEach((q, i) => { const n = e.b[i + 1] || (e.uz && e.b[0]); if (!n || q[2]) return; if (abs(q[0] - n[0]) < 1e-6) { m.x0.push(q[0]); m.x1.push(q[0]); } if (abs(q[1] - n[1]) < 1e-6) { m.y0.push(q[1]); m.y1.push(q[1]); } }); continue; } if (!mistnost(e)) continue; const r = ramMistnosti(v, e); for (const [a, i, j] of [['x', 0, 2], ['y', 1, 3]]) { m[a + '0'].push(r[i], r[j] + g); m[a + '1'].push(r[j], r[i] - g); } } return m; };
+const prichyt = (m, tol, h) => { let d = null; for (const [k, x] of Object.entries(h)) for (const q of m[k]) if (abs(q - x) < tol && (d === null || abs(q - x) < abs(d))) d = q - x; return d; }; // h = {x0: souřadnice…}
+
+// ── stěny z místností: obvod nafoukne, mezery mezi místnostmi zaplní, vrátí uzavřené obrysy ──
+const stenyZMistnosti = (v, es, obvod) => {
+  const R = es.map(e => ramMistnosti(v, e)), t = obvod / v.naMm(), eps = t * 1e-6, N = R.map(r => [r[0] - t, r[1] - t, r[2] + t, r[3] + t]), os = i => [...R, ...N].flatMap(r => [r[i], r[i + 2]]).sort((a, b) => a - b).filter((x, k, a) => !k || x - a[k - 1] > eps), X = os(0), Y = os(1), je = (S, x, y) => S.some(r => x > r[0] && x < r[2] && y > r[1] && y < r[3]);
+  const plny = X.slice(1).map((x, i) => Y.slice(1).map((y, j) => { const q = [(X[i] + x) / 2, (Y[j] + y) / 2]; return je(N, ...q) && !je(R, ...q); })), P = (i, j) => !!(plny[i] && plny[i][j]), hr = new Map(), dej = (a, b) => { const k = a.join(); hr.has(k) ? hr.get(k).push(b) : hr.set(k, [b]); };
+  for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Y.length - 1; j++) if (P(i, j)) { if (!P(i, j - 1)) dej([i, j], [i + 1, j]); if (!P(i + 1, j)) dej([i + 1, j], [i + 1, j + 1]); if (!P(i, j + 1)) dej([i + 1, j + 1], [i, j + 1]); if (!P(i - 1, j)) dej([i, j + 1], [i, j]); }
+  const sm = []; while (hr.size) { const [k] = hr.keys(), z = k.split(',').map(Number); let a = z, pr = null; const b = []; do { const s = hr.get(a.join()); if (!s) break; let q = s.length - 1; if (s.length > 1 && pr) { const d = [a[0] - pr[0], a[1] - pr[1]]; q = s.findIndex(w => d[0] * (w[1] - a[1]) - d[1] * (w[0] - a[0]) > 0); if (q < 0) q = 0; } const n = s.splice(q, 1)[0]; if (!s.length) hr.delete(a.join()); b.push(a); pr = a; a = n; } while (a[0] !== z[0] || a[1] !== z[1]);
+    const c = b.filter((q, i) => { const p = b[(i + b.length - 1) % b.length], n = b[(i + 1) % b.length]; return (q[0] - p[0]) * (n[1] - q[1]) - (q[1] - p[1]) * (n[0] - q[0]) !== 0; }); sm.push(c.map(([i, j]) => [X[i], Y[j]])); } return sm;
+};
+// ── tabulka a legenda; k = jednotek výkresu na 1 mm papíru, p = levý horní roh ──
+const tabulka = (sloupce, data, p, k, styl, nadpis) => {
+  const o = [], R = 6, w = sloupce.reduce((s, q) => s + q.w, 0), na = (x, y) => [p[0] + x * k, p[1] - y * k], cara = (a, b, tl) => o.push({ t: 'cara', b: [na(...a), na(...b)], uz: false, ...Z0, tl }), pis = (x, y, s, z, v = 2) => o.push({ t: 'text', p: na(x, y), v: v * k, s: String(s), uhel: 0, zar: z, svis: 2, styl, ...Z0, tl: -2 });
+  pis(0, -4, nadpis, 0, 3.5); const n = data.length + 1; for (let i = 0; i <= n; i++) cara([0, i * R], [w, i * R], i < 2 || i === n ? .3 : .15); let x = 0; for (const q of [...sloupce, null]) { cara([x, 0], [x, n * R], q && x ? .15 : .3); if (q) x += q.w; }
+  [sloupce.map(q => q.n), ...data].forEach((r, i) => { let x = 0; r.forEach((s, j) => { const q = sloupce[j], z = q.zar || 0; pis(x + (z === 2 ? q.w - 1.5 : z === 1 ? q.w / 2 : 1.5), (i + .5) * R, s, z); x += q.w; }); }); return o;
+};
+const tabulkaMistnosti = (v, es, k, styl) => { const d = es.map(e => ({ ...hodnoty(e), m: mistnost(e).w * mistnost(e).h / 1e6 })).sort((a, b) => (a.CISLO || '').localeCompare(b.CISLO || '', 'cs', { numeric: true })); return tabulka([{ n: 'Č.', w: 14 }, { n: 'Místnost', w: 46 }, { n: 'Plocha (m²)', w: 22, zar: 2 }], [...d.map(q => [q.CISLO || '', q.NAZEV || '', OS.cislo(q.m, 2)]), ['', 'Celkem', OS.cislo(d.reduce((s, q) => s + round(q.m * 100) / 100, 0), 2)]], [0, 0], k, styl, 'TABULKA MÍSTNOSTÍ'); };
+
+// ── schody: přímé rameno, výstup ve směru +x ──
+const SCH = /^OS-SCHODY-(\d+)-(\d+)x(\d+)-(\d+)(-R)?$/, schody = e => { const m = e && e.t === 'blok' && SCH.exec(e.nazev); return m ? { n: +m[1], b: +m[2], v: +m[3], s: +m[4], rez: !!m[5] } : null; };
+const vytvorSchody = (v, o, p, u, hl, k, styl) => { // n = počet výšek, b = šířka stupně, v = výška stupně, s = šířka ramene
+  const n = `OS-SCHODY-${o.n}-${o.b}x${o.v}-${o.s}${o.rez ? '-R' : ''}`, U = 1 / v.naMm(), d = (o.n - 1) * o.b, b = q => q.map(([x, y]) => [x * U, y * U]), c = (q, tl, e) => ({ t: 'cara', b: b(q), uz: false, ...Z0, tl, ...e });
+  if (!v.bloky.has(n)) { const zl = o.rez ? d * .55 : 1 / 0, P = [c([[0, 0], [d, 0]], .3), c([[0, o.s], [d, o.s]], .3)]; for (let i = 0; i < o.n; i++) P.push(c([[i * o.b, 0], [i * o.b, o.s]], .3, i * o.b > zl ? { typ: 'Čárkovaná' } : {})); P.push({ t: 'kruh', s: [0, o.s / 2 * U], r: 40 * U, ...Z0, tl: .15 }, c([[40, o.s / 2], [d, o.s / 2]], .15), c([[d - 130, o.s / 2 - 50], [d, o.s / 2], [d - 130, o.s / 2 + 50]], .15)); if (o.rez) for (const q of [0, 60]) P.push(c([[zl + q - 150, -60], [zl + q - 20, o.s * .45], [zl + q - 60, o.s * .52], [zl + q + 60, o.s * .5], [zl + q + 20, o.s * .57], [zl + q + 150, o.s + 60]], .15)); v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: P }); }
+  const c0 = cos(u), s0 = sin(u), q = [d / 2 * U, o.s / 2 * U + 2 * k]; return { t: 'blok', nazev: n, hl, p, sx: 1, sy: 1, uhel: u, at: [{ ...text('POPIS', [p[0] + c0 * q[0] - s0 * q[1], p[1] + s0 * q[0] + c0 * q[1]], 2 * k, `${o.n} × ${o.v} × ${o.b}`, styl), uhel: u }] };
+};
+// ── knihovna bloků z pluginů: kreslí se v milimetrech, plugin jen popíše tvary ──
+const KNIHOVNA = [], plugin = ({ nazev, bloky = [] }) => { for (const b of bloky) KNIHOVNA.push({ ...b, plugin: nazev }); };
+const prvkyBloku = (v, b, o = b.par || {}) => { const U = 1 / (v ? v.naMm() : 1); return (typeof b.kresba === 'function' ? b.kresba(o.s, o.h) : b.kresba).map(q => { const z = { ...Z0, tl: .15 }, [t, ...a] = q; if (t === 'o') { const [x, y, w, h, tl] = a; return { t: 'cara', b: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(q => q.map(c => c * U)), uz: true, ...z, ...(tl ? { tl } : {}) }; } if (t === 'k') return { t: 'kruh', s: [a[0] * U, a[1] * U], r: a[2] * U, ...z }; if (t === 'a') return { t: 'oblouk', s: [a[0] * U, a[1] * U], r: a[2] * U, a0: a[3] * PI / 180, a1: a[4] * PI / 180, ...z }; return { t: 'cara', b: a[0].map(([x, y, k]) => k ? [x * U, y * U, k] : [x * U, y * U]), uz: t === 'u', ...z }; }); };
+const cistyBlok = n => n.replace(/[<>/\\":;?*|,=`]/g, '');
+// Blok s rozměry (par = {s, h}) je má v názvu: „Skříň 1200x600“, „Strom 4000“. Proto jdou změnit i po uložení do DXF.
+const zKnihovny = (v, b, hl, o = b.par) => { const n = cistyBlok(b.n) + (b.par ? ` ${round(o.s)}${b.par.h ? 'x' + round(o.h) : ''}` : ''); if (!v.bloky.has(n)) v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: prvkyBloku(v, b, o) }); return { t: 'blok', nazev: n, hl, p: [0, 0], sx: 1, sy: 1, uhel: 0, at: [] }; };
+const zarizeni = e => { const m = e && e.t === 'blok' && /^(.+?) (\d{2,5})(?:[x×](\d{2,5}))?$/.exec(e.nazev), b = m && KNIHOVNA.find(q => q.par && cistyBlok(q.n) === m[1]); return b && (b.par.h || !m[3]) ? { b, s: +m[2], ...(b.par.h ? { h: +(m[3] || b.par.h) } : {}) } : null; };
+const upravZarizeni = (v, e, zm) => { const o = { ...zarizeni(e), ...zm }; return { ...OS.kopie(e), nazev: zKnihovny(v, o.b, e.hl, { s: max(30, o.s), h: max(30, o.h || 0) }).nazev, p: zm.p || e.p }; };
+const uchopyZarizeni = (v, e) => { // hrana se táhne, protější stojí; kulaté věci rostou ze středu
+  const o = zarizeni(e), U = 1 / v.naMm(), c = cos(e.uhel), s = sin(e.uhel), na = (x, y) => [e.p[0] + (c * x * e.sx - s * y * e.sy) * U, e.p[1] + (s * x * e.sx + c * y * e.sy) * U], zp = q => { const a = (q[0] - e.p[0]) / U, b = (q[1] - e.p[1]) / U; return [(a * c + b * s) / e.sx, (-a * s + b * c) / e.sy]; }, z = (x, k) => max(30, round(round(x / k) * k)), sv = abs(c) > .7;
+  if (!o.h) return [[na(o.s / 2, 0), (q, k = 10) => upravZarizeni(v, e, { s: z(2 * hypot(...zp(q)), k) }), 'strana', sv]];
+  const y0 = o.b.stred ? -o.h / 2 : o.b.vpred ? 0 : -o.h, y1 = y0 + o.h, yS = (y0 + y1) / 2, sir = i => (q, k = 10) => { const w = z(i * zp(q)[0] + o.s / 2, k); return upravZarizeni(v, e, { s: w, p: na(i * (w - o.s) / 2, 0) }); }, hl = i => (q, k = 10) => { const y = zp(q)[1], h = z(i > 0 ? y - y0 : y1 - y, k), d = i * (h - o.h); return upravZarizeni(v, e, { h, p: na(0, o.b.stred ? d / 2 : o.b.vpred ? (i > 0 ? 0 : d) : i > 0 ? d : 0) }); };
+  return [[na(o.s / 2, yS), sir(1), 'strana', sv], [na(-o.s / 2, yS), sir(-1), 'strana', sv], [na(0, y0), hl(-1), 'strana', !sv], [na(0, y1), hl(1), 'strana', !sv]];
+};
+// ── podklad: cizí výkres jako jeden blok v barvě své hladiny; místo xrefu, nic se nepřipojuje ──
+// Měřítko typů čar se mezi výkresy liší; poměr drží čárky stejně dlouhé. k = měřítko vložení, papir = jednotek na 1 mm papíru v cíli
+const pomerCar = (z, v, k, papir) => z.ltscale / v.ltscale * (z.psltscale ? 1 : k / (v.psltscale ? papir : 1));
+const podklad = (v, z, nazev, k = 1, papir = 1) => {
+  const car = pomerCar(z, v, k, papir);
+  const hotove = new Set(), dej = (n, baze, prvky) => { const s = v.bloky.get(n); v.bloky.set(n, { nazev: n, baze, prvky, ...(s ? { zm: true, puv: s.puv || s.prvky.map(e => e.z).filter(Boolean) } : {}) }); };
+  const jdi = e => {
+    const h = z.hladina(e.hl); if (e.hl !== '0' && !h.vid || e.skryty || e.sablona || e.t === 'vyrez' || e.t === 'bod') return []; if (e.t === 'kota') return (e.g || z.kresbaKoty(e)).flatMap(jdi);
+    const n = OS.kopie(e), typ = e.typ && !/^by(layer|block)$/i.test(e.typ) ? e.typ : h.typ; for (const k of ['z', 'zr', 'hnd', 'g', 'spod', 'tag']) delete n[k]; Object.assign(n, Z0); delete n.typ;
+    if (typ && !/^continuous$/i.test(typ) && z.typy.has(typ)) { n.typ = typ; n.mt = (e.mt || 1) * car; if (!v.typy.has(typ)) v.typy.set(typ, z.typy.get(typ)); } if (e.styl && !v.styly.has(e.styl) && z.styly.has(e.styl)) v.styly.set(e.styl, { ...z.styly.get(e.styl), h: undefined });
+    if (e.t !== 'blok') return [n]; const b = z.bloky.get(e.nazev); if (!b) return []; n.nazev = `${nazev}$${e.nazev.replace(/^\*/, '')}`; n.at = []; if (!hotove.has(e.nazev)) { hotove.add(e.nazev); dej(n.nazev, b.baze, b.prvky.flatMap(jdi)); } return [n, ...(e.at || []).flatMap(jdi)];
+  };
+  const o = z.rozsah(z.model), s = v.bloky.get(nazev), prvky = z.model.prvky.flatMap(jdi); if (!o || !prvky.length) return null; dej(nazev, s ? s.baze : [o[0], o[1]], prvky); return { o, prvku: prvky.length };
+};
+
+Object.assign(OS, { mistnost, vytvorMistnost, upravMistnost, ramMistnosti, srovnejMistnost, uchopyMistnosti, magnety, prichyt, hodnotyBloku: hodnoty, stenyZMistnosti, tabulka, tabulkaMistnosti, schody, vytvorSchody, KNIHOVNA, plugin, prvkyBloku, cistyBlok, zKnihovny, zarizeni, upravZarizeni, uchopyZarizeni, podklad, pomerCar });
+if (typeof module !== 'undefined') module.exports = OS;
+})(typeof window !== 'undefined' ? window : globalThis);

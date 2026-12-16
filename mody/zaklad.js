@@ -1,7 +1,7 @@
 // Základní bloky. Používají stejné rozhraní jako každý cizí mód.
 // q = rozměr na Q/E, h = na H, p = jen v tabulátoru. Tabulátor přijme i hodnotu mimo nabídku.
 OpenStavby.mod('zaklad', 'Základní stavba', api => {
-  api.blok({ id: 'cara', nazev: 'Čára', druh: 'cara', barva: [255, 140, 30, 255] });
+  api.blok({ id: 'cara', nazev: 'Čára', druh: 'cara', faze: ['objem', 'konstrukce'], barva: [255, 140, 30, 255] });
   api.blok({ id: 'vykop', nazev: 'Výkop', druh: 'vykop', barva: [128, 92, 60, 255],
     q: { klic: 'hloubka', nazev: 'hloubka', hodnoty: [250, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3500, 4000], vychozi: 1000 } });
   api.blok({ id: 'zemina', nazev: 'Zemina', druh: 'zemina', barva: [104, 132, 70, 255],
