@@ -6,7 +6,11 @@ Kreslení stavebních výkresů v prohlížeči. Ovládání jako v AutoCADu, so
 
 ## Spuštění
 
-Otevři `index.html` v Chrome. Nic se neinstaluje, nepřekládá a nikam neposílá.
+Na webu: https://eddlost.github.io/OpenStavby/ (Chrome na počítači).
+
+U sebe: otevři `index.html` v Chrome. Nic se neinstaluje, nepřekládá a výkresy se nikam neposílají.
+
+Vlastní AI agent (Claude Code, Codex, Cursor…): postup je v [AGENTS.md](AGENTS.md).
 
 ## Co umí
 
