@@ -291,7 +291,9 @@ class Vykres {
       const t = [cos(u + PI / 4) * S.asz * Math.SQRT1_2, sin(u + PI / 4) * S.asz * Math.SQRT1_2]; cara([Q[0] - t[0], Q[1] - t[1]], [Q[0] + t[0], Q[1] + t[1]], S.vychozi ? { tl: .35 } : {});
     }
     let tu = u; while (tu > PI / 2 + 1e-6) tu -= PI; while (tu <= -PI / 2 + 1e-6) tu += PI;
-    const r = this.textKoty(e), T = this.stredTextu(e), k = [-sin(tu), cos(tu)]; r.forEach((t, i) => { const o = r.length > 1 ? (i ? -1 : 1) * (S.gap + S.txt / 2) : 0; if (t.trim()) g.push({ t: 'text', p: [T[0] + k[0] * o, T[1] + k[1] * o], v: S.txt, s: t, uhel: tu, zar: 1, svis: 2, styl: e.styl, ...z }); }); return g;
+    const r = this.textKoty(e), T = this.stredTextu(e), k = [-sin(tu), cos(tu)]; r.forEach((t, i) => { const o = r.length > 1 ? (i ? -1 : 1) * (S.gap + S.txt / 2) : 0; if (t.trim()) g.push({ t: 'text', p: [T[0] + k[0] * o, T[1] + k[1] * o], v: S.txt, s: t, uhel: tu, zar: 1, svis: 2, styl: e.styl, ...z }); });
+    if (e.tp && e.odk) { const w = max(...r.map(t => Vykres.sirka(t, S.txt, this.styly.get(e.styl)))) / 2 + S.gap * .5, dolu = (r.length > 1 ? S.txt + S.gap : S.txt / 2) + S.gap * .6, c = [cos(tu), sin(tu)], S0 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], zn = (S0[0] - T[0]) * k[0] + (S0[1] - T[1]) * k[1] > 0 ? 1 : -1, K = [-1, 1].map(i => [T[0] + c[0] * w * i + k[0] * dolu * zn, T[1] + c[1] * w * i + k[1] * dolu * zn]), bl = vzd(K[0], S0) < vzd(K[1], S0) ? 0 : 1; cara(K[0], K[1]); cara(S0, K[bl]); } // odkaz od kótovací čáry k odsunutému textu
+    return g;
   }
   hodnotaKoty(L, e) { if (!e) e = {}; const S = this.stylKoty(e), D = e.dec !== undefined ? e.dec : S.dec, t = cislo(L * S.lfac, D); return S.nuly || !D ? t : t.replace(/,?0+$/, q => q[0] === ',' ? '' : t.includes(',') ? '' : q); }
   rozsah(list, jenVidet = true) { const o = [1 / 0, 1 / 0, -1 / 0, -1 / 0]; for (const e of list.prvky) { if (jenVidet && !this.hladina(e.hl).vid) continue; const r = this.rozloz(e).o; if (r[0] <= r[2]) ram([[r[0], r[1]], [r[2], r[3]]], o); } return o[0] <= o[2] ? o : null; }

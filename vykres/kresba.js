@@ -17,7 +17,7 @@ const zalom = (v, e) => { // řádky odstavce v šířce sl
 OS.Vykres.prototype.radky = function (e) { return zalom(this, e); };
 
 // ── barvy ──
-const CITELNE = { 2: '#b39500', 3: '#0b9a2d', 4: '#008fa3', 9: '#9aa0a6' }, jas = h => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) / 255; }, NA_TMAVEM = { 0: '#f2f4f5', 7: '#f2f4f5', 5: '#5c7cff', 8: '#8d959c' }, barvaCss = (b, cb, tma) => tma ? typeof b === 'string' ? (b.length === 7 && jas(b) < .22 ? '#dfe4e8' : b) : NA_TMAVEM[b] || (jas(ACI[b] || '#ffffff') < .12 ? '#8d959c' : ACI[b] || '#f2f4f5') : typeof b === 'string' ? b : cb ? '#000' : CITELNE[b] || ACI[b] || '#000';
+const CITELNE = { 2: '#b39500', 3: '#0b9a2d', 4: '#008fa3', 9: '#9aa0a6' }, jas = h => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) / 255; }, NA_TMAVEM = { 0: '#f2f4f5', 7: '#f2f4f5', 5: '#5c7cff', 8: '#8d959c' }, cerno = h => { const n = parseInt(h.slice(1), 16), r = [n >> 16, n >> 8 & 255, n & 255]; if (Math.max(...r) - Math.min(...r) < 9) return h; const j = jas(h); return j < .44 ? '#000000' : '#' + Math.round(j * 255).toString(16).padStart(2, '0').repeat(3); }, barvaCss = (b, cb, tma) => tma ? typeof b === 'string' ? (b.length === 7 && jas(b) < .22 ? '#dfe4e8' : b) : NA_TMAVEM[b] || (jas(ACI[b] || '#ffffff') < .12 ? '#8d959c' : ACI[b] || '#f2f4f5') : typeof b === 'string' ? cb ? cerno(b) : b : cb ? { 8: '#808080', 9: '#a0a0a0' }[b] || '#000' : CITELNE[b] || ACI[b] || '#000';
 
 // ── pera ──
 class Platno { // canvas
@@ -69,7 +69,7 @@ const kresli = (v, prvky, pero, m, o) => {
         const w = g.w ? max(nejt, g.w * k) : tl(g.vz.tl), T = v.typy.get(g.vz.typ); let c = '';
         if (T && T.vzor.length) {
           const s = lts * g.mt * k, z = T.vzor.reduce((a, q) => a + abs(q.d), 0) * s;
-          if (T.vzor.some(q => q.tvar === 134)) { const t = (T.vzor.find(q => q.tvar === 134).s || 2.54) * 10 * lts * g.mt; if (t * k > 3) { for (const l of vlna(g.b, g.uz, t)) pero.cara(`${b}|${w}|`, l.map(f)); continue; } }
+          if (T.vzor.some(q => q.tvar === 134)) { const t = (T.vzor.find(q => q.tvar === 134).s || 2.54) * 10 * lts * g.mt; if (t * k > (tisk ? .8 : 3)) { for (const l of vlna(g.b, g.uz, t)) pero.cara(`${b}|${w}|`, l.map(f)); continue; } }
           else if (z > (tisk ? .3 : 3)) { const d = []; for (const q of T.vzor) { const l = abs(q.d) * s; (q.d >= 0) === !(d.length & 1) ? d.push(q.d === 0 ? max(w * .6, .01) : l) : d.length ? d[d.length - 1] += l : d.push(.001, l); } if (d.length & 1) d.push(.001); c = d.map(x => x.toFixed(2)).join(' '); }
         }
         let B = g.b; if (!tisk && (q[2] - q[0] > rez || q[3] - q[1] > rez) && B.length === 2) B = orezUsecku(B[0], B[1], V) || B; // obří čáry: ořez, ať se nekreslí mimo

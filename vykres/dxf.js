@@ -32,7 +32,14 @@ const krivka = (p, ctrl, w, uzly, n) => { // B-spline: de Boor
 const elipsa = (s, o, k, a, b) => { let d = b - a; while (d <= 1e-9) d += 2 * PI; const n = max(8, Math.ceil(d / (PI / 36))), v = []; for (let i = 0; i <= n; i++) { const t = a + d * i / n; v.push([s[0] + cos(t) * o[0] - sin(t) * k * o[1], s[1] + cos(t) * o[1] + sin(t) * k * o[0]]); } return v; };
 
 // ── čtení ──
+// AutoCAD k blokům přibaluje náhledové obrázky, klidně stovky MB. K ničemu nejsou, výkres by jen zahltily.
+const bezNahledu = t => {
+  if (t.length < 5e6) return t; const z = t.search(/\r?\n\s*2\r?\nBLOCK_RECORD\r?\n/); if (z < 0) return t; const k = t.indexOf('ENDTAB', z); if (k < 0) return t; const v = []; let i = z, pryc = 0;
+  while (i < k) { const j = t.indexOf('\n310', i); if (j < 0 || j > k) { v.push(t.slice(i, k)); break; } const a = t.indexOf('\n', j + 1), b = a < 0 ? -1 : t.indexOf('\n', a + 1); if (b < 0 || !/^310\s*$/.test(t.slice(j + 1, a))) { v.push(t.slice(i, j + 4)); i = j + 4; continue; } v.push(t.slice(i, j)); pryc += b - j; i = b; }
+  return pryc < 1e6 ? t : new TextDecoder().decode(new TextEncoder().encode(t.slice(0, z) + v.join('') + t.slice(k))); // nový řetězec, starý se z paměti uvolní
+};
 const cti = text => {
+  text = bezNahledu(text);
   const R = text.replace(/^﻿/, '').split(/\r\n|\n|\r/); while (R.length && !R[R.length - 1].trim()) R.pop();
   const N = R.length, v = new Vykres(), kod = i => +R[i], hod = i => R[i + 1], cis = i => +R[i + 1];
   const Z = { R, sekce: {}, tab: {}, zaznamy: {}, bloky: {}, objekty: {}, seed: 0, seedR: -1, hlav: {} }; v.zaklad = Z; v.preskoceno = {};
@@ -83,7 +90,7 @@ const cti = text => {
       case 'WIPEOUT': case 'IMAGE': { if (typ === 'IMAGE') break; const p = [num(t, 10, 0), num(t, 20, 0)], U = [num(t, 11, 1), num(t, 21, 0)], W = [num(t, 12, 0), num(t, 22, 1)], q = []; for (const [k, h] of t) { if (k === 14) q.push([+h, 0]); else if (k === 24 && q.length) q[q.length - 1][1] = +h; } if (q.length === 2) q.splice(1, 1, [q[1][0], q[0][1]], q[1], [q[0][0], q[1][1]]); e = { t: 'srafa', maska: true, vzor: 'MASKA', rady: [], hr: [q.map(([x, y]) => [p[0] + U[0] * (x + .5) + W[0] * (.5 - y), p[1] + U[1] * (x + .5) + W[1] * (.5 - y)])] }; break; }
       case 'DIMENSION': {
         const b = prvni(t, 2), d = num(t, 70, 0) & 7, A = { a: [num(t, 13, 0), num(t, 23, 0)], b: [num(t, 14, 0), num(t, 24, 0)], p: [num(t, 10, 0), num(t, 20, 0)] };
-        if (d < 2) { e = { t: 'kota', ...A, uhel: d ? null : num(t, 50, 0) * st, v: 0, text: znaky(prvni(t, 1, '')), blokKoty: b, ks: znaky(prvni(t, 3, 'Standard')) }; if (num(t, 70, 0) & 128) e.tp = [num(t, 11, 0), num(t, 21, 0)]; if (e.text === '<>' || !e.text) delete e.text; } else e = { t: 'blok', nazev: b, p: [0, 0], sx: 1, sy: 1, uhel: 0, at: [], dim: true }; break;
+        if (d < 2) { e = { t: 'kota', ...A, uhel: d ? null : num(t, 50, 0) * st, v: 0, text: znaky(prvni(t, 1, '')), blokKoty: b, ks: znaky(prvni(t, 3, 'Standard')) }; if (num(t, 70, 0) & 128) { e.tp = [num(t, 11, 0), num(t, 21, 0)]; const i = t.findIndex((q, i) => q[0] === 1070 && +q[1] === 279 && t[i + 1] && t[i + 1][0] === 1070); if (i >= 0 && +t[i + 1][1] === 1) e.odk = true; } if (e.text === '<>' || !e.text) delete e.text; } else e = { t: 'blok', nazev: b, p: [0, 0], sx: 1, sy: 1, uhel: 0, at: [], dim: true }; break;
       }
       case 'VIEWPORT': if (num(t, 69, 2) !== 1) { const dv = [num(t, 12, 0) + num(t, 17, 0), num(t, 22, 0) + num(t, 27, 0)], tw = -num(t, 51, 0) * st; e = { t: 'vyrez', s: [num(t, 10, 0), num(t, 20, 0)], w: num(t, 40, 1), h: num(t, 41, 1), vm: num(t, 45, 1), uhel: tw, stred: tw ? [num(t, 17, 0) + cos(tw) * num(t, 12, 0) - sin(tw) * num(t, 22, 0), num(t, 27, 0) + sin(tw) * num(t, 12, 0) + cos(tw) * num(t, 22, 0)] : dv, zmraz: t.filter(q => q[0] === 331 || q[0] === 341).map(q => q[1]) }; } break;
       case 'HATCH': e = srafa(t); break;
@@ -172,6 +179,8 @@ const cti = text => {
 
 // ── zápis ──
 const f = n => { const s = (Math.abs(n) < 1e-12 ? 0 : n).toFixed(10).replace(/\.?0+$/, ''); return s === '-0' ? '0' : s; };
+// AutoCAD zná jen pevnou řadu tlouštěk, kvůli jiné odmítne celý soubor
+const RADA_TL = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211], tlDxf = t => RADA_TL.reduce((a, b) => Math.abs(b - t * 100) < Math.abs(a - t * 100) ? b : a);
 const escDxf = s => s.replace(/Ø/g, '%%c').replace(/±/g, '%%p').replace(/°/g, '%%d');
 const zapis = (v) => {
   const Z = v.zaklad, R = Z.R, upr = []; let seed = Z.seed; const H = () => hex(seed++), pridej = (kde, radky) => upr.push([kde, kde, radky]);
@@ -184,8 +193,8 @@ const zapis = (v) => {
   const styl = {}; for (const s of v.styly.values()) if (s.nazev && !T('STYLE').jmena[s.nazev]) { const h = H(); styl[s.nazev] = h; tab('STYLE', ven([0, 'STYLE', 5, h, 330, T('STYLE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbTextStyleTableRecord', 2, s.nazev, 70, 0, 40, 0, 41, s.sirka || 1, 50, 0, 71, 0, 42, 2.5, 3, s.font, 4, ''])); }
   for (const h of v.hladiny.values()) {
     const b = typeof h.barva === 'string' ? 7 : h.barva;
-    if (!h.z) tab('LAYER', ven([0, 'LAYER', 5, H(), 330, T('LAYER').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbLayerTableRecord', 2, h.nazev, 70, h.zamek ? 4 : 0, 62, h.vid ? b : -b, ...(typeof h.barva === 'string' ? [420, parseInt(h.barva.slice(1), 16)] : []), 6, h.typ, 290, h.tisk ? 1 : 0, 370, Math.round(h.tl * 100), 390, Z.placeholder || '0']));
-    else if (h.zm) { const o = []; let r = 0, l = 0; for (let i = h.z[0]; i < h.z[1]; i += 2) { const k = +R[i]; if (k === 420 || k === 290) continue; if (k === 2) { o.push(R[i], h.nazev); continue; } if (k === 62) { o.push(R[i], String(h.vid ? b : -b)); if (typeof h.barva === 'string') o.push('420', String(parseInt(h.barva.slice(1), 16))); r = 1; } else if (k === 6) o.push(R[i], h.typ, '290', h.tisk ? '1' : '0'); else if (k === 370) { o.push(R[i], String(Math.round(h.tl * 100))); l = 1; } else if (k === 70) o.push(R[i], String((+R[i + 1] & ~5) | (h.zamek ? 4 : 0) | (h.zmraz && !h.vid ? 1 : 0))); else o.push(R[i], R[i + 1]); } upr.push([h.z[0], h.z[1], o]); }
+    if (!h.z) tab('LAYER', ven([0, 'LAYER', 5, H(), 330, T('LAYER').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbLayerTableRecord', 2, h.nazev, 70, h.zamek ? 4 : 0, 62, h.vid ? b : -b, ...(typeof h.barva === 'string' ? [420, parseInt(h.barva.slice(1), 16)] : []), 6, h.typ, 290, h.tisk ? 1 : 0, 370, tlDxf(h.tl), 390, Z.placeholder || '0']));
+    else if (h.zm) { const o = []; let r = 0, l = 0; for (let i = h.z[0]; i < h.z[1]; i += 2) { const k = +R[i]; if (k === 420 || k === 290) continue; if (k === 2) { o.push(R[i], h.nazev); continue; } if (k === 62) { o.push(R[i], String(h.vid ? b : -b)); if (typeof h.barva === 'string') o.push('420', String(parseInt(h.barva.slice(1), 16))); r = 1; } else if (k === 6) o.push(R[i], h.typ, '290', h.tisk ? '1' : '0'); else if (k === 370) { o.push(R[i], String(tlDxf(h.tl))); l = 1; } else if (k === 70) o.push(R[i], String((+R[i + 1] & ~5) | (h.zamek ? 4 : 0) | (h.zmraz && !h.vid ? 1 : 0))); else o.push(R[i], R[i + 1]); } upr.push([h.z[0], h.z[1], o]); }
   }
   const kotStyl = {}, stylKoty = e => { // kótovací styl: buď ze souboru, nebo se založí
     const S = v.stylKoty(e), n = e.ks && v.kotStyly.has(e.ks) ? e.ks : 'OS_' + f(e.v).replace('.', '_'); if (T('DIMSTYLE').jmena[n] || kotStyl[n]) return n; kotStyl[n] = 1; const ts = (T('STYLE').jmena[e.styl] || {}).h || styl[e.styl];
@@ -197,7 +206,7 @@ const zapis = (v) => {
   };
   let pozde = null, masek = 0, cisloD = 1; const jmenoD = () => { while (T('BLOCK_RECORD').jmena['*D' + cisloD] || noveZaznamy['*D' + cisloD]) cisloD++; return '*D' + cisloD; };
   const prvek = (e, vl, pap) => {
-    const h = H(), hl = (typ, podtridy) => { const o = [0, typ, 5, h, 330, vl, 100, 'AcDbEntity', ...(pap ? [67, 1] : []), 8, e.hl, ...(e.typ ? [6, e.typ] : [])]; barva(e.barva, o); if (e.mt) o.push(48, e.mt); if (e.tl !== undefined) o.push(370, e.tl >= 0 ? Math.round(e.tl * 100) : e.tl); if (e.skryty) o.push(60, 1); return o.concat(podtridy); }, u = a => ((a / st) % 360 + 360) % 360;
+    const h = H(), hl = (typ, podtridy) => { const o = [0, typ, 5, h, 330, vl, 100, 'AcDbEntity', ...(pap ? [67, 1] : []), 8, e.hl, ...(e.typ ? [6, e.typ] : [])]; barva(e.barva, o); if (e.mt) o.push(48, e.mt); if (e.tl !== undefined) o.push(370, e.tl >= 0 ? tlDxf(e.tl) : e.tl); if (e.skryty) o.push(60, 1); return o.concat(podtridy); }, u = a => ((a / st) % 360 + 360) % 360;
     const text = (t, typ, hh, hlava) => { const z = t.zar || 0, s = t.svis || 0, d = z || s, w = OS.Vykres.sirka(t.s, t.v, v.styly.get(t.styl)) * (t.sirka || 1), p = d ? [t.p[0] - cos(t.uhel || 0) * w * z / 2, t.p[1] - sin(t.uhel || 0) * w * z / 2] : t.p; return [...hlava, 100, 'AcDbText', 10, p[0], 20, p[1], 30, 0, 40, t.v, 1, escDxf(t.s.replace(/\n/g, ' ')), 50, u(t.uhel || 0), ...(t.sirka ? [41, t.sirka] : []), 7, t.styl || 'Standard', 72, z, ...(d ? [11, t.p[0], 21, t.p[1], 31, 0] : []), ...(typ === 'TEXT' ? [100, 'AcDbText', ...(s ? [73, s] : [])] : [])]; };
     switch (e.t) {
       case 'cara':
@@ -217,11 +226,11 @@ const zapis = (v) => {
         return ven(hl('HATCH', hatch(e)));
       }
       case 'kota': {
-        const n = jmenoD(); noveZaznamy[n] = '0'; blok(n, e.g || v.kresbaKoty(e), [0, 0]); const tx = v.stredTextu(e), ks = stylKoty(e), mira = OS.vzd(v.osaKoty(e).A, v.osaKoty(e).B), vlastni = [...(e.tp && v.stylKoty(e).tmove !== 2 ? [1070, 279, 1070, 2] : []), ...(e.dec !== undefined ? [1070, 271, 1070, e.dec] : [])], dst = vlastni.length ? [1001, 'ACAD', 1000, 'DSTYLE', 1002, '{', ...vlastni, 1002, '}'] : [];
+        const n = jmenoD(); noveZaznamy[n] = '0'; blok(n, e.g || v.kresbaKoty(e), [0, 0]); const tx = v.stredTextu(e), ks = stylKoty(e), mira = OS.vzd(v.osaKoty(e).A, v.osaKoty(e).B), vlastni = [...(e.tp && v.stylKoty(e).tmove !== (e.odk ? 1 : 2) ? [1070, 279, 1070, e.odk ? 1 : 2] : []), ...(e.dec !== undefined ? [1070, 271, 1070, e.dec] : [])], dst = vlastni.length ? [1001, 'ACAD', 1000, 'DSTYLE', 1002, '{', ...vlastni, 1002, '}'] : [];
         if (e.zr && !e.cizi) { // upravená kóta ze souboru: zbytek nastavení se zachová
           const o = [], zm = { 2: n, 3: ks, 8: e.hl, 5: h, 10: f(e.p[0]), 20: f(e.p[1]), 11: f(tx[0]), 21: f(tx[1]), 13: f(e.a[0]), 23: f(e.a[1]), 14: f(e.b[0]), 24: f(e.b[1]), 42: f(mira), 1: e.text || '' }, ma = new Set(); let sk = false, xd = false, vlO = false;
           for (let i = e.zr[0]; i < e.zr[1]; i += 2) { const k = +R[i]; if (k === 102) { sk = R[i + 1].trim()[0] === '{'; continue; } if (sk) continue; if (k >= 1000) { if (k === 1001) xd = R[i + 1].trim() === 'ACAD' && dst.length > 0; if (xd) continue; o.push(R[i], R[i + 1]); continue; }
-            if (k === 330 && !vlO) { vlO = true; o.push(R[i], vl); } else if (k === 70 && !ma.has(70)) { ma.add(70); o.push(R[i], String((+R[i + 1] & ~128) | (e.tp ? 128 : 0))); } else if (k === 50 && e.uhel != null) o.push(R[i], f(u(e.uhel))); else if (k === 62 || k === 420 || k === 370 || k === 6) continue; else if (k in zm && !ma.has(k)) { ma.add(k); o.push(R[i], String(zm[k])); if (k === 8) { const w = []; barva(e.barva, w); if (e.tl !== undefined) w.push(370, e.tl >= 0 ? Math.round(e.tl * 100) : e.tl); if (e.typ) w.push(6, e.typ); o.push(...ven(w)); } if (k === 2 && !ma.has(1)) { let je = false; for (let m = e.zr[0]; m < e.zr[1]; m += 2) if (+R[m] === 1) je = true; if (!je && e.text) { ma.add(1); pozde = ['  1', e.text]; } } } else o.push(R[i], R[i + 1]);
+            if (k === 330 && !vlO) { vlO = true; o.push(R[i], vl); } else if (k === 70 && !ma.has(70)) { ma.add(70); o.push(R[i], String((+R[i + 1] & ~128) | (e.tp ? 128 : 0))); } else if (k === 50 && e.uhel != null) o.push(R[i], f(u(e.uhel))); else if (k === 62 || k === 420 || k === 370 || k === 6) continue; else if (k in zm && !ma.has(k)) { ma.add(k); o.push(R[i], String(zm[k])); if (k === 8) { const w = []; barva(e.barva, w); if (e.tl !== undefined) w.push(370, e.tl >= 0 ? tlDxf(e.tl) : e.tl); if (e.typ) w.push(6, e.typ); o.push(...ven(w)); } if (k === 2 && !ma.has(1)) { let je = false; for (let m = e.zr[0]; m < e.zr[1]; m += 2) if (+R[m] === 1) je = true; if (!je && e.text) { ma.add(1); pozde = ['  1', e.text]; } } } else o.push(R[i], R[i + 1]);
             if (pozde && k === 70) { o.push(...pozde); pozde = null; } }
           return o.concat(ven(dst));
         }
@@ -245,6 +254,7 @@ const zapis = (v) => {
       const r = blok(n, [vp, ...l.prvky.map(e => e)], [0, 0], true, hL), D = Z.objekty[(Z.objekty[Z.koren].t.reduce((a, q) => a.hit ? { v: q[1].trim() } : a.v ? a : { hit: q[0] === 3 && q[1].trim() === 'ACAD_LAYOUT' }, {})).v];
       pridej(D.z[1], ven([3, l.nazev, 350, hL])); pridej(Z.sekce.OBJECTS[1], ven(layout(hL, D.t.find(q => q[0] === 5)[1].trim(), l, r, v.listy.indexOf(l)))); continue;
     }
+    if (l.zmFormat) { let L = false; for (let k = l.z[0] + 2; k < l.z[1]; k += 2) { const c = +R[k]; if (c === 100 && R[k + 1].trim() === 'AcDbLayout') L = true; const n = L ? { 1: l.nazev, 10: 0, 20: 0, 11: l.w, 21: l.h, 15: l.w, 25: l.h }[c] : { 2: 'none_device', 4: '', 40: 0, 41: 0, 42: 0, 43: 0, 44: l.w, 45: l.h, 73: 0 }[c]; if (n !== undefined) upr.push([k, k + 2, [R[k], String(n)]]); } } // jiný formát papíru u listu ze souboru
     const zbylo = new Set(), nove = [], spodni = []; for (const e of l.prvky) if (e.z) zbylo.add(e.z[0]); else (e.spod ? spodni : nove).push(e);
     for (const z of puvodni.get(l.blok) || []) if (!zbylo.has(z[0])) { zbylo.add(z[0]); upr.push([z[0], z[1], []]); }
     if (spodni.length) { const prvni = (puvodni.get(l.blok) || []).reduce((m, z) => Math.min(m, z[0]), 1 / 0), kde = prvni < 1 / 0 ? prvni : l.model || l.blok === Z.aktivni ? Z.sekce.ENTITIES[1] : Z.bloky[l.blok].konec; pridej(kde, spodni.flatMap(e => prvek(e, zaznamBloku(l.blok), !l.model))); }
@@ -312,6 +322,6 @@ const rozpiska = (v, p, udaje) => {
     ...POLE.map(([t, n, , x, y, h]) => ({ t: 'text', sablona: true, tag: t, vyzva: n, s: '', p: [x, y], v: h, uhel: 0, zar: 0, svis: 0, styl: h > 4 ? 'Arial tučný' : st0.nazev, ...z }))] }); }
   return { t: 'blok', nazev: N, hl: v.hladiny.has('Rozpiska') ? 'Rozpiska' : '0', p, sx: 1, sy: 1, uhel: 0, at: POLE.map(([t, , , x, y, h]) => ({ t: 'text', tag: t, s: udaje[t] || '', p: [p[0] + x, p[1] + y], v: h, uhel: 0, zar: 0, svis: 0, styl: h > 4 ? 'Arial tučný' : st0.nazev, hl: '0', barva: 0, tl: -2 })) };
 };
-Object.assign(OS, { TYPY_CAR: TYPY, dekoduj, cti, zapis, prazdny, rozpiska, FORMATY, POLE });
+Object.assign(OS, { bezNahledu, TYPY_CAR: TYPY, dekoduj, cti, zapis, prazdny, rozpiska, FORMATY, POLE });
 if (typeof module !== 'undefined') module.exports = OS;
 })(typeof window !== 'undefined' ? window : globalThis);

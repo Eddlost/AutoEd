@@ -15,6 +15,7 @@ Otevři `index.html` v Chrome. Nic se neinstaluje, nepřekládá a nikam neposí
 - **Automatizace:** autokóty přes stěny, řetězce kót, legenda šraf, tabulka místností (před uložením a tiskem se přepočítá).
 - **Knihovna bloků (KN):** nábytek, zařizovací předměty, prostupy, zeleň a doprava; rozměry se mění ve Vlastnostech nebo tažením hrany.
 - **Vlastní bloky:** nový z výběru (B), úprava dvojklikem (BE). „Moje bloky“ si prohlížeč pamatuje pro všechny výkresy.
+- **Připomínky pro agenta (KM):** klikneš nebo táhneš přes oblast a napíšeš, co opravit. „Předat agentovi“ uloží soubor. Agent připomínky přečte přes `node nastroje/agent.js vykres.dxf`, výkres opraví a program ho sám načte.
 - **Podklad (PK):** cizí DXF, například katastr, jako zamčený šedý blok pod výkresem.
 - **Bloky:** dveře (jednokřídlé, dvoukřídlé, posuvné, jen otvor) a okna jako parametrický blok. Najdou si stěnu pod kurzorem i její tloušťku, rozměry jdou měnit kdykoli. Na ose nesou značku s bublinou (druh, číslo, rozměry), stejný výrobek dostane stejné číslo.
 - **Popsat:** text, řetězcové kóty, výškové kóty, odkazy, bloky.
