@@ -41,6 +41,10 @@ class Svg { // tisk, jednotka = mm na papíře
 Svg.id = 1;
 
 // Vlnovka izolace: celá tloušťka T, rozteč .4 T
+// Rovnoběžná lomená čára ve vzdálenosti d vlevo (d < 0 vpravo), rohy na pokos
+const odsad = (b, uz, d) => { const n = b.length, N = []; for (let i = 0; i < n - (uz ? 0 : 1); i++) { const a = b[i], c = b[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; N.push([-(c[1] - a[1]) / l, (c[0] - a[0]) / l]); } if (!N.length) return b;
+  return b.map((p, i) => { const u = N[uz ? (i + N.length - 1) % N.length : Math.max(0, i - 1)], w = N[uz ? i % N.length : Math.min(N.length - 1, i)], m = [u[0] + w[0], u[1] + w[1]], q = m[0] * u[0] + m[1] * u[1]; return q < .2 ? [p[0] + w[0] * d, p[1] + w[1] * d] : [p[0] + m[0] * d / q, p[1] + m[1] * d / q]; }); };
+const HYDRO = /^hydroizolace$/i; // typ čáry kreslený třemi čarami: tlustá čárkovaná mezi dvěma tenkými
 const vlna = (b, uz, T) => {
   const v = [], P = T * .4, r = P * .48;
   const bod = (x, y, a, q) => [a[0] + q[0] * x - q[1] * y, a[1] + q[1] * x + q[0] * y];
@@ -72,6 +76,7 @@ const kresli = (v, prvky, pero, m, o) => {
           if (T.vzor.some(q => q.tvar === 134)) { const t = (T.vzor.find(q => q.tvar === 134).s || 2.54) * 10 * lts * g.mt; if (t * k > (tisk ? .8 : 3)) { for (const l of vlna(g.b, g.uz, t)) pero.cara(`${b}|${w}|`, l.map(f)); continue; } }
           else if (z > (tisk ? .3 : 3)) { const d = []; for (const q of T.vzor) { const l = abs(q.d) * s; (q.d >= 0) === !(d.length & 1) ? d.push(q.d === 0 ? max(w * .6, .01) : l) : d.length ? d[d.length - 1] += l : d.push(.001, l); } if (d.length & 1) d.push(.001); c = d.map(x => x.toFixed(2)).join(' '); }
         }
+        if (T && HYDRO.test(T.nazev)) { const d = .75 * lts * g.mt; if (d * k > (tisk ? .25 : 1.6)) { const t = tl(Math.min(.13, g.vz.tl)); for (const z of [d, -d]) pero.cara(`${b}|${t}|`, odsad(g.b, g.uz, z).map(f), g.uz); pero.cara(`${b}|${max(w, tl(.5))}|${c}`, g.b.map(f), g.uz); continue; } }
         let B = g.b; if (!tisk && (q[2] - q[0] > rez || q[3] - q[1] > rez) && B.length === 2) B = orezUsecku(B[0], B[1], V) || B; // obří čáry: ořez, ať se nekreslí mimo
         pero.cara(`${b}|${w}|${c}`, B.map(f), g.uz);
       } else if (o.pridej && (g.k === 'srafa' || g.k === 'plocha' || g.k === 'maska')) { for (const h of g.hr) pero.cara(`${b}|${o.pridej}|`, h.map(f), true);
