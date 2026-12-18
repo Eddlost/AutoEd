@@ -62,7 +62,7 @@ Výkres může ležet kdekoli v počítači, do repozitáře ho nedávej.
 - **Upravit:** posun, kopie, otočení, zrcadlení, odsazení, oříznutí, prodloužení, spojení, zaoblení rohu, protažení, přerušení, rozbití, převzetí vzhledu.
 - **Hydroizolace (HI):** vedeš jednu křivku, kreslí se jako plné obdélníky mezi dvěma tenkými čarami. Šířka na papíře je stejná v každém měřítku.
 - **Oblast měřítka (MO):** detail 1:5 vedle půdorysu 1:50 v jednom modelu. Obtáhneš část výkresu a napíšeš měřítko. Uvnitř se čáry, kóty a texty řídí tímto měřítkem.
-- **Typy čar a šrafy:** program má vlastní sadu ve složce [`support/`](support/): 25 šraf materiálů (zdivo podle pevnosti, EPS, XPS, minerální vlna, potěr, omítka…) a 55 typů čar včetně inženýrských sítí se značkou v čáře (V, KS, NTL, NN…). Soubory `autoed.pat` a `autoed.lin` jsou v běžném formátu a jdou použít i v jiném CADu. Licence MIT.
+- **Typy čar a šrafy:** program má vlastní sadu ve složce [`support/`](support/): 25 šraf materiálů (zdivo podle pevnosti, EPS, XPS, minerální vlna, potěr, omítka…) a 55 typů čar včetně inženýrských sítí s kreslenou značkou v čáře (vodovod, kanalizace, plyn, elektro, sdělovací). Soubory `autoed.pat`, `autoed.lin` a `autoed.shp` jsou v běžném formátu a jdou použít i v jiném CADu. Licence MIT.
 - **Další typy čar a šrafy:** vlastní soubor `.lin` nebo `.pat` přetáhneš do okna nebo vybereš přes Otevřít. Program si ho pamatuje v prohlížeči, do výkresu se uloží jen to, co použiješ.
 - **Šrafy:** samostatný polygon v hladině Šrafy, na okolní čáry se neváže. Náhled pod kurzorem, výběr vzoru obrázkem, měřítko a úhel jdou měnit i potom.
 - **Chytat:** konec, střed, osa, kvadrant, průsečík, kolmo, vložení, nejbližší; nastavení je vpravo dole. Na listu se chytá i na výkres ve výřezu.

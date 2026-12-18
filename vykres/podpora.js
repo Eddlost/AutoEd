@@ -4,7 +4,7 @@
 const OS = typeof module !== 'undefined' ? require('./dxf.js') : root.OS;
 const LIN = `;; AutoEd – typy čar pro stavební výkresy a situace
 ;; Vlastní sada projektu AutoEd, licence MIT. Délky jsou v milimetrech na papíře.
-;; Sítě mají značku písmeny přímo v čáře, není potřeba žádný soubor tvarů.
+;; Sítě mají značku v čáře. Kreslené značky jsou v souboru autoed.shp, ostatní jsou písmena.
 ;; Podzemní vedení: plná čára se značkou. Nadzemní vedení: čárkovaná čára se značkou.
 ;; Značky drží zvyklosti českých situací. Shodu s ČSN 01 3411 ověř před odevzdáním.
 ;;
@@ -24,99 +24,100 @@ A,6,-1.5,0.5,-1.5,0.5,-1.5
 *SPAD,Spádnice, směr odvodnění ___ _ ___ _ ___
 A,5,-1.2,1.2,-1.2
 ;; ── oplocení a pásma ──
-*PLOT,Oplocení ---- x ---- x ---- x
-A,14,-1,["x",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*PLOT,Oplocení ----x----x----x----
+A,10,-1.5,[PLOT,autoed.shx,s=.1],-1.5
 *OCHRANNE_PASMO,Ochranné pásmo -- OP -- OP -- OP
 A,5,-2,5,-1,["OP",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *BEZPECNOSTNI_PASMO,Bezpečnostní pásmo -- BP -- BP -- BP
 A,5,-2,5,-1,["BP",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *DRENAZ,Drenáž ---- D ---- D ---- D
 A,14,-1,["D",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
-;; ── inženýrské sítě ──
-*VODOVOD,Vodovod, podzemní ---- V ---- V ---- V
-A,14,-1,["V",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+;; ── inženýrské sítě s kreslenou značkou ──
+*VODOVOD,Vodovod, podzemní, značka VODOVOD
+A,9,-4,[VODOVOD,autoed.shx,s=.1],-13
+*KANALIZACE,Kanalizace bez rozlišení, podzemní, značka KANAL_1
+A,9,-4,[KANAL_1,autoed.shx,s=.1],-13
+*KANALIZACE_SPLASKOVA,Kanalizace splašková, podzemní, značka KANAL_2
+A,9,-4,[KANAL_2,autoed.shx,s=.1],-13
+*KANALIZACE_DESTOVA,Kanalizace dešťová, podzemní, značka KANAL_D
+A,9,-4,[KANAL_D,autoed.shx,s=.1],-13
+*KANALIZACE_JEDNOTNA,Kanalizace jednotná, podzemní, značka KANAL_3
+A,9,-4,[KANAL_3,autoed.shx,s=.1],-13
+*PLYN,Plynovod bez rozlišení, podzemní, značka PLYN_0
+A,9,-4,[PLYN_0,autoed.shx,s=.1],-13
+*PLYN_NTL,Plynovod nízkotlaký, podzemní, značka PLYN_1
+A,9,-4,[PLYN_1,autoed.shx,s=.1],-13
+*PLYN_STL,Plynovod středotlaký, podzemní, značka PLYN_2
+A,9,-4,[PLYN_2,autoed.shx,s=.1],-13
+*PLYN_VTL,Plynovod vysokotlaký, podzemní, značka PLYN_3
+A,9,-4,[PLYN_3,autoed.shx,s=.1],-13
+*ELEKTRO,Silové vedení bez rozlišení, podzemní, značka EL_0
+A,9,-4,[EL_0,autoed.shx,s=.1],-13
+*ELEKTRO_NN,Silové vedení NN, podzemní, značka EL_1
+A,9,-4,[EL_1,autoed.shx,s=.1],-13
+*ELEKTRO_VN,Silové vedení VN, podzemní, značka EL_2
+A,9,-4,[EL_2,autoed.shx,s=.1],-13
+*ELEKTRO_VVN,Silové vedení VVN, podzemní, značka EL_3
+A,9,-4,[EL_3,autoed.shx,s=.1],-13
+*SDELOVACI,Sdělovací vedení, podzemní, značka SDELOVACI
+A,9,-4,[SDELOVACI,autoed.shx,s=.1],-13
+*TEPLOVOD,Teplovod, podzemní, značka TEPLO
+A,9,-4,[TEPLO,autoed.shx,s=.1],-13
+*VODOVOD_NADZ,Vodovod, nadzemní, značka VODOVOD
+A,3.5,-2,3.5,-4,[VODOVOD,autoed.shx,s=.1],-13
+*KANALIZACE_NADZ,Kanalizace bez rozlišení, nadzemní, značka KANAL_1
+A,3.5,-2,3.5,-4,[KANAL_1,autoed.shx,s=.1],-13
+*KANALIZACE_SPLASKOVA_NADZ,Kanalizace splašková, nadzemní, značka KANAL_2
+A,3.5,-2,3.5,-4,[KANAL_2,autoed.shx,s=.1],-13
+*KANALIZACE_DESTOVA_NADZ,Kanalizace dešťová, nadzemní, značka KANAL_D
+A,3.5,-2,3.5,-4,[KANAL_D,autoed.shx,s=.1],-13
+*KANALIZACE_JEDNOTNA_NADZ,Kanalizace jednotná, nadzemní, značka KANAL_3
+A,3.5,-2,3.5,-4,[KANAL_3,autoed.shx,s=.1],-13
+*PLYN_NADZ,Plynovod bez rozlišení, nadzemní, značka PLYN_0
+A,3.5,-2,3.5,-4,[PLYN_0,autoed.shx,s=.1],-13
+*PLYN_NTL_NADZ,Plynovod nízkotlaký, nadzemní, značka PLYN_1
+A,3.5,-2,3.5,-4,[PLYN_1,autoed.shx,s=.1],-13
+*PLYN_STL_NADZ,Plynovod středotlaký, nadzemní, značka PLYN_2
+A,3.5,-2,3.5,-4,[PLYN_2,autoed.shx,s=.1],-13
+*PLYN_VTL_NADZ,Plynovod vysokotlaký, nadzemní, značka PLYN_3
+A,3.5,-2,3.5,-4,[PLYN_3,autoed.shx,s=.1],-13
+*ELEKTRO_NADZ,Silové vedení bez rozlišení, nadzemní, značka EL_0
+A,3.5,-2,3.5,-4,[EL_0,autoed.shx,s=.1],-13
+*ELEKTRO_NN_NADZ,Silové vedení NN, nadzemní, značka EL_1
+A,3.5,-2,3.5,-4,[EL_1,autoed.shx,s=.1],-13
+*ELEKTRO_VN_NADZ,Silové vedení VN, nadzemní, značka EL_2
+A,3.5,-2,3.5,-4,[EL_2,autoed.shx,s=.1],-13
+*ELEKTRO_VVN_NADZ,Silové vedení VVN, nadzemní, značka EL_3
+A,3.5,-2,3.5,-4,[EL_3,autoed.shx,s=.1],-13
+*SDELOVACI_NADZ,Sdělovací vedení, nadzemní, značka SDELOVACI
+A,3.5,-2,3.5,-4,[SDELOVACI,autoed.shx,s=.1],-13
+*TEPLOVOD_NADZ,Teplovod, nadzemní, značka TEPLO
+A,3.5,-2,3.5,-4,[TEPLO,autoed.shx,s=.1],-13
+;; ── inženýrské sítě se značkou písmeny ──
 *VODOVOD_PITNA,Vodovod, pitná voda, podzemní ---- VP ---- VP ---- VP
 A,14,-1,["VP",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *VODOVOD_UZITKOVA,Vodovod, užitková voda, podzemní ---- VU ---- VU ---- VU
 A,14,-1,["VU",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*KANALIZACE,Kanalizace bez rozlišení, podzemní ---- K ---- K ---- K
-A,14,-1,["K",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
-*KANALIZACE_SPLASKOVA,Kanalizace splašková, podzemní ---- KS ---- KS ---- KS
-A,14,-1,["KS",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*KANALIZACE_DESTOVA,Kanalizace dešťová, podzemní ---- KD ---- KD ---- KD
-A,14,-1,["KD",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*KANALIZACE_JEDNOTNA,Kanalizace jednotná, podzemní ---- KJ ---- KJ ---- KJ
-A,14,-1,["KJ",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *KANALIZACE_VYTLAK,Kanalizace, výtlak, podzemní ---- KV ---- KV ---- KV
 A,14,-1,["KV",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*PLYN,Plynovod bez rozlišení, podzemní ---- P ---- P ---- P
-A,14,-1,["P",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
-*PLYN_NTL,Plynovod nízkotlaký, podzemní ---- NTL ---- NTL ---- NTL
-A,14,-1,["NTL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
-*PLYN_STL,Plynovod středotlaký, podzemní ---- STL ---- STL ---- STL
-A,14,-1,["STL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
-*PLYN_VTL,Plynovod vysokotlaký, podzemní ---- VTL ---- VTL ---- VTL
-A,14,-1,["VTL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
-*ELEKTRO,Silové vedení bez rozlišení, podzemní ---- E ---- E ---- E
-A,14,-1,["E",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
-*ELEKTRO_NN,Silové vedení NN, podzemní ---- NN ---- NN ---- NN
-A,14,-1,["NN",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*ELEKTRO_VN,Silové vedení VN, podzemní ---- VN ---- VN ---- VN
-A,14,-1,["VN",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*ELEKTRO_VVN,Silové vedení VVN, podzemní ---- VVN ---- VVN ---- VVN
-A,14,-1,["VVN",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
 *VEREJNE_OSVETLENI,Veřejné osvětlení, podzemní ---- VO ---- VO ---- VO
 A,14,-1,["VO",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*SDELOVACI,Sdělovací vedení, podzemní ---- SD ---- SD ---- SD
-A,14,-1,["SD",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *OPTIKA,Optický kabel, podzemní ---- OK ---- OK ---- OK
 A,14,-1,["OK",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*TEPLOVOD,Teplovod, podzemní ---- T ---- T ---- T
-A,14,-1,["T",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
 *HORKOVOD,Horkovod, podzemní ---- HV ---- HV ---- HV
 A,14,-1,["HV",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *PAROVOD,Parovod, podzemní ---- PA ---- PA ---- PA
 A,14,-1,["PA",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*VODOVOD_NADZ,Vodovod, nadzemní -- V -- V -- V
-A,5,-2,5,-1,["V",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
 *VODOVOD_PITNA_NADZ,Vodovod, pitná voda, nadzemní -- VP -- VP -- VP
 A,5,-2,5,-1,["VP",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *VODOVOD_UZITKOVA_NADZ,Vodovod, užitková voda, nadzemní -- VU -- VU -- VU
 A,5,-2,5,-1,["VU",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*KANALIZACE_NADZ,Kanalizace bez rozlišení, nadzemní -- K -- K -- K
-A,5,-2,5,-1,["K",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
-*KANALIZACE_SPLASKOVA_NADZ,Kanalizace splašková, nadzemní -- KS -- KS -- KS
-A,5,-2,5,-1,["KS",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*KANALIZACE_DESTOVA_NADZ,Kanalizace dešťová, nadzemní -- KD -- KD -- KD
-A,5,-2,5,-1,["KD",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*KANALIZACE_JEDNOTNA_NADZ,Kanalizace jednotná, nadzemní -- KJ -- KJ -- KJ
-A,5,-2,5,-1,["KJ",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *KANALIZACE_VYTLAK_NADZ,Kanalizace, výtlak, nadzemní -- KV -- KV -- KV
 A,5,-2,5,-1,["KV",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*PLYN_NADZ,Plynovod bez rozlišení, nadzemní -- P -- P -- P
-A,5,-2,5,-1,["P",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
-*PLYN_NTL_NADZ,Plynovod nízkotlaký, nadzemní -- NTL -- NTL -- NTL
-A,5,-2,5,-1,["NTL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
-*PLYN_STL_NADZ,Plynovod středotlaký, nadzemní -- STL -- STL -- STL
-A,5,-2,5,-1,["STL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
-*PLYN_VTL_NADZ,Plynovod vysokotlaký, nadzemní -- VTL -- VTL -- VTL
-A,5,-2,5,-1,["VTL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
-*ELEKTRO_NADZ,Silové vedení bez rozlišení, nadzemní -- E -- E -- E
-A,5,-2,5,-1,["E",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
-*ELEKTRO_NN_NADZ,Silové vedení NN, nadzemní -- NN -- NN -- NN
-A,5,-2,5,-1,["NN",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*ELEKTRO_VN_NADZ,Silové vedení VN, nadzemní -- VN -- VN -- VN
-A,5,-2,5,-1,["VN",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*ELEKTRO_VVN_NADZ,Silové vedení VVN, nadzemní -- VVN -- VVN -- VVN
-A,5,-2,5,-1,["VVN",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
 *VEREJNE_OSVETLENI_NADZ,Veřejné osvětlení, nadzemní -- VO -- VO -- VO
 A,5,-2,5,-1,["VO",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*SDELOVACI_NADZ,Sdělovací vedení, nadzemní -- SD -- SD -- SD
-A,5,-2,5,-1,["SD",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *OPTIKA_NADZ,Optický kabel, nadzemní -- OK -- OK -- OK
 A,5,-2,5,-1,["OK",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
-*TEPLOVOD_NADZ,Teplovod, nadzemní -- T -- T -- T
-A,5,-2,5,-1,["T",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
 *HORKOVOD_NADZ,Horkovod, nadzemní -- HV -- HV -- HV
 A,5,-2,5,-1,["HV",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
 *PAROVOD_NADZ,Parovod, nadzemní -- PA -- PA -- PA
@@ -210,8 +211,68 @@ const PAT = `;; AutoEd – šrafy materiálů pro stavební výkresy
 45, 0, 0, 3, 3, 6, -6
 135, 0, 0, 3, -3, 6, -6
 `;
+const SHP = `;; AutoEd – značky inženýrských sítí pro typy čar (zdrojový soubor tvarů)
+;; Vlastní sada projektu AutoEd, licence MIT. Jednotka = 0,1 mm na papíře při měřítku tvaru s=.1.
+;; Osa x jde ve směru čáry, značka je dlouhá 9 mm. Použité kódy: 001 pero dolů, 002 pero nahoru, 008 posun, 00C oblouk.
+;; Jiný CAD si soubor přeloží na autoed.shx. AutoEd čte přímo tento text.
+;; vodovod: šipka a hrdlo
+*130,29,VODOVOD
+002,008,(13,0),001,008,(77,0),002,008,(-64,13),001,008,(13,-13),008,(-13,-13),002,008,(-26,26),001,00C,
+(0,-26,-127),0
+;; kanalizace bez rozlišení: jedno hrdlo
+*131,18,KANAL_1
+002,008,(14,0),001,008,(76,0),002,008,(-90,14),001,00C,(0,-28,-127),0
+;; kanalizace splašková: dvě hrdla
+*132,27,KANAL_2
+002,008,(14,0),001,008,(76,0),002,008,(-90,14),001,00C,(0,-28,-127),002,008,(51,28),001,00C,(0,-28,-127),0
+;; kanalizace dešťová: hrdlo a příčka
+*133,26,KANAL_D
+002,008,(14,0),001,008,(76,0),002,008,(-90,14),001,00C,(0,-28,-127),002,008,(58,26),001,008,(0,-24),0
+;; kanalizace jednotná: tři hrdla
+*134,36,KANAL_3
+002,008,(14,0),001,008,(76,0),002,008,(-90,14),001,00C,(0,-28,-127),002,008,(32,28),001,00C,(0,-28,-127),002,
+008,(32,28),001,00C,(0,-28,-127),0
+;; plynovod bez rozlišení
+*135,21,PLYN_0
+002,008,(90,0),001,008,(-26,0),008,(0,-13),008,(-38,0),008,(0,13),008,(-26,0),0
+;; plynovod nízkotlaký
+*136,29,PLYN_1
+002,008,(90,0),001,008,(-26,0),008,(0,-13),008,(-38,0),008,(0,13),008,(-26,0),002,008,(45,0),001,008,(0,-13),0
+;; plynovod středotlaký
+*137,37,PLYN_2
+002,008,(90,0),001,008,(-26,0),008,(0,-13),008,(-38,0),008,(0,13),008,(-26,0),002,008,(51,0),001,008,(0,-13),
+002,008,(-12,13),001,008,(0,-13),0
+;; plynovod vysokotlaký
+*138,45,PLYN_3
+002,008,(90,0),001,008,(-26,0),008,(0,-13),008,(-38,0),008,(0,13),008,(-26,0),002,008,(54,0),001,008,(0,-13),
+002,008,(-9,13),001,008,(0,-13),002,008,(-9,13),001,008,(0,-13),0
+;; silové vedení bez rozlišení
+*139,18,EL_0
+002,008,(90,0),001,008,(-44,0),008,(-26,12),008,(0,-12),008,(-20,0),0
+;; silové vedení NN
+*140,29,EL_1
+002,008,(71,10),001,008,(12,-10),008,(-12,-10),002,008,(12,10),001,008,(-37,0),008,(-26,12),008,(0,-12),008,
+(-20,0),0
+;; silové vedení VN
+*141,40,EL_2
+002,008,(71,10),001,008,(12,-10),008,(-12,-10),002,008,(-13,20),001,008,(12,-10),008,(-12,-10),002,008,(25,10),
+001,008,(-37,0),008,(-26,12),008,(0,-12),008,(-20,0),0
+;; silové vedení VVN
+*142,51,EL_3
+002,008,(71,10),001,008,(12,-10),008,(-12,-10),002,008,(-13,20),001,008,(12,-10),008,(-12,-10),002,008,
+(-13,20),001,008,(12,-10),008,(-12,-10),002,008,(38,10),001,008,(-37,0),008,(-26,12),008,(0,-12),008,(-20,0),0
+;; sdělovací vedení: šipka a půlkruh
+*143,25,SDELOVACI
+001,008,(90,0),002,008,(-26,9),001,008,(26,-9),008,(-26,-9),002,008,(-41,9),001,00C,(-20,0,127),0
+;; tepelné vedení: dvě příčky
+*144,21,TEPLO
+001,008,(90,0),002,008,(-60,12),001,008,(0,-24),002,008,(30,24),001,008,(0,-24),0
+;; oplocení: křížek
+*145,17,PLOT
+002,008,(-10,10),001,008,(20,-20),002,008,(-20,0),001,008,(20,20),0
+`;
 const popisy = {}; for (const r of PAT.split(/\r?\n/)) { const m = /^\*([^,]+),\s*(.*)$/.exec(r.trim()); if (m) popisy[m[1].trim()] = m[2].trim(); }
 for (const [n, r] of OS.ctiPat(PAT)) if (!OS.VZORY[n]) OS.VZORY[n] = r; // šrafy jsou hned k použití
-Object.assign(OS, { PODPORA: { lin: LIN, pat: PAT }, TYPY_PODPORY: OS.ctiLin(LIN), POPISY_VZORU: popisy }); // typy čar se do výkresu přidají, až když je někdo vybere
+Object.assign(OS, { PODPORA: { lin: LIN, pat: PAT, shp: SHP }, TYPY_PODPORY: OS.ctiLin(LIN), TVARY: OS.ctiShp(SHP), POPISY_VZORU: popisy }); // typy čar se do výkresu přidají, až když je někdo vybere
 if (typeof module !== 'undefined') module.exports = OS;
 })(typeof window !== 'undefined' ? window : globalThis);
