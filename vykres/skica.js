@@ -47,15 +47,48 @@ const vytvorSchody = (v, o, p, u, hl, k, styl) => { // n = počet výšek, b = �
   const c0 = cos(u), s0 = sin(u), q = [d / 2 * U, o.s / 2 * U + 2 * k]; return { t: 'blok', nazev: n, hl, p, sx: 1, sy: 1, uhel: u, at: [{ ...text('POPIS', [p[0] + c0 * q[0] - s0 * q[1], p[1] + s0 * q[0] + c0 * q[1]], 2 * k, `${o.n} × ${o.v} × ${o.b}`, styl), uhel: u }] };
 };
 // ── knihovna bloků z pluginů: kreslí se v milimetrech, plugin jen popíše tvary ──
-const KNIHOVNA = [], plugin = ({ nazev, bloky = [] }) => { for (const b of bloky) KNIHOVNA.push({ ...b, plugin: nazev }); };
-const prvkyBloku = (v, b, o = b.par || {}) => { const U = 1 / (v ? v.naMm() : 1); return (typeof b.kresba === 'function' ? b.kresba(o.s, o.h) : b.kresba).map(q => { const z = { ...Z0, tl: .15 }, [t, ...a] = q; if (t === 'o') { const [x, y, w, h, tl] = a; return { t: 'cara', b: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(q => q.map(c => c * U)), uz: true, ...z, ...(tl ? { tl } : {}) }; } if (t === 'k') return { t: 'kruh', s: [a[0] * U, a[1] * U], r: a[2] * U, ...z }; if (t === 'a') return { t: 'oblouk', s: [a[0] * U, a[1] * U], r: a[2] * U, a0: a[3] * PI / 180, a1: a[4] * PI / 180, ...z }; return { t: 'cara', b: a[0].map(([x, y, k]) => k ? [x * U, y * U, k] : [x * U, y * U]), uz: t === 'u', ...z }; }); };
+const KNIHOVNA = [], pevneSRezem = new Map();
+const plugin = ({ nazev, bloky = [] }) => {
+  for (const b of bloky) {
+    const blok = { ...b, plugin:nazev };
+    KNIHOVNA.push(blok);
+    if (!b.par && b.rez) pevneSRezem.set(cistyBlok(b.n),blok);
+  }
+};
+const prvkyBloku = (v, b, o = b.par || {}) => { const U = 1 / (v ? v.naMm() : 1); const kresba = o.rez && b.rez ? b.rez : b.kresba;
+  return (typeof kresba === 'function' ? kresba(o.s, o.h) : kresba).map(q => { const z = { ...Z0, tl: .15 }, [t, ...a] = q; if (t === 'o') { const [x, y, w, h, tl] = a; return { t: 'cara', b: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(q => q.map(c => c * U)), uz: true, ...z, ...(tl ? { tl } : {}) }; } if (t === 'k') return { t: 'kruh', s: [a[0] * U, a[1] * U], r: a[2] * U, ...z }; if (t === 'a') return { t: 'oblouk', s: [a[0] * U, a[1] * U], r: a[2] * U, a0: a[3] * PI / 180, a1: a[4] * PI / 180, ...z }; return { t: 'cara', b: a[0].map(([x, y, k]) => k ? [x * U, y * U, k] : [x * U, y * U]), uz: t === 'u', ...z }; }); };
 const cistyBlok = n => n.replace(/[<>/\\":;?*|,=`]/g, '');
-// Blok s rozměry (par = {s, h}) je má v názvu: „Skříň 1200x600“, „Strom 4000“. Proto jdou změnit i po uložení do DXF.
-const zKnihovny = (v, b, hl, o = b.par) => { const n = cistyBlok(b.n) + (b.par ? ` ${round(o.s)}${b.par.h ? 'x' + round(o.h) : ''}` : ''); if (!v.bloky.has(n)) v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: prvkyBloku(v, b, o) }); return { t: 'blok', nazev: n, hl, p: [0, 0], sx: 1, sy: 1, uhel: 0, at: [] }; };
-const zarizeni = e => { const m = e && e.t === 'blok' && /^(.+?) (\d{2,5})(?:[x×](\d{2,5}))?$/.exec(e.nazev), b = m && KNIHOVNA.find(q => q.par && cistyBlok(q.n) === m[1]); return b && (b.par.h || !m[3]) ? { b, s: +m[2], ...(b.par.h ? { h: +(m[3] || b.par.h) } : {}) } : null; };
-const upravZarizeni = (v, e, zm) => { const o = { ...zarizeni(e), ...zm }; return { ...OS.kopie(e), nazev: zKnihovny(v, o.b, e.hl, { s: max(30, o.s), h: max(30, o.h || 0) }).nazev, p: zm.p || e.p }; };
+// Jedna definice DXF na kombinaci rozměrů a pohledu. Půdorysy si nechávají
+// dosavadní názvy. Změní se pouze odkaz vybrané vložky, ne ostatní kopie.
+const priznakRezu = ' - REZ';
+const zKnihovny = (v, b, hl, o = b.par || {}) => {
+  const par = { ...b.par, ...o };
+  const rozmer = b.par ? ' ' + round(par.s) + (b.par.h ? 'x' + round(par.h) : '') : '';
+  const n = cistyBlok(b.n) + rozmer + (b.rez && par.rez ? priznakRezu : '');
+  if (!v.bloky.has(n)) v.bloky.set(n, { nazev:n, baze:[0,0], prvky:prvkyBloku(v,b,par) });
+  return { t:'blok', nazev:n, hl, p:[0,0], sx:1, sy:1, uhel:0, at:[] };
+};
+const zarizeni = e => {
+  if (!e || e.t !== 'blok' || !e.nazev) return null;
+  const rez = e.nazev.endsWith(priznakRezu);
+  const n = rez ? e.nazev.slice(0,-priznakRezu.length) : e.nazev;
+  // Pevné názvy jako „Umývátko 400“ mají přednost před rozměrem v názvu.
+  const pevny = pevneSRezem.get(n);
+  if (pevny) return { b:pevny, rez };
+  const m = /^(.+?) (\d{2,5})(?:[x×](\d{2,5}))?$/.exec(n);
+  const b = m && KNIHOVNA.find(q => q.par && cistyBlok(q.n) === m[1]);
+  if (!b || (rez && !b.rez) || (!b.par.h && m[3])) return null;
+  return { b, rez, s:+m[2], ...(b.par.h ? { h:+(m[3] || b.par.h) } : {}) };
+};
+const upravZarizeni = (v, e, zm) => {
+  const { b, s, h, rez } = { ...zarizeni(e), ...zm };
+  const par = b.par ? { s:max(30,s), h:max(30,h || 0), rez } : { rez };
+  return { ...OS.kopie(e), nazev:zKnihovny(v,b,e.hl,par).nazev, p:zm.p || e.p };
+};
 const uchopyZarizeni = (v, e) => { // hrana se táhne, protější stojí; kulaté věci rostou ze středu
-  const o = zarizeni(e), U = 1 / v.naMm(), c = cos(e.uhel), s = sin(e.uhel), na = (x, y) => [e.p[0] + (c * x * e.sx - s * y * e.sy) * U, e.p[1] + (s * x * e.sx + c * y * e.sy) * U], zp = q => { const a = (q[0] - e.p[0]) / U, b = (q[1] - e.p[1]) / U; return [(a * c + b * s) / e.sx, (-a * s + b * c) / e.sy]; }, z = (x, k) => max(30, round(round(x / k) * k)), sv = abs(c) > .7;
+  const o = zarizeni(e);
+  if (!o?.b.par || o.rez) return []; // půdorysné úchopy v řezu neleží na hranách
+  const U = 1 / v.naMm(), c = cos(e.uhel), s = sin(e.uhel), na = (x, y) => [e.p[0] + (c * x * e.sx - s * y * e.sy) * U, e.p[1] + (s * x * e.sx + c * y * e.sy) * U], zp = q => { const a = (q[0] - e.p[0]) / U, b = (q[1] - e.p[1]) / U; return [(a * c + b * s) / e.sx, (-a * s + b * c) / e.sy]; }, z = (x, k) => max(30, round(round(x / k) * k)), sv = abs(c) > .7;
   if (!o.h) return [[na(o.s / 2, 0), (q, k = 10) => upravZarizeni(v, e, { s: z(2 * hypot(...zp(q)), k) }), 'strana', sv]];
   const y0 = o.b.stred ? -o.h / 2 : o.b.vpred ? 0 : -o.h, y1 = y0 + o.h, yS = (y0 + y1) / 2, sir = i => (q, k = 10) => { const w = z(i * zp(q)[0] + o.s / 2, k); return upravZarizeni(v, e, { s: w, p: na(i * (w - o.s) / 2, 0) }); }, hl = i => (q, k = 10) => { const y = zp(q)[1], h = z(i > 0 ? y - y0 : y1 - y, k), d = i * (h - o.h); return upravZarizeni(v, e, { h, p: na(0, o.b.stred ? d / 2 : o.b.vpred ? (i > 0 ? 0 : d) : i > 0 ? d : 0) }); };
   return [[na(o.s / 2, yS), sir(1), 'strana', sv], [na(-o.s / 2, yS), sir(-1), 'strana', sv], [na(0, y0), hl(-1), 'strana', !sv], [na(0, y1), hl(1), 'strana', !sv]];

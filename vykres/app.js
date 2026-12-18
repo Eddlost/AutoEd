@@ -18,8 +18,8 @@ const papir = () => L.k1 ? 1 : L.model ? merT() / V.naMm() : uvnitrVyrezu ? MER 
 const ukazVse = () => { const p = pohledy.get(L); let o = L.model ? V.rozsahPohledu(L) : [L.x, L.y, L.x + L.w, L.y + L.h]; if (!o) o = [0, 0, 297 * papir(), 210 * papir()]; p.k = min(W / max(1e-9, o[2] - o[0]), H / max(1e-9, o[3] - o[1])) * .9; p.x = (o[0] + o[2]) / 2; p.y = (o[1] + o[3]) / 2; kresli(); };
 const kresli = () => { prekresli = true; }, zmena = () => { neulozeno = true; kresli(); panely(); zalohuj(); };
 
-const PODKLAD = '#212830', tmavy = () => L && L.model && prep.tma;
-const mrizka = p => { let k = Math.pow(10, Math.ceil(Math.log10(14 / p.k))); if (!prep.tma) return; for (const [r, b] of [[k, '#272f38'], [k * 5, '#303945']]) { X.strokeStyle = b; X.lineWidth = 1; X.beginPath(); const x0 = p.x - W / 2 / p.k, y0 = p.y - H / 2 / p.k; for (let x = Math.ceil(x0 / r) * r; x < x0 + W / p.k; x += r) { const q = round((x - x0) * p.k) + .5; X.moveTo(q, 0); X.lineTo(q, H); } for (let y = Math.ceil(y0 / r) * r; y < y0 + H / p.k; y += r) { const q = round(H - (y - y0) * p.k) + .5; X.moveTo(0, q); X.lineTo(W, q); } X.stroke(); } };
+const PODKLAD = '#111922', tmavy = () => L && L.model && prep.tma;
+const mrizka = p => { let k = Math.pow(10, Math.ceil(Math.log10(14 / p.k))); if (!prep.tma) return; for (const [r, b] of [[k, '#182330'], [k * 5, '#213141']]) { X.strokeStyle = b; X.lineWidth = 1; X.beginPath(); const x0 = p.x - W / 2 / p.k, y0 = p.y - H / 2 / p.k; for (let x = Math.ceil(x0 / r) * r; x < x0 + W / p.k; x += r) { const q = round((x - x0) * p.k) + .5; X.moveTo(q, 0); X.lineTo(q, H); } for (let y = Math.ceil(y0 / r) * r; y < y0 + H / p.k; y += r) { const q = round(H - (y - y0) * p.k) + .5; X.moveTo(0, q); X.lineTo(W, q); } X.stroke(); } };
 const TONY = [[/obýv|kuch|jídel|kk/i, '#e0a13a'], [/pokoj|ložn|prac/i, '#4f9ee8'], [/koup|wc|toal|sprch/i, '#3fb7a6'], [/chod|zádv|hala|schod/i, '#9aa4ae'], [/tech|sklad|spíž|garáž|kotel/i, '#a685d8']], ton = e => { const n = (e.at || []).find(a => a.tag === 'NAZEV'); return (TONY.find(q => n && q[0].test(n.s)) || [0, '#8fae5d'])[1]; };
 const tonuj = (C, prvky, m, a = .16) => { for (const e of prvky) if (OS.mistnost(e) && V.hladina(e.hl).vid) { const r = OS.ramMistnosti(V, e), A = M.bod(m, [r[0], r[3]]), B = M.bod(m, [r[2], r[1]]); C.globalAlpha = a; C.fillStyle = ton(e); C.fillRect(A[0], A[1], B[0] - A[0], B[1] - A[1]); C.globalAlpha = 1; } }; // jen na obrazovce, do PDF nejde
 function snimek() {
@@ -126,12 +126,13 @@ const omez = p => {
 
 // ── dotazy příkazů ──
 class Konec extends Error {} let dole = false; addEventListener('mousedown', e => { if (e.button === 0) dole = true; }, true); addEventListener('mouseup', e => { if (e.button === 0) dole = false; }, true);
-const dotaz = o => new Promise((splnit, zrusit) => { navrhy = []; $('#naseptavac').hidden = true; ceka = { ...o, splnit, zrusit, px0: dole ? mys : null }; dyn = { d: null, u: null, pole: 'd' }; sledovane = []; if (o.skryj) kresli(); $('#vyzva').textContent = o.text; prikaz.value = ''; $('#volby').replaceChildren(...Object.entries(o.volby || {}).map(([k, n]) => el('button', { textContent: n, onmousedown: e => { e.preventDefault(); odpovez(k); } }))); pohyb(); });
+const dotaz = o => new Promise((splnit, zrusit) => { navrhy = []; $('#naseptavac').hidden = true; ceka = { ...o, splnit, zrusit, px0: dole ? mys : null }; obnovLekci(); dyn = { d: null, u: null, pole: 'd' }; sledovane = []; if (o.skryj) kresli(); $('#vyzva').textContent = o.text; prikaz.value = ''; $('#volby').replaceChildren(...Object.entries(o.volby || {}).map(([k, n]) => el('button', { textContent: n, onmousedown: e => { e.preventDefault(); odpovez(k); } }))); pohyb(); });
 const odpovez = h => { const c = ceka; if (!c) return; ceka = null; cil = chyceny = jednou = null; vodice = []; sledovane = []; if (c.skryj) kresli(); $('#volby').replaceChildren(); c.splnit(h); sipka = true; };
 const bod = (text, o = {}) => dotaz({ text, bod: true, ...o }), cisloZ = async (text, vych) => { for (;;) { const h = await dotaz({ text: vych !== undefined ? `${text} <${vych}>` : text, cislo: true }); if (h === null && vych !== undefined) return vych; if (typeof h === 'number') return h; if (h === null) throw new Konec(); } };
 const prvky = async (text, f) => { if (vyber.size && !f) { const v = [...vyber].filter(e => !V.hladina(e.hl).zamek); return v; } vyber.clear(); const h = await dotaz({ text: text + ' (Enter = hotovo)', vyber: true }); if (!vyber.size) throw new Konec(); return [...vyber]; };
 const jeden = text => dotaz({ text, jeden: true });
 async function spust(n) {
+  if (n !== 'knihovna' && !$('#knihovna').hidden) zobrazKnihovnu(false);
   if (bezi) zrus(); ramecek = null; stisk = null; const p = PRIKAZY[n]; if (!p) return; posledni = n; const ja = bezi = { n }; $$('#nastroje button').forEach(b => b.classList.toggle('ted', b.dataset.n === n)); hlas('');
   try { await p.f(); } catch (e) { if (!(e instanceof Konec)) { console.error(e); hlas('Tohle se nepovedlo: ' + e.message); } }
   if (bezi === ja) { bezi = null; klid(); }
@@ -216,7 +217,7 @@ const PRIKAZY = {
   okno: { n: 'Okno', k: 'OK', s: 'Bloky', f: () => vlozOtvor('OKNO') },
   mistnost: { n: 'Místnost', k: 'MS', i: ['room'], s: 'Bloky', f: () => skicuj() },
   schody: { n: 'Schody', k: 'SCH', i: ['stairs'], s: 'Bloky', async f() { vlastnosti(); for (;;) { const p = await bod('Kam: začátek ramene', { volby: { o: 'O 90°' }, nahled: q => [OS.vytvorSchody(V, nastSch, q, schU, zalozHl('Schody', 7, .3), papir(), pismoV())] }); if (p === null) return; if (p === 'o') { schU = (schU + PI / 2) % (2 * PI); continue; } pridej(OS.vytvorSchody(V, nastSch, p, schU, zalozHl('Schody', 7, .3), papir(), pismoV())); } } },
-  knihovna: { n: 'Knihovna bloků', k: 'KN', i: ['i', 'insert', 'library'], s: 'Bloky', async f() { $('#knihovna').hidden = !$('#knihovna').hidden; if (!$('#knihovna').hidden) { $('#hledejBlok').value = ''; kresliKnihovnu(); setTimeout(() => $('#hledejBlok').focus()); } } },
+  knihovna: { n: 'Knihovna bloků', k: 'KN', i: ['i', 'insert', 'library'], s: 'Bloky', f: () => zobrazKnihovnu($('#knihovna').hidden) },
   novyBlok: { n: 'Nový blok z výběru', k: 'B', i: ['block'], s: 'Bloky', async f() {
     const s = (await prvky('Z čeho udělat blok')).filter(e => e.t !== 'vyrez'); if (!s.length) return; const a = await bod('Bod, za který se bude blok vkládat'); if (!a) return; const q = await formular('Nový blok', [{ id: 'n', n: 'Název', h: '' }, { id: 'm', n: 'Dát i do Mých bloků', v: ['ano', 'ne'], h: 'ano' }], 'Vytvořit'), n = q && OS.cistyBlok(q.n).trim(); if (!n) return;
     if (V.bloky.has(n)) { hlas(`Blok „${n}“ už ve výkresu je. Zvol jiný název.`); return; } const l = prostor(), st = new Set(s), puv = l.prvky, e = { t: 'blok', hl: hladina, nazev: n, p: [a[0], a[1]], sx: 1, sy: 1, uhel: 0, at: [] }, B = { nazev: n, baze: [a[0], a[1]], vlastni: true, prvky: puv.filter(q => st.has(q)).map(kopie) };
@@ -336,7 +337,7 @@ const skicuj = async () => {
     const A = await bod(`${nazevM}: první roh (nebo táhni)`, { magnet: prvni, nahled: q => [{ t: 'kruh', s: q, r: 3 / P().k }] }); if (!A) return; const a = A;
     const druhy = q => { const L0 = q[0] < a[0], D0 = q[1] < a[1], x = OS.prichyt(m, t(), { [L0 ? 'x0' : 'x1']: q[0] }), y = OS.prichyt(m, t(), { [D0 ? 'y0' : 'y1']: q[1] }), z = dyn.d !== null, w = dyn.u !== null; return [z ? q[0] : x === null ? a[0] + round((q[0] - a[0]) / K) * K : q[0] + x, w ? q[1] : y === null ? a[1] + round((q[1] - a[1]) / K) * K : q[1] + y]; };
     const f = q => { const r = ram([a, q]); return OS.vytvorMistnost(V, { w: (r[2] - r[0]) / U, h: (r[3] - r[1]) / U, m: merT() }, [r[0], r[1]], 0, hl(), { CISLO: dalsiM(), NAZEV: nazevM }, pismoV()); };
-    const B = await bod('Protější roh, nebo napiš šířku, Tab a výšku', { od: a, rozmer: true, orto: false, tazeno: true, magnet: druhy, nahled: q => [f(q)] }); if (!B) return; if (vzd(a, B) > 100 * U) { pridej(f(B)); panely(); }
+    const B = await bod('Protější roh, nebo napiš šířku, Tab a výšku', { od: a, rozmer: true, orto: false, tazeno: true, magnet: druhy, nahled: q => [f(q)] }); if (!B) return; if (vzd(a, B) > 100 * U) { pridej(f(B)); panely(); if (cvicny === V) return; }
   }
 };
 const panelMist = () => { const s = vsechnyMist(), c = s.reduce((q, e) => { const o = OS.mistnost(e); return q + o.w * o.h / 1e6; }, 0); return [...radek('Mezera (mm)', el('input', { value: mezera, 'aria-label': 'Mezera mezi místnostmi', onchange: x => { const h = parseFloat(x.target.value.replace(',', '.')); if (h >= 0) mezera = h; prikaz.focus(); } })), el('i', { className: 'cele', textContent: `Místností ${s.length}, celkem ${cislo(c, 2)} m²` })]; };
@@ -344,7 +345,7 @@ const blokTabulky = (s, p) => { const k = papir(), n = 'OS-TABMIST-' + Date.now(
 const obnovTabulku = tvrde => { const s = vsechnyMist(); let z = false; if (!s.length) return z; const otisk = p => p.filter(e => e.t === 'text').map(e => e.s).join('|'); for (const l of V.listy) for (const e of l.prvky.filter(q => q.t === 'blok' && /^OS-TABMIST-/.test(q.nazev))) { const b = V.bloky.get(e.nazev), n = blokTabulky(s, e.p); if (b && otisk(b.prvky) === otisk(V.bloky.get(n.nazev).prvky)) { z = z || tvrde; continue; } V.zmen(l, [e], [{ ...n, hl: e.hl, sx: e.sx, sy: e.sy, uhel: e.uhel }]); z = true; } if (z) zmena(); return z; }; // před uložením a tiskem se přepočítá sama
 // ── bloky: vlastní, z výkresu a z pluginů ──
 const zmenBloky = (d, u, list) => { const pred = V.bloky; V.zapis({ d: () => { V.bloky = new Map(V.bloky); d(); V.zahod(); }, u: () => { V.bloky = pred; if (u) u(); V.zahod(); }, list }); };
-const sRozmery = e => !!(OS.otvor(e) || OS.mistnost(e) || OS.schody(e) || OS.zarizeni(e) || OS.pripominka(e) || /^OS-TABMIST-/.test(e.nazev)), vlozka = n => { const b = V.bloky.get(n); return { t: 'blok', hl: hladina, nazev: n, p: [0, 0], sx: 1, sy: 1, uhel: 0, at: b.prvky.filter(q => q.sablona).map(q => { const t = kopie(q); delete t.sablona; delete t.vyzva; return { ...t, p: [q.p[0] - b.baze[0], q.p[1] - b.baze[1]] }; }) }; };
+const sRozmery = e => !!(OS.otvor(e) || OS.mistnost(e) || OS.schody(e) || OS.zarizeni(e)?.b.par || OS.pripominka(e) || /^OS-TABMIST-/.test(e.nazev)), vlozka = n => { const b = V.bloky.get(n); return { t: 'blok', hl: hladina, nazev: n, p: [0, 0], sx: 1, sy: 1, uhel: 0, at: b.prvky.filter(q => q.sablona).map(q => { const t = kopie(q); delete t.sablona; delete t.vyzva; return { ...t, p: [q.p[0] - b.baze[0], q.p[1] - b.baze[1]] }; }) }; };
 let edB = null; // rozdělaná úprava bloku: blok se otevře jako samostatná plocha
 const upravBlok = n => {
   const b = V.bloky.get(n); if (!b) return; if (b.xref || b.docasny) { hlas('Tenhle blok je připojený výkres, tady upravit nejde.'); return; } if (sRozmery({ t: 'blok', nazev: n })) { hlas('Tenhle blok má rozměry, změníš je vpravo ve Vlastnostech. Na čáry ho rozbije X.'); return; }
@@ -360,18 +361,108 @@ const doMych = async n => { const z = OS.prazdny(V.jednotka === 'm' ? 'm' : 'mm'
 const cesta = d => { const o = ram(d.flatMap(q => q[0])), k = 46 / max(o[2] - o[0], o[3] - o[1], 1e-9), kr = Math.ceil(d.reduce((q, w) => q + w[0].length, 0) / 5000); return d.map(([b, uz]) => 'M' + b.filter((_, i) => i % kr === 0 || i === b.length - 1).map(q => `${((q[0] - (o[0] + o[2]) / 2) * k + 27).toFixed(1)} ${(27 - (q[1] - (o[1] + o[3]) / 2) * k).toFixed(1)}`).join('L') + (uz ? 'Z' : '')).join(''); };
 const obrysBloku = p => cesta(p.map(e => [e.t === 'cara' ? OS.narovnej(e.b, e.uz) : e.t === 'kruh' ? OS.oblouk(e.s, e.r, 0, 2 * PI) : OS.oblouk(e.s, e.r, e.a0, e.a1), e.uz]));
 const obrysy = new WeakMap(), obrysVykresu = b => { if (!obrysy.has(b)) obrysy.set(b, cesta(V.rozloz({ t: 'blok', hl: '0', nazev: b.nazev, p: [0, 0], sx: 1, sy: 1, uhel: 0, at: [] }).g.flatMap(g => g.k === 'cara' ? [[g.b, g.uz]] : g.hr ? g.hr.map(h => [h, true]) : []))); return obrysy.get(b); };
+let kategorie = '';
+const rezySkupin = new Set();
+const zobrazKnihovnu = otevrit => {
+  $('#knihovna').hidden = !otevrit;
+  $('#katalog').setAttribute('aria-expanded', String(otevrit));
+  if (otevrit) {
+    kategorie = '';
+    $('#hledejBlok').value = '';
+    kresliKnihovnu();
+    $('#obsahKnihovny').scrollTop = 0;
+    $('#hledejBlok').focus();
+  } else prikaz.focus();
+  obnovLekci();
+};
+const kartaBloku = b => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const p = document.createElementNS(s.namespaceURI, 'path');
+  s.setAttribute('viewBox', '0 0 54 54');
+  s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', b.d);
+  s.append(p);
+  return el('button', {
+    title: b.n + (b.m ? ' – pravým tlačítkem další možnosti' : ' – vložit do výkresu'),
+    onclick: () => { zobrazKnihovnu(false); b.f(); },
+    oncontextmenu: e => { e.preventDefault(); if (b.m) ukazNabidku(b.m, e); }
+  }, s, el('span', { textContent: b.n }), ...(b.rozmer ? [el('small', { textContent: b.rozmer })] : []));
+};
+const synonymaBloku = {
+  'WC':'toaleta záchod klozet', 'WC závěsné':'toaleta záchod klozet',
+  'Gauč':'pohovka sedačka', 'Stůl':'jídelní', 'Stůl kulatý':'jídelní',
+  'Květina':'kytka kytky kyticky květináč', 'Pokojová rostlina':'kytka květina květináč',
+  'Sprcha':'sprchový kout', 'Lednice':'chladnička', 'Varná deska':'sporák'
+};
 const kresliKnihovnu = () => {
-  const q = bezHacku($('#hledejBlok').value.trim()), G = new Map(), dej = (g, n, d, f, m) => { if (q && !bezHacku(n + ' ' + g).includes(q)) return; if (!G.has(g)) G.set(g, []); G.get(g).push({ n, d: typeof d === 'function' ? d() : d, f, m }); }, znam = new Set(OS.KNIHOVNA.filter(b => !b.par).map(b => OS.cistyBlok(b.n)));
+  const q = bezHacku($('#hledejBlok').value.trim()), G = new Map(), skupiny = new Set();
+  const dej = (g, n, d, f, m, rozmer, alias = '') => {
+    skupiny.add(g);
+    if ((kategorie && kategorie !== g) || !bezHacku(n + ' ' + g + ' ' + alias).includes(q)) return;
+    if (!G.has(g)) G.set(g, []);
+    G.get(g).push({ n, d: typeof d === 'function' ? d() : d, f, m, rozmer });
+  };
+  const znam = new Set(OS.KNIHOVNA.filter(b => !b.par).map(b => OS.cistyBlok(b.n)));
   for (const m of mojeB) dej('Moje bloky', m.moje, m.d, () => vlozMuj(m), [['Vložit', () => vlozMuj(m)], null, ['Odebrat z Mých bloků', async () => { await db(s => s.delete('moje ' + m.moje)); await nactiMoje(); hlas(`„${m.moje}“ je z Mých bloků pryč. Ve výkresech zůstal.`); }]]);
   for (const b of V.bloky.values()) if (!/^\*|^_|^OS[-_]|^Podklad /.test(b.nazev) && !b.xref && !b.docasny && !znam.has(b.nazev) && !OS.zarizeni({ t: 'blok', nazev: b.nazev })) dej('V tomhle výkresu', b.nazev, () => obrysVykresu(b), () => vlozBlok(b.nazev), [['Vložit', () => vlozBlok(b.nazev)], ['Upravit blok', () => upravBlok(b.nazev)], ['Dát do Mých bloků', () => doMych(b.nazev)]]);
-  for (const b of OS.KNIHOVNA) dej(b.sk, b.n, () => b.d || (b.d = obrysBloku(OS.prvkyBloku(null, b))), () => vlozZKnihovny(b));
-  $('#obsahKnihovny').replaceChildren(...[...G].flatMap(([g, x]) => [el('h3', { textContent: g }), el('div', {}, ...x.map(b => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 54 54'); p.setAttribute('d', b.d); s.append(p); return el('button', { title: b.n + (b.m ? ' – pravým tlačítkem další možnosti' : ''), onclick: () => { prikaz.focus(); b.f(); }, oncontextmenu: e => { e.preventDefault(); if (b.m) ukazNabidku(b.m, e); } }, s, el('span', { textContent: b.n })); }))]), ...(G.size ? [] : [el('p', { textContent: 'Nic takového v knihovně není.' })]));
+  for (const b of OS.KNIHOVNA) {
+    const par = { ...b.par, ...b.posl, rez:!!b.rez && rezySkupin.has(b.sk) };
+    const velikost = b.par ? (par.h ? par.s + ' × ' + par.h : 'Ø ' + par.s) + ' mm' : '';
+    const rozmer = velikost || (b.rez ? (par.rez ? 'Řez' : 'Půdorys') : '');
+    dej(b.sk, b.n, () => obrysBloku(OS.prvkyBloku(null, b, par)), () => vlozZKnihovny(b, par), null, rozmer, synonymaBloku[b.n]);
+  }
+  if (kategorie && !skupiny.has(kategorie)) { kategorie = ''; kresliKnihovnu(); return; }
+  const obsah = $('#obsahKnihovny');
+  $('#kategorie').replaceChildren(...['', ...skupiny].map(g => el('button', {
+    textContent: g || 'Vše', 'aria-pressed': String(g === kategorie),
+    onclick: () => { kategorie = g; kresliKnihovnu(); obsah.scrollTop = 0; $('#hledejBlok').focus(); }
+  })));
+  obsah.replaceChildren(...[...G].flatMap(([g, x]) => [
+    el('h3', { textContent: g + ' · ' + x.length },
+      ...(OS.KNIHOVNA.some(b => b.sk === g && b.rez) ? [
+        prepinacPohledu(rezySkupin.has(g), rez => {
+          if (rez) rezySkupin.add(g); else rezySkupin.delete(g);
+          kresliKnihovnu();
+        }, 'Náhledy – ' + g)
+      ] : [])),
+    el('div', {}, ...x.map(kartaBloku))
+  ]));
+  if (!G.size) obsah.append(el('p', { textContent: 'Žádné bloky. Zkus jiné slovo nebo změň kategorii.' }));
 };
 const vlozJako = async (n, f, co) => { if (bezi) zrus(); const ja = bezi = { n, ...co }; try { await f(); } catch (e) { if (!(e instanceof Konec)) { console.error(e); hlas('Tohle se nepovedlo: ' + e.message); } } if (bezi === ja) { bezi = null; klid(); } };
-const vlozZKnihovny = b => { // rozměry se dají změnit vpravo i během umisťování
-  const s = [], obnov = () => { s.splice(0, 1, OS.zKnihovny(V, b, zalozHl(b.hl || 'Vybavení', 8, .15), b.posl || b.par)); }; return vlozJako('knihovna', async () => { vlastnosti(); for (;;) { obnov(); if (!await umisti(s, [0, 0], { text: b.n + ': kam', kop: true, jednou: true })) return; } }, { b, zmen: z => { b.posl = { ...b.par, ...b.posl, ...z }; obnov(); vlastnosti(); prikaz.focus(); sipka = true; } });
+const vlozZKnihovny = (b, par) => {
+  const s = [];
+  const obnov = () => { s[0] = OS.zKnihovny(V,b,zalozHl(b.hl || 'Vybavení',8,.15),par); };
+  return vlozJako('knihovna', async () => {
+    vlastnosti();
+    for (;;) {
+      obnov();
+      const vlozeno = await umisti(s, [0,0], { text:b.n + ': kam', kop:true, jednou:true });
+      if (!vlozeno || cvicny === V) return;
+    }
+  }, { b, par, zmen: z => {
+    Object.assign(par,z);
+    if (b.par) b.posl = { s:par.s, h:par.h };
+    obnov();
+    vlastnosti();
+    prikaz.focus();
+    sipka = true;
+  } });
 };
-const poleZarizeni = (q, f) => [['s', q.h ? 'Šířka (mm)' : 'Průměr (mm)'], ['h', 'Hloubka (mm)']].filter(([k]) => q[k]).flatMap(([k, n]) => radek(n, el('input', { value: q[k], inputMode: 'numeric', 'aria-label': n, onchange: x => { const h = round(parseFloat(x.target.value.replace(',', '.'))); if (h >= 30 && h < 1e5) f({ [k]: h }); else x.target.value = q[k]; } })));
+const prepinacPohledu = (rez, zmen, popis) => el('div', {
+  className:'pohled', role:'group', 'aria-label':popis
+}, ...['Půdorys','Řez'].map((nazev,i) => el('button', {
+  textContent:nazev, 'aria-pressed':String(rez === !!i),
+  onclick:() => { if (rez !== !!i) zmen(!!i); }
+})));
+const poleZarizeni = (q, f) => {
+  const pohled = q.b.rez ? radek('Zobrazení', prepinacPohledu(q.rez, rez => {
+    f({ rez });
+    prikaz.focus();
+  }, 'Zobrazení předmětu')) : [];
+  return [...pohled, ...rozmeryZarizeni(q,f)];
+};
+const rozmeryZarizeni = (q, f) => [['s', q.h ? 'Šířka (mm)' : 'Průměr (mm)'], ['h', 'Hloubka (mm)']].filter(([k]) => q[k]).flatMap(([k, n]) => radek(n, el('input', { value: q[k], inputMode: 'numeric', 'aria-label': n, onchange: x => { const h = round(parseFloat(x.target.value.replace(',', '.'))); if (h >= 30 && h < 1e5) f({ [k]: h }); else x.target.value = q[k]; } })));
 const vlozBlok = n => vlozJako('blok', () => umisti([vlozka(n)], [0, 0], { text: n + ': kam', kop: true, jednou: true }));
 const vlozMuj = m => vlozJako('blok', async () => { const z = OS.cti(m.dxf), k = z.naMm() / V.naMm(), s = prevezmi(z, z.model.prvky).map(e => ({ ...(k === 1 ? e : prv(e, M.meritko(k))), hl: hladina })); await umisti(s, [0, 0], { text: m.moje + ': kam', kop: true, jednou: true }); });
 // ── připojené výkresy a terén ──
@@ -577,7 +668,11 @@ const zadej = t => {
 const CESKE = '+ěščřžýáíé', ceskaCislice = e => { const m = /^Digit(\d)$/.exec(e.code || ''); return m && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && CESKE.includes(e.key) ? m[1] : null; }; // česká klávesnice: řada číslic bez Shiftu píše +ěščřžýáíé
 const vepis = t => document.execCommand('insertText', false, t); // jako psaní rukou, pole pak ohlásí změnu
 addEventListener('keydown', e => {
-  shift = e.shiftKey; if ($('#okno').open) return; const a = document.activeElement, pole = a && a !== prikaz && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && !/^(checkbox|color|radio|range|button|file)$/.test(a.type)), cmd = e.metaKey || e.ctrlKey;
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape' && !$('#knihovna').hidden && $('#nabidka').hidden) { e.preventDefault(); zobrazKnihovnu(false); return; }
+  if (e.key === 'Enter' && e.target === $('#hledejBlok')) { e.preventDefault(); $('#obsahKnihovny>div button')?.click(); return; }
+  if (e.target.closest?.('button:focus-visible') && (e.key === 'Enter' || e.key === ' ')) return;
+  shift = e.shiftKey; const a = document.activeElement, pole = a && a !== prikaz && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && !/^(checkbox|color|radio|range|button|file)$/.test(a.type)), cmd = e.metaKey || e.ctrlKey;
   const cif = ceskaCislice(e); if (cif && (pole ? a.tagName === 'INPUT' && /^[\d\s.,-]*\d[\d\s.,-]*$/.test(a._v || '') && !/Název/.test(a.getAttribute('aria-label') || '') : ceka && (ceka.bod || ceka.cislo))) { e.preventDefault(); if (!pole) prikaz.focus(); vepis(cif); return; }
   if (cmd) { const k = e.key.toLowerCase(), f = { c: () => pole || getSelection().toString() ? false : kopiruj(), v: () => pole || !schranka || prikaz.value ? false : (spust('vloz'), true), x: () => pole || kopiruj() === false ? false : smazVybrane(), z: () => e.shiftKey ? vpred() : zpet(), s: () => uloz(e.shiftKey), o: otevri, p: tiskni, a: () => { if (pole || prikaz.value) return false; vyber = new Set(prostor().prvky.filter(q => viditelny(q) && !V.hladina(q.hl).zamek)); kresli(); panely(); } }[k]; if (f && !(pole && k === 'z') && f() !== false) e.preventDefault(); return; }
   if (e.key === 'F3' || e.key === 'F8') { e.preventDefault(); prepni(e.key === 'F3' ? 'chyt' : 'orto'); return; }
@@ -594,8 +689,8 @@ addEventListener('keydown', e => {
   if (e.key.length === 1 && !e.isComposing) { e.preventDefault(); if (e.repeat && !/\d/.test(e.key)) return; if (a !== prikaz) prikaz.focus(); vepis(e.key); }
 }); // nahoře: znak vkládáme sami, takže se neztratí, ani když měl kurzor někdo jiný, a delší stisk neotevře nabídku háčků z macOS
 // ── kde je klávesnice ──
-const textove = a => a && a !== prikaz && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && !/^(checkbox|color|radio|range|button|file)$/.test(a.type)), naPrikaz = () => { if (!$('#okno').open && $('#psani').hidden && !textove(document.activeElement) && document.activeElement !== prikaz) prikaz.focus({ preventScroll: true }); };
-let bezKlaves = null; const hlidejKlaves = () => { const b = !document.hasFocus(); if (b !== bezKlaves) { bezKlaves = b; $('#radek').classList.toggle('jinde', b); prikaz.placeholder = b ? 'Klávesnice je jinde. Klikni do výkresu.' : 'napiš zkratku'; } if (!b && document.activeElement === document.body) naPrikaz(); };
+const textove = a => a && a !== prikaz && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && !/^(checkbox|color|radio|range|button|file)$/.test(a.type)), naPrikaz = () => { if (!document.querySelector('dialog[open]') && $('#psani').hidden && !textove(document.activeElement) && document.activeElement !== prikaz) prikaz.focus({ preventScroll: true }); };
+let bezKlaves = null; const hlidejKlaves = () => { const b = !document.hasFocus(); if (b !== bezKlaves) { bezKlaves = b; $('#radek').classList.toggle('jinde', b); prikaz.placeholder = b ? 'Klávesnice je jinde. Klikni do výkresu.' : 'Zadej příkaz nebo zkratku…'; } if (!b && !document.querySelector('dialog[open]') && document.activeElement === document.body) naPrikaz(); };
 addEventListener('focus', () => { hlidejKlaves(); naPrikaz(); }); addEventListener('blur', hlidejKlaves); setInterval(hlidejKlaves, 500);
 stred.addEventListener('mouseenter', () => { if (textove(document.activeElement) && document.activeElement.value !== document.activeElement._v && document.activeElement._v !== undefined) return; if (document.activeElement.tagName !== 'INPUT' || document.activeElement.type === 'color') naPrikaz(); });
 // Stopa posledních kláves pro hlášení chyby aplikace. Znaky psané do textových polí nezapisuje.
@@ -660,7 +755,7 @@ const NAPOVEDA = [ // [oddíl, [[klávesa nebo heslo, co to dělá]…]]
   ['Výběr a úchopy', [['Klik', 'přidá prvek do výběru'], ['Shift + klik', 'odebere ho'], ['Okno zleva doprava', 'vybere jen prvky, které jsou v okně celé'], ['Okno zprava doleva', 'vybere i prvky, kterých se okno jen dotkne'], ['Modrý úchop', 'klikni na něj, posuň, klikni; mezerník cestou přepne posun, otočení, měřítko a zrcadlení'], ['Nejdřív výběr, pak příkaz', 'funguje u všech úprav; F rovnou zaoblí dvě vybrané čáry'], ['Vlastnosti', 'vpravo dole: hladina, barva, typ čáry, rozměry vybraného prvku']]],
   ['Hladiny a čáry', [['Okno hladin (LA)', 'všechny hladiny ve velké tabulce, skupiny podle předpony, hledání'], ['Víc hladin najednou', 'v okně vyber Cmd nebo Shift + klikem; změna platí pro všechny vybrané'], ['Typ čáry', 'klikni na ukázku čáry, vybereš ze seznamu s náhledy'], ['Tloušťky', 'tlačítko dole ukáže skutečné tloušťky čar'], ['Šablona', 'nový výkres má hladiny pro stavbu, situaci i sítě (SIT_, KO)']]],
   ['Kóty a popisy', [['D', 'kóta; klikej dál a vznikne řetězec'], ['DCO', 'naváže na hotovou kótu'], ['AK', 'okótuje všechny stěny pod čarou'], ['Měřítko popisů', 'volba dole: podle ní se řídí velikost nových kót a textů'], ['MP', 'přepočítá vybrané kóty a texty na jiné měřítko'], ['VK, LE, T', 'výšková kóta, odkaz, text']]],
-  ['Stavební prvky', [['MS', 'místnost: táhni obdélník, hrany se přichytí na mezeru pro příčku'], ['SM', 'z místností udělá stěny'], ['DV, OK', 'dveře a okno: najeď na stěnu, odstup od konce můžeš napsat'], ['SCH', 'schody'], ['KN', 'knihovna bloků: nábytek, zařizovací předměty, prostupy'], ['B, BE', 'nový blok z výběru, úprava bloku'], ['MO', 'oblast měřítka: obtáhneš část výkresu a napíšeš měřítko, třeba 5. Uvnitř se čáry, kóty a texty řídí tímto měřítkem, jinde platí Měřítko popisů dole'], ['H', 'šrafa: klikni dovnitř uzavřené plochy'], ['HI', 'hydroizolace: vedeš jednu křivku, kreslí se jako plné obdélníky mezi dvěma tenkými čarami; šířku na papíře drží Měřítko popisů, u jedné čáry ji změní „Měř. čáry“ ve Vlastnostech'], ['A', 'oblouk čtyřmi způsoby: 3 body, začátek–střed–konec, střed–začátek–konec, začátek–konec–poloměr; přepneš tlačítkem nad příkazovým řádkem'], ['C', 'kružnice: střed a poloměr, 2 body, nebo 3 body'], ['TR, EX', 'klik do prázdna a čára: ořízne nebo prodlouží všechno, co kříží; Shift je prohodí']]],
+  ['Stavební prvky', [['MS', 'místnost: táhni obdélník, hrany se přichytí na mezeru pro příčku'], ['SM', 'z místností udělá stěny'], ['DV, OK', 'dveře a okno: najeď na stěnu, odstup od konce můžeš napsat'], ['SCH', 'schody'], ['KN', 'knihovna bloků. V Koupelně a Kuchyni přepni Půdorys / Řez v knihovně nebo ve Vlastnostech vybraného předmětu.'], ['B, BE', 'nový blok z výběru, úprava bloku'], ['MO', 'oblast měřítka: obtáhneš část výkresu a napíšeš měřítko, třeba 5. Uvnitř se čáry, kóty a texty řídí tímto měřítkem, jinde platí Měřítko popisů dole'], ['H', 'šrafa: klikni dovnitř uzavřené plochy'], ['HI', 'hydroizolace: vedeš jednu křivku, kreslí se jako plné obdélníky mezi dvěma tenkými čarami; šířku na papíře drží Měřítko popisů, u jedné čáry ji změní „Měř. čáry“ ve Vlastnostech'], ['A', 'oblouk čtyřmi způsoby: 3 body, začátek–střed–konec, střed–začátek–konec, začátek–konec–poloměr; přepneš tlačítkem nad příkazovým řádkem'], ['C', 'kružnice: střed a poloměr, 2 body, nebo 3 body'], ['TR, EX', 'klik do prázdna a čára: ořízne nebo prodlouží všechno, co kříží; Shift je prohodí']]],
   ['Listy a tisk', [['+ List', 'nový list s rámečkem a rozpiskou'], ['Výřez', 'ukazuje kus modelu v měřítku; dvojklik posune obsah'], ['Vytisknout PDF', 'vektorové PDF, černobíle i barevně'], ['RZ', 'rozpiska; údaje vyplníš dvojklikem']]],
   ['Reference a podklady', [['XR', 'připojí výkresy, na které se soubor odkazuje'], ['PK', 'vloží cizí DXF nebo DWG (katastr, zaměření) pod výkres, zamčený'], ['DWG', 'otevřeš rovnou (formáty 2004 a 2010 až 2018); uložení vytvoří DXF, původní DWG zůstane'], ['Záložka Reference', 'vpravo vedle Hladin: strom připojených výkresů, stav, skrytí, odpojení; dvojklik referenci najde']]],
   ['AI agent', [['KM', 'napiš připomínku přímo do místa, které má agent opravit'], ['Předat agentovi', 'uloží výkres; agent ho opraví a program ho sám načte'], ['1. Stáhni repozitář', 'AutoEd z GitHubu do počítače; jsou v něm nástroje, kterými agent výkres čte a ukládá'], ['2. Spusť agenta v té složce', 'programovací agent (Claude Code, Codex, Cursor…) musí běžet ve složce staženého repozitáře; chat v prohlížeči nestačí'], ['3. Řekni mu', '„Přečti AGENTS.md a zapracuj připomínky ve výkresu“ a přidej cestu k uloženému DXF']]],
@@ -680,7 +775,7 @@ let napOddil = 'Začni tady'; const napoveda = oddil => { if (typeof oddil === '
 // ── panely ──
 const TL = [.05, .09, .13, .15, .18, .2, .25, .3, .35, .4, .5, .6, .7, .8, 1, 1.4, 2], MERITKA = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
 const moznosti = (j, h, f) => j.map(v => el('option', { value: v, textContent: f ? f(v) : v, selected: String(v) === String(h) }));
-let panelT; const panely = () => { clearTimeout(panelT); panelT = setTimeout(() => { vlastnosti(); seznamPripominek(); seznamHladin(); kresliSpravce(); seznamRefu(); seznamListu(); seznamDoku(); document.title = jmeno + ' – AutoEd'; }, 0); };
+let panelT; const panely = () => { clearTimeout(panelT); panelT = setTimeout(() => { obnovLekci(); vlastnosti(); seznamPripominek(); seznamHladin(); kresliSpravce(); seznamRefu(); seznamListu(); seznamDoku(); document.title = jmeno + ' – AutoEd'; }, 0); };
 const radek = (n, ...p) => [el('label', { textContent: n }), ...p];
 const poleOtvoru = (q, f) => { const cis = (n, k, od) => radek(n, el('input', { value: q[k], inputMode: 'numeric', 'aria-label': n, onchange: x => { const h = round(parseFloat(x.target.value.replace(',', '.'))); if (h >= od) f({ [k]: h }); else x.target.value = q[k]; } })), vyb = (n, k, m) => radek(n, el('select', { 'aria-label': n, onchange: x => f({ [k]: x.target.value }) }, ...Object.entries(m).map(([w, t]) => el('option', { value: w, textContent: t, selected: q[k] === w })))); return [...vyb('Typ', 'typ', OS.TYPY_OTVORU[q.druh]), ...cis('Šířka (mm)', 's', 100), ...cis('Výška (mm)', 'v', 100), ...(q.druh === 'OKNO' ? cis('Parapet', 'par', 0) : []), ...cis('Tl. stěny', 't', 40), ...(q.druh === 'DVERE' ? [...vyb('Závěs', 'zaves', { L: 'vlevo', P: 'vpravo' }), ...vyb('Otevírání', 'smer', { V: 'na jednu stranu', N: 'na druhou stranu' })] : vyb('Rám', 'smer', { S: 'uprostřed', V: 'u jednoho líce', N: 'u druhého líce' }))]; };
 const poleSchodu = (q, f) => { const c = (n, k, od) => radek(n, el('input', { value: q[k], 'aria-label': n, onchange: x => { const h = round(parseFloat(x.target.value.replace(',', '.'))); if (h >= od) f({ [k]: h }); else x.target.value = q[k]; } })), l = 2 * q.v + q.b; return [...c('Počet výšek', 'n', 2), ...c('Výška stupně', 'v', 50), ...c('Šířka stupně', 'b', 100), ...c('Šířka ramene', 's', 300), ...radek('Zlom řezu', el('input', { type: 'checkbox', checked: q.rez, onchange: x => f({ rez: x.target.checked }) })), el('i', { className: 'cele', textContent: `Výška ${q.n * q.v} mm, délka ${(q.n - 1) * q.b} mm, 2v + š = ${l}${l < 600 || l > 650 ? ' (běžně 600–650)' : ''}` })]; };
@@ -690,7 +785,7 @@ let drzPomer = true, vlastS = []; const vlastnosti = () => {
   if (bezi && bezi.n === 'srafa') o.push(...panelSraf(srafaVzor, srafaM, srafaU, z => { if (z.n) srafaVzor = z.n; if (z.m) srafaM = round(srafaM * z.m * 100) / 100; if (z.u) srafaU += z.u; vlastnosti(); prikaz.focus(); sipka = true; }));
   else if (bezi && (bezi.n === 'dvere' || bezi.n === 'okno')) { const q = nastOtvor[bezi.n === 'dvere' ? 'DVERE' : 'OKNO']; o.push(...poleOtvoru(q, z => { Object.assign(q, z); prikaz.focus(); sipka = true; }), ...radek('Označení', el('input', { value: oznaceni, placeholder: 'samo: ' + dalsiCislo(q), 'aria-label': 'Označení', onchange: x => { oznaceni = x.target.value.trim(); prikaz.focus(); sipka = true; } })), ...radek('Značka', el('input', { type: 'checkbox', checked: sPopisem, onchange: x => { sPopisem = x.target.checked; prikaz.focus(); sipka = true; } }))); }
   else if (bezi && bezi.n === 'mistnost') o.push(...radek('Název', el('input', { value: nazevM, 'aria-label': 'Název místnosti', onchange: x => { nazevM = x.target.value.trim() || 'Místnost'; vlastnosti(); prikaz.focus(); } })), el('div', { className: 'cele stitky' }, ...NAZVY_M.map(n => el('button', { textContent: n, className: n === nazevM ? 'ted' : '', onclick: () => { nazevM = n; vlastnosti(); if (ceka && !ceka.od) $('#vyzva').textContent = ceka.text = `${n}: první roh (nebo táhni)`; prikaz.focus(); sipka = true; } }))), ...panelMist());
-  else if (bezi && bezi.n === 'knihovna' && bezi.b && bezi.b.par) o.push(el('b', { className: 'cele', textContent: bezi.b.n }), ...poleZarizeni(bezi.b.posl || bezi.b.par, bezi.zmen));
+  else if (bezi && bezi.n === 'knihovna' && bezi.b && (bezi.b.par || bezi.b.rez)) o.push(el('b', { className: 'cele', textContent: bezi.b.n }), ...poleZarizeni({ b:bezi.b, ...bezi.par }, bezi.zmen));
   else if (bezi && bezi.n === 'schody') o.push(...poleSchodu(nastSch, z => { Object.assign(nastSch, z); vlastnosti(); prikaz.focus(); sipka = true; }));
   else if (bezi && bezi.n === 'text') o.push(...radek('Výška (mm)', el('select', { onchange: e => { textVyska = +e.target.value; prikaz.focus(); } }, ...moznosti([1.8, 2, 2.5, 3.5, 5, 7, 10], textVyska, x => cislo(x, 1)))));
   else if (!s.length) { o.push(el('i', { className: 'cele', textContent: uvnitrVyrezu ? 'Obsah výřezu' : 'Nic není vybráno' })); if (!L.model && !uvnitrVyrezu) o.push(...radek('List', el('i', { textContent: `${L.w} × ${L.h} mm` })), el('button', { className: 'cele', textContent: 'Přidat výřez', onclick: () => novyVyrez() }), ...(L.prvky.some(e => e.t === 'blok' && e.nazev === 'OS_ROZPISKA') ? [] : [el('button', { className: 'cele', textContent: 'Přidat rozpisku', onclick: () => vlozRozpisku() })])); }
@@ -716,8 +811,8 @@ let drzPomer = true, vlastS = []; const vlastnosti = () => {
       const ot = OS.otvor(e); if (ot) { const zot = z => { const n = OS.upravOtvor(V, e, z); V.zmen(prostor(), [e], [n]); vyber = new Set([n]); zmena(); }; o[0].textContent = ot.druh === 'DVERE' ? 'Dveře' : 'Okno'; o.push(...poleOtvoru(ot, zot)); const tg = (e.at || []).find(a => /CISLO|OZN/.test(a.tag)); if (tg) o.push(...radek('Označení', el('input', { value: tg.s, 'aria-label': 'Označení', onchange: x => zot({ hodnoty: { [tg.tag]: x.target.value.trim() } }) }))); else if (L.model) o.push(el('button', { className: 'cele', textContent: 'Přidat značku', onclick: () => zot({ m: MER, d: OS.vychoziZnacka({ ...ot, m: MER }, ot.smer === 'V' ? -1 : 1), hodnoty: { [ot.druh === 'DVERE' ? 'CISLO' : 'OZN']: dalsiCislo(ot) } }) })); }
       const ms = OS.mistnost(e), sch = OS.schody(e); if (ms) { const zm = z => { const n = OS.upravMistnost(V, e, z); V.zmen(prostor(), [e], [n]); vyber = new Set([n]); zmena(); }, h = OS.hodnotyBloku(e), cis = (n, k) => radek(n, el('input', { value: ms[k], 'aria-label': n, onchange: x => { const q = round(parseFloat(x.target.value.replace(',', '.'))); if (q >= 100) zm({ [k]: q }); } })); o[0].textContent = 'Místnost'; o.push(...radek('Číslo', el('input', { value: h.CISLO, 'aria-label': 'Číslo místnosti', onchange: x => zm({ hodnoty: { CISLO: x.target.value } }) })), ...radek('Název', el('input', { value: h.NAZEV, 'aria-label': 'Název místnosti', list: 'nazvyM', onchange: x => zm({ hodnoty: { NAZEV: x.target.value } }) })), ...cis('Šířka (mm)', 'w'), ...cis('Hloubka (mm)', 'h'), ...radek('Plocha', el('i', { textContent: h.PLOCHA })), ...panelMist()); }
       if (sch) { o[0].textContent = 'Schody'; o.push(...poleSchodu(sch, z => { const n = OS.vytvorSchody(V, { ...sch, ...z }, e.p, e.uhel, e.hl, e.at[0] ? e.at[0].v / 2 : papir(), e.at[0] ? e.at[0].styl : pismoV()); V.zmen(prostor(), [e], [n]); vyber = new Set([n]); zmena(); })); }
-      const zar = OS.zarizeni(e), bl = e.t === 'blok' && !sRozmery(e), zmE = n => { V.zmen(prostor(), [e], [n]); vyber = new Set([n]); zmena(); }; if (zar) { o[0].textContent = zar.b.n; o.push(...poleZarizeni(zar, z => zmE(OS.upravZarizeni(V, e, z)))); }
-      if (bl && !(e.at && e.at.length)) { const r = V.rozloz({ ...kopie(e), p: [0, 0], sx: 1, sy: 1, uhel: 0 }).o, w = r[2] - r[0], h = r[3] - r[1], N = V.naMm(), pole = (n, d, m, f) => d > 1e-9 ? radek(n, el('input', { value: cislo(d * abs(m) * N, 1).replace(',0', ''), 'aria-label': n, onchange: x => { const q = parseFloat(x.target.value.replace(',', '.')) / N / d; if (q > 0) zmE({ ...kopie(e), ...f(q) }); } })) : []; o[0].textContent = e.nazev; o.push(...pole('Šířka (mm)', w, e.sx, q => ({ sx: Math.sign(e.sx) * q, ...(drzPomer ? { sy: e.sy * q / abs(e.sx) } : {}) })), ...pole('Výška (mm)', h, e.sy, q => ({ sy: Math.sign(e.sy) * q, ...(drzPomer ? { sx: e.sx * q / abs(e.sy) } : {}) })), ...radek('Držet poměr', el('input', { type: 'checkbox', checked: drzPomer, onchange: x => { drzPomer = x.target.checked; } }))); }
+      const zar = OS.zarizeni(e), bl = e.t === 'blok' && !sRozmery(e), zmE = n => { V.zmen(prostor(), [e], [n]); vyber = new Set([n]); zmena(); }; if (zar) { o[0].textContent = zar.b.n; o.splice(1, 0, ...poleZarizeni(zar, z => zmE(OS.upravZarizeni(V, e, z)))); }
+      if (bl && !(e.at && e.at.length)) { const r = V.rozloz({ ...kopie(e), p: [0, 0], sx: 1, sy: 1, uhel: 0 }).o, w = r[2] - r[0], h = r[3] - r[1], N = V.naMm(), pole = (n, d, m, f) => d > 1e-9 ? radek(n, el('input', { value: cislo(d * abs(m) * N, 1).replace(',0', ''), 'aria-label': n, onchange: x => { const q = parseFloat(x.target.value.replace(',', '.')) / N / d; if (q > 0) zmE({ ...kopie(e), ...f(q) }); } })) : []; o[0].textContent = zar ? zar.b.n : e.nazev; o.push(...pole('Šířka (mm)', w, e.sx, q => ({ sx: Math.sign(e.sx) * q, ...(drzPomer ? { sy: e.sy * q / abs(e.sx) } : {}) })), ...pole('Výška (mm)', h, e.sy, q => ({ sy: Math.sign(e.sy) * q, ...(drzPomer ? { sx: e.sx * q / abs(e.sy) } : {}) })), ...radek('Držet poměr', el('input', { type: 'checkbox', checked: drzPomer, onchange: x => { drzPomer = x.target.checked; } }))); }
       if (bl) o.push(el('button', { className: 'cele', textContent: 'Upravit blok', onclick: () => upravBlok(e.nazev) }));
       if (e.t === 'blok' && !ot && !ms && !sch && e.at && e.at.length) o.push(el('button', { className: 'cele', textContent: 'Vyplnit rozpisku', onclick: () => uprav(e) }));
       if (e.t === 'vyrez') o.push(el('button', { className: 'cele', textContent: 'Posunout obsah výřezu', onclick: () => vejdi(e) }));
@@ -765,13 +860,16 @@ const nabidkaHladiny = (e, h) => { const s = prostor().prvky.filter(q => q.hl ==
 const seznamHladin = () => {
   const c = $('#hladiny'), y = c.scrollTop, poc = new Set([...prostor().prvky, ...V.model.prvky].map(e => e.hl)), hex = b => typeof b === 'string' ? b : b === 7 && prep.tma ? '#ffffff' : OS.ACI[b] || '#000000';
   const hv = vyber.size ? [...new Set([...vyber].map(e => e.hl))] : [hladina]; $('#aktualni').replaceChildren(...(hv.length > 1 ? [el('option', { textContent: 'různé', selected: true, disabled: true })] : []), ...moznosti([...V.hladiny.keys()].sort((a, b) => a.localeCompare(b, 'cs', { numeric: true })), hv.length > 1 ? undefined : hv[0]));
-  c.replaceChildren(...[...V.hladiny.values()].sort((a, b) => a.nazev.localeCompare(b.nazev, 'cs', { numeric: true })).map(h => { const zm = z => { V.zmenHladinu(h.nazev, z); zmena(); }; return el('div', { className: 'hl1' + (h.nazev === hladina ? ' ted' : ''), oncontextmenu: e => { e.preventDefault(); nabidkaHladiny(e, h); } },
-    el('button', { title: h.vid ? 'Skrýt' : 'Zobrazit', 'aria-label': (h.vid ? 'Skrýt ' : 'Zobrazit ') + h.nazev, className: h.vid ? '' : 'pryc', textContent: h.vid ? '●' : '○', onclick: () => zm({ vid: !h.vid }) }),
-    el('button', { title: h.zamek ? 'Odemknout' : 'Zamknout', 'aria-label': (h.zamek ? 'Odemknout ' : 'Zamknout ') + h.nazev, className: h.zamek ? '' : 'pryc', textContent: h.zamek ? '🔒' : '🔓', onclick: () => zm({ zamek: !h.zamek }) }),
+  const dotaz = bezHacku($('#hledejHladinu').value.trim());
+  c.replaceChildren(...[...V.hladiny.values()].filter(h => bezHacku(h.nazev).includes(dotaz)).sort((a, b) => a.nazev.localeCompare(b.nazev, 'cs', { numeric: true })).map(h => { const zm = z => { V.zmenHladinu(h.nazev, z); zmena(); }; return el('div', { className: 'hl1' + (h.nazev === hladina ? ' ted' : ''), oncontextmenu: e => { e.preventDefault(); nabidkaHladiny(e, h); } },
+    el('button', { title: h.vid ? 'Skrýt' : 'Zobrazit', 'aria-label': (h.vid ? 'Skrýt ' : 'Zobrazit ') + h.nazev, className: h.vid ? '' : 'pryc', onclick: () => zm({ vid: !h.vid }) }, ikona(h.vid ? 'oko' : 'skryte')),
+    el('button', { title: h.zamek ? 'Odemknout' : 'Zamknout', 'aria-label': (h.zamek ? 'Odemknout ' : 'Zamknout ') + h.nazev, className: h.zamek ? '' : 'pryc', onclick: () => zm({ zamek: !h.zamek }) }, ikona(h.zamek ? 'zamceno' : 'volne')),
     el('input', { type: 'color', value: hex(h.barva), title: 'Barva', 'aria-label': 'Barva ' + h.nazev, onchange: e => zm({ barva: e.target.value }) }),
-    el('span', { textContent: h.nazev, title: h.nazev + (poc.has(h.nazev) ? '' : ' (prázdná)') + ', dvojklikem ji nastavíš', style: poc.has(h.nazev) ? '' : 'opacity:.5', ondblclick: () => { hladina = h.nazev; panely(); } }),
+    el('span', { textContent: h.nazev, title: h.nazev + (poc.has(h.nazev) ? '' : ' (prázdná)') + ', dvojklikem ji nastavíš', className: poc.has(h.nazev) ? '' : 'prazdna', ondblclick: () => { hladina = h.nazev; panely(); } }),
     el('button', { className: 'typ', title: `Typ čáry: ${h.typ}. Klikni pro nastavení hladiny.`, 'aria-label': 'Nastavení ' + h.nazev, onclick: () => nastavHladinu(h) }, ukazkaCary(h.typ, h.tl)),
-    el('select', { title: 'Tloušťka čáry', 'aria-label': 'Tloušťka ' + h.nazev, onchange: e => zm({ tl: +e.target.value }) }, ...moznosti([...new Set([...TL, h.tl])].sort((a, b) => a - b), h.tl, x => cislo(x, 2)))); })); c.scrollTop = y;
+    el('select', { title: 'Tloušťka čáry', 'aria-label': 'Tloušťka ' + h.nazev, onchange: e => zm({ tl: +e.target.value }) }, ...moznosti([...new Set([...TL, h.tl])].sort((a, b) => a - b), h.tl, x => cislo(x, 2)))); }));
+  if (!c.childElementCount) c.append(el('p',{textContent:'Žádná odpovídající hladina.'}));
+  c.scrollTop = y;
 };
 $('#aktualni').onchange = e => { if (vyber.size) doHladiny(e.target.value); else { hladina = e.target.value; panely(); } prikaz.focus(); };
 const seznamListu = () => { $('#listy').replaceChildren(...[...V.listy, ...(edB ? [edB.l] : [])].filter(l => l.model || l === L || l.prvky.length).map(l => el('button', { textContent: l.nazev, className: l === L ? 'ted' : '', onclick: () => prejdi(l), ondblclick: async () => { if (l.model || l.z) return; const h = await formular('List', [{ id: 'n', n: 'Název', h: l.nazev }]); if (h && h.n.trim()) { l.nazev = h.n.trim(); zmena(); } } }))); const t = $('#listy .ted'); if (t) t.scrollIntoView({ inline: 'nearest', block: 'nearest' }); };
@@ -796,7 +894,7 @@ const novyList = async () => {
 // ── soubory ──
 const doky = []; let dok = null, dokId = Date.now();
 const uschovej = () => { if (dok) Object.assign(dok, { V, L, jmeno, handle, pohledy, hladina, MER, neulozeno }); };
-const prepniDok = d => { if (d === dok) return; if (edB) konecBloku(true); if (bezi) zrus(); if (uvnitrVyrezu) ven(); dozalohuj(); uschovej(); dok = d; ({ V, L, jmeno, handle, pohledy, hladina, neulozeno } = d); vyber.clear(); ramecek = null; nastavMer(d.MER); stred.classList.toggle('list', !L.model); klid(); seznamDoku(); };
+const prepniDok = d => { if (d === dok) return; if (!$('#knihovna').hidden) zobrazKnihovnu(false); if (edB) konecBloku(true); if (bezi) zrus(); if (uvnitrVyrezu) ven(); dozalohuj(); uschovej(); dok = d; ({ V, L, jmeno, handle, pohledy, hladina, neulozeno } = d); vyber.clear(); ramecek = null; nastavMer(d.MER); stred.classList.toggle('list', !L.model); klid(); seznamDoku(); };
 const nacti = (v, n, o = {}) => { // nový výkres do své záložky; prázdný nedotčený nahradí
   if (edB) konecBloku(true); if (bezi) zrus(); dozalohuj(); uschovej(); const hl = [...v.hladiny.keys()].find(k => k === 'Konstrukce v řezu') || (v.hladiny.has('0') ? '0' : [...v.hladiny.keys()][0]), poc = {}; for (const q of v.listy.slice(1).flatMap(l => l.prvky)) if (q.t === 'vyrez') { const k = round(q.vm / q.h * v.naMm()); poc[k] = (poc[k] || 0) + 1; } if (!Object.keys(poc).length) for (const q of v.model.prvky) if (q.t === 'kota' && q.v > 0) { const k = q.v * v.naMm() / 2.5, m = MERITKA.reduce((x, y) => abs(y - k) < abs(x - k) ? y : x); poc[m] = (poc[m] || 0) + 1; } // bez listů: podle nejčastější velikosti kót
   const m = +(Object.entries(poc).sort((a, b) => b[1] - a[1])[0] || [0])[0], d = { id: o.id || ++dokId, V: v, L: v.model, jmeno: n, handle: null, pohledy: new Map(), hladina: hl, MER: m ? MERITKA.reduce((a, b) => abs(Math.log(b / m)) < abs(Math.log(a / m)) ? b : a) : MER || 50, neulozeno: !!o.neulozeno, prazdny: !!o.prazdny };
@@ -841,25 +939,171 @@ const tiskni = async () => {
 };
 const pripravTisk = (l, cb) => { $('#stranky').textContent = l.map((q, i) => `@page s${i}{size:${q.w}mm ${q.h}mm;margin:0}`).join('') + `@media print{html,body{display:block;height:auto;overflow:visible;background:#fff}body>*{display:none!important}body>#tisk{display:block!important}#tisk div{overflow:hidden;break-after:page}#tisk div:last-child{break-after:auto}#tisk svg{display:block}${l.map((q, i) => `#tisk .s${i}{page:s${i};width:${q.w}mm;height:${q.h - .2}mm}`).join('')}}`; $('#tisk').innerHTML = l.map((q, i) => `<div class="s${i}">${OS.listSvg(V, q, cb)}</div>`).join(''); };
 
-$('#hledejBlok').addEventListener('input', () => kresliKnihovnu()); $('#novyBlok').onclick = () => { spust('novyBlok'); prikaz.focus(); }; $('#zavriKnihovnu').onclick = () => { $('#knihovna').hidden = true; prikaz.focus(); };
+$('#hledejBlok').oninput = () => { kresliKnihovnu(); $('#obsahKnihovny').scrollTop = 0; };
+$('#novyBlok').onclick = () => { zobrazKnihovnu(false); spust('novyBlok'); };
+$('#zavriKnihovnu').onclick = () => zobrazKnihovnu(false);
+$('#hledejHladinu').oninput = () => { seznamHladin(); $('#hladiny').scrollTop = 0; };
 
 // ── spuštění ──
 const IKONY = { oblast: 'M4 5h16v14H4zM8 15l2-6M13 15h3M13 12h3', hydro: 'M3 8h18M3 16h18M3 12h4M10 12h4M17 12h4', terenJak: 'M9.5 9a2.6 2.6 0 1 1 3.8 2.3c-.9.5-1.3 1-1.3 2M12 17v.6M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0', p_chyt: 'M4 4h7v7H4zM11 11l8 8M19 13v6h-6', p_orto: 'M5 4v15h15M5 14h5v5', p_polar: 'M4 20h16M4 20L18 6M13 20a9 9 0 0 0-2.6-6.4', p_tloustky: 'M4 6h16M4 11h16v2H4zM4 17h16v3H4z', p_tma: 'M20 14a8 8 0 1 1-10-10 6.5 6.5 0 0 0 10 10z', p_trackpad: 'M4 5h16v14H4zM4 14h16M12 14v5', merPopisu: 'M3 18h18M3 15v6M21 15v6M8 12l4-9 4 9M9.5 9h5', xref: 'M3 14l9-5 9 5-9 5zM12 3v5M9.5 5.5h5', rovina: 'M2 18L8 10h8l6 8M8 10v4h8v-4', prepocet: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5', vyskaT: 'M2 18c5-6 9-1 20-8M12 3v8M9 8l3 4 3-4', rezT: 'M2 17c4-7 7 1 11-5s6-3 9-4M2 21h20', vrstevnice: 'M2 8c5-5 9 4 20-2M2 13c5-5 9 4 20-2M2 18c5-5 9 4 20-2', pripominka: 'M4 4h16v12h-9l-5 4v-4H4zM8 8.5h8M8 12h5', novyBlok: 'M4 4h10v10H4zM18 14v7M14.5 17.5h7', zmenBlok: 'M4 4h10v6M4 4v10h5M11 20l1-4 7-7 3 3-7 7z', podklad: 'M3 14l9-5 9 5-9 5zM5 9.5l7-4 7 4', spline: 'M3 18C7 4 10 22 14 12S19 5 21 8', zlom: 'M2 12h6l2-5 4 10 2-5h6', pole: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z', kotaDal: 'M3 8v10M11 8v10M19 8v10M3 13h18M18 10l3 3-3 3', autokoty: 'M3 5v5M9 5v5M14 5v5M21 5v5M3 7.5h18M12 13l1.5 3.5 3.5 1.5-3.5 1.5L12 23l-1.5-3.5L7 18l3.5-1.5z', mistnost: 'M3 4h18v16H3zM8 12h8M12 9v6', schody: 'M3 20h4v-4h4v-4h4V8h4V4h2', knihovna: 'M4 4h5v16H4zM10 4h5v16h-5zM16.5 5l4-1 1 15-4 1z', rozpiskaB: 'M3 5h18v14H3zM3 14h18M14 14v5M3 9h18', steny: 'M3 4h18v16H3zM6 7h5v10H6zM13 7h5v10h-5z', tabMist: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 5v14', legenda: 'M3 5h6v5H3zM12 7.5h9M3 14h6v5H3zM12 16.5h9M3 8l3-3M4 19l5-5', prerus1: 'M3 17 21 7M9.5 10l5 4', prerus2: 'M3 17l6-3.3M15 10.3 21 7M9 10.5v6M15 7.5v6', dvere: 'M3 21h4M17 21h4M7 21V7M7 7c8 0 10 7 10 14', okno: 'M3 9h3v6H3zM18 9h3v6h-3zM6 11h12M6 13h12', spoj: 'M3 17l7-6M14 11l7-6M10 11h4M12 8v6', zaobli: 'M4 20V12a8 8 0 0 1 8-8h8M4 8V4h4', protahni: 'M3 7h8v10H3zM11 7h6M11 17h6M17 12h5M19 9l3 3-3 3', cara: 'M4 20 20 4M2.5 20a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M18.5 4a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0', krivka: 'M3 19V9h8c8 0 8 10 1 10', obdelnik: 'M3 6h18v12H3z', kruh: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 12l6-6', oblouk: 'M3 19C3 9 11 4 21 4', srafa: 'M4 4h16v16H4zM4 12l8-8M4 20 20 4M12 20l8-8', text: 'M5 6V4h14v2M12 4v16M9 20h6', kota: 'M4 8v12M20 8v12M4 13h16M2.5 14.5l3-3M18.5 14.5l3-3M10 8h4', vyska: 'M7 10l4 7 4-7zM7 10h14', odkaz: 'M4 20 12 8h9M4 20l1-5M4 20l4-3', blok: 'M4 4h7v7H4zM13 13h7v7h-7zM11 7.5h6V13', presun: 'M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3', kopie: 'M4 4h11v11H4zM9 18v2h11V9h-2', otoc: 'M19 12a7 7 0 1 1-2-5M17 2v5h-5', zrcadli: 'M12 3v18M9 6 3 18h6zM15 6l6 12h-6z', meritko: 'M4 20h7v-7H4zM4 10V4h16v16h-6M13 11l5-5M14 6h4v4', odsad: 'M4 20V9a5 5 0 0 1 5-5h11M10 20v-8a2 2 0 0 1 2-2h8', orizni: 'M6 3l9 14M18 3 9 17M9 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M20 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0', prodluz: 'M20 4v16M3 12h7M12 12h6M15 9l3 3-3 3', rozbij: 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6', smaz: 'M8 20 3 15 14 4l7 7-9 9zM8 9l8 8M8 20h13', vzor: 'M14 4l6 6-7 4-3-3zM10 11l-7 9 10-6', zmer: 'M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2', plocha: 'M4 7l9-3 7 6-3 10H6zM9 13h6' };
 const ikona = k => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', IKONY[k] || ''); s.append(p); return s; };
-let sbalene = {}; try { sbalene = JSON.parse(localStorage.os_sbal || '{}') || {}; } catch (e) { sbalene = {}; }
-for (const s of ['Agent', 'Kreslit', 'Bloky', 'Popsat', 'Automatizace', 'Upravit', 'Změřit', 'Terén']) $('#nastroje').append(el('h2', { textContent: s, 'data-s': s, title: 'Sbalit nebo rozbalit', onclick: e => { const h = e.currentTarget, z = h.classList.toggle('sbal'); sbalene[s] = z; localStorage.os_sbal = JSON.stringify(sbalene); } }), el('div', {}, ...Object.entries(PRIKAZY).filter(([, p]) => p.s === s).map(([k, p]) => el('button', { 'data-n': k, 'data-popis': `${p.n}  ${p.k}`, 'aria-label': `${p.n}, zkratka ${p.k}`, onmousedown: e => e.preventDefault(), onclick: () => { spust(k); prikaz.focus(); } }, ikona(k)))));
-{ // skupiny jdou sbalit; co se nevejde, sbalí se samo od konce; popisek nástroje je mimo panel, ať ho panel neořízne
-  const N = $('#nastroje'), tip = el('div', { id: 'popisN', hidden: true }), srovnej = () => { $$('#nastroje h2').forEach(h => h.classList.toggle('sbal', !!sbalene[h.dataset.s])); for (const s of ['Terén', 'Automatizace', 'Změřit', 'Bloky', 'Agent']) { if (N.scrollHeight <= N.clientHeight + 1) break; if (!(s in sbalene)) $$('#nastroje h2').find(h => h.dataset.s === s).classList.add('sbal'); } };
-  document.body.append(tip); requestAnimationFrame(srovnej); addEventListener('resize', srovnej);
-  const ukaz = e => { const b = e.target.closest && e.target.closest('#nastroje button'); if (!b) { tip.hidden = true; return; } const r = b.getBoundingClientRect(); tip.textContent = b.dataset.popis; tip.hidden = false; tip.style.left = round(r.left + 4) + 'px'; tip.style.top = round(r.bottom + 4) + 'px'; };
-  N.addEventListener('mouseover', ukaz); N.addEventListener('focusin', ukaz); N.addEventListener('mouseleave', () => { tip.hidden = true; }); N.addEventListener('focusout', () => { tip.hidden = true; }); N.addEventListener('mousedown', () => { tip.hidden = true; });
+Object.assign(IKONY, {
+  novy:'M14 3H5v18h14V8zM14 3v5h5M9 14h6m-3-3v6',
+  otevrit:'M3 19V5h7l2 3h8v3M3 19l3-8h16l-3 8z',
+  ulozit:'M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8',
+  zpet:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
+  vpred:'M15 5l6 6-6 6M21 11H10a6 6 0 0 0-6 6v2',
+  pdf:'M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11h1',
+  napoveda:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3l-1 1v1m0 3v.1',
+  navod:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  oko:'M2 12Q12 -3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  skryte:'M3 3l18 18M6 6l-4 6q6 9 14 6M10 5q7-1 12 7l-3 4',
+  zamceno:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
+  volne:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0'
+});
+for (const b of $$('#horni button')) b.prepend(ikona(b.dataset.akce || b.id));
+const kompaktni = $('#kompakt');
+const nastavPanel = maly => {
+  document.body.classList.toggle('kompakt', maly);
+  kompaktni.setAttribute('aria-pressed',String(maly));
+  kompaktni.title = maly ? 'Zobrazit názvy nástrojů' : 'Zobrazit jen ikony nástrojů';
+};
+try { nastavPanel(localStorage.os_kompakt === '1'); } catch { nastavPanel(false); }
+kompaktni.onclick = () => {
+  const maly = !document.body.classList.contains('kompakt');
+  nastavPanel(maly);
+  try { localStorage.os_kompakt = maly ? '1' : '0'; } catch { /* soukromé okno */ }
+  prikaz.focus();
+};
+$('#katalog').prepend(ikona('knihovna'));
+$('#katalog').onclick = () => spust('knihovna');
+const kratce = {
+  hydro:'Izolace', spline:'Spline', zlom:'Zlom', novyBlok:'Vytvořit', zmenBlok:'Upravit', podklad:'Podklad',
+  pripominka:'Poznámka', steny:'Stěny', tabMist:'Tabulka', legenda:'Legenda', oblast:'Oblast', merPopisu:'Popisy',
+  kotaDal:'Řetězec', autokoty:'Autokóty', vyska:'Výška', meritko:'Měřítko', prerus1:'V bodě', prodluz:'Prodloužit',
+  vzor:'Vzhled', zmer:'Délka', terenJak:'Návod', xref:'Reference', rovina:'Rovina', prepocet:'Přepočet',
+  vyskaT:'Výška', rezT:'Řez', vrstevnice:'Vrstevnice', protahni:'Protáhnout', zrcadli:'Zrcadlit', zaobli:'Zaoblit'
+};
+let sbalene = {};
+try { sbalene = JSON.parse(localStorage.os_sbal || '{}') || {}; } catch { /* soukromé okno */ }
+for (const s of ['Kreslit', 'Bloky', 'Upravit', 'Popsat', 'Změřit', 'Automatizace', 'Terén', 'Agent']) {
+  const hlavicka = el('h2', { textContent:s, tabIndex:0, role:'button', 'data-s':s });
+  const sbal = z => { hlavicka.classList.toggle('sbal', z); hlavicka.setAttribute('aria-expanded', String(!z)); };
+  sbal(sbalene[s] ?? ['Automatizace', 'Terén'].includes(s));
+  hlavicka.onclick = () => {
+    sbalene[s] = !hlavicka.classList.contains('sbal');
+    sbal(sbalene[s]);
+    try { localStorage.os_sbal = JSON.stringify(sbalene); } catch { /* bez úložiště */ }
+  };
+  hlavicka.onkeydown = e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); hlavicka.click(); }
+  };
+  const prikazy = Object.entries(PRIKAZY).filter(([k,p]) => p.s === s && k !== 'knihovna');
+  $('#nastroje').append(hlavicka, el('div', {}, ...prikazy.map(([k,p]) => el('button', {
+    'data-n':k, 'data-popis':p.n + '  ·  ' + p.k, 'aria-label':p.n + ', zkratka ' + p.k,
+    onmousedown:e => e.preventDefault(), onclick:() => { spust(k); prikaz.focus(); }
+  }, ikona(k), el('span',{textContent:kratce[k] || p.n})))));
+}
+{
+  const N = $('#nastroje'), tip = el('div', { id:'popisN', hidden:true });
+  document.body.append(tip);
+  const ukaz = e => {
+    const b = e.target.closest('button[data-popis]');
+    if (!b) { tip.hidden = true; return; }
+    const r = b.getBoundingClientRect();
+    tip.textContent = b.dataset.popis;
+    tip.hidden = false;
+    tip.style.left = N.clientWidth + 10 + 'px';
+    tip.style.top = round(r.top + 8) + 'px';
+  };
+  for (const ev of ['mouseover','focusin']) N.addEventListener(ev,ukaz);
+  for (const ev of ['mouseleave','focusout','mousedown','scroll']) N.addEventListener(ev,() => { tip.hidden = true; });
 }
 const akce = { podkladT: () => spust('podklad'), refOdpoj: () => { if (!refVyb) { hlas('Nejdřív klikni na referenci v seznamu.'); return; } const k = refVyb, e = V.model.prvky.filter(q => q.t === 'blok' && q.nazev === k), pred = V.bloky; V.zmen(V.model, e, []); V.zapis({ d: () => { V.bloky = new Map(pred); V.bloky.delete(k); V.zahod(); }, u: () => { V.bloky = pred; V.zahod(); } }); refVyb = null; zmena(); hlas('Reference je odpojená. Cmd+Z ji vrátí.'); }, spravce: () => otevriSpravce(), xref: () => { if (OS.xrefy(V).length) spust('xref'); else hlas('Tenhle výkres se na žádné soubory neodkazuje. Cizí výkres pod kresbu vloží „Podklad“.'); }, list: () => novyList(), otevrit: otevri, ulozit: () => uloz(), zpet, vpred, napoveda: () => napoveda(), pdf: tiskni, novy: async () => { const h = await formular('Nový výkres', [{ id: 'j', n: 'Jednotky', v: ['milimetry (stavba)', 'metry (situace)'], h: 'milimetry (stavba)' }], 'Založit'); if (h) nacti(OS.sablona(OS.prazdny(h.j.startsWith('metry') ? 'm' : 'mm')), 'Nový výkres', { prazdny: true }); }, hladina: async () => { const h = await formular('Nová hladina', [{ id: 'n', n: 'Název', h: '' }, { id: 'ty', n: 'Typ čáry', v: typyCar(), h: 'Continuous' }, { id: 'tl', n: 'Tloušťka (mm)', v: TL.map(x => cislo(x, 2)), h: '0,25' }], 'Přidat'); const n = h && cistyNazev(h.n); if (n && !V.hladiny.has(n)) { V.zmenHladinu(n, { nazev: n, barva: 7, tl: parseFloat(h.tl.replace(',', '.')), typ: h.ty, vid: true, zamek: false, tisk: true }); hladina = n; zmena(); } } };
-$$('[data-zal]').forEach(b => { b.onclick = () => { $$('[data-zal]').forEach(q => { q.classList.toggle('ted', q === b); $('#' + q.dataset.zal).hidden = q !== b; }); prikaz.focus(); }; }); $$('[data-akce]').forEach(b => { b.onclick = () => akce[b.dataset.akce](); }); $$('[data-prep]').forEach(b => b.prepend(ikona('p_' + b.dataset.prep))); $$('[data-prep]').forEach(b => { b.onclick = () => { prepni(b.dataset.prep); prikaz.focus(); }; }); stavPrep(); stred.classList.toggle('svetly', !prep.tma);
+$$('[data-zal]').forEach(b => { b.onclick = () => { $$('[data-zal]').forEach(q => { q.setAttribute('aria-selected', String(q === b)); q.classList.toggle('ted', q === b); $('#' + q.dataset.zal).hidden = q !== b; }); prikaz.focus(); }; }); $$('[data-akce]').forEach(b => { b.onclick = () => akce[b.dataset.akce](); }); $$('[data-prep]').forEach(b => b.prepend(ikona('p_' + b.dataset.prep))); $$('[data-prep]').forEach(b => { b.onclick = () => { prepni(b.dataset.prep); prikaz.focus(); }; }); stavPrep(); stred.classList.toggle('svetly', !prep.tma);
 $('#uchopyMenu').append(...Object.entries(NAZVY).map(([k, n]) => { const i = el('input', { type: 'checkbox', checked: prep.body[k], onchange: () => { prep.body[k] = i.checked; prep.chyt = true; localStorage.os_prep = JSON.stringify(prep); stavPrep(); } }); return el('label', {}, i, n); }));
 $('#uchopyVice').onclick = e => { e.stopPropagation(); $('#uchopyMenu').hidden = !$('#uchopyMenu').hidden; }; addEventListener('mousedown', e => { if (!e.target.closest('#uchopyMenu,#uchopyVice')) $('#uchopyMenu').hidden = true; });
 const velikost = () => { W = stred.clientWidth; H = stred.clientHeight; D = devicePixelRatio || 1; for (const c of [platno, vrch]) { c.width = W * D; c.height = H * D; } kresli(); }; new ResizeObserver(velikost).observe(stred); velikost(); nastavMer(+localStorage.os_mer || 50);
+// Průvodce čte stav cvičného výkresu. Kreslí se běžnými příkazy MS a KN.
+let cvicny = null;
+const ukonciLekci = () => {
+  cvicny = null;
+  $('#navod').lastChild.textContent = 'Průvodce';
+  $('#lekce').hidden = true;
+};
+function obnovLekci() {
+  if (!cvicny) return;
+  if (V !== cvicny || L !== V.model || edB) { ukonciLekci(); return; }
+  const nastav = (i, nadpis, pokyn, tlacitko, akce) => {
+    $('#postup').textContent = i + ' / 3';
+    $('#lekceNazev').textContent = nadpis;
+    $('#pokyn').textContent = pokyn;
+    $('#dalsi').hidden = !tlacitko;
+    $('#dalsi').textContent = tlacitko || '';
+    $('#dalsi').onclick = akce || null;
+  };
+  if (!V.model.prvky.some(e => OS.mistnost(e))) {
+    const kreslim = bezi?.n === 'mistnost';
+    nastav(1, 'Nakresli místnost', kreslim ?
+      (ceka?.od ? 'Klikni na protější roh. Pro přesné rozměry napiš šířku, stiskni Tab a zadej výšku v mm.' :
+        'Klikni do plochy na první roh a pak na protější. Název můžeš změnit vpravo.') :
+      'Vyber nástroj Místnost nebo napiš MS a potvrď klávesou Enter.', kreslim ? '' : 'Místnost', () => spust('mistnost'));
+  } else if (V.model.prvky.some(e => e.t === 'blok' && !OS.mistnost(e))) {
+    nastav(3, 'Hotovo! První půdorys je na světě.', 'Kolečkem přiblížíš detail, stisknutým kolečkem posuneš pohled. Výkres uložíš jako DXF tlačítkem Uložit.', 'Dokončit', () => $('#ukoncit').click());
+  } else if (bezi?.b && bezi.n === 'knihovna') {
+    nastav(3, 'Umísti vybavení', 'Klikni do místnosti. Pro otočení o 90° použij volbu pod výkresem.');
+  } else {
+    nastav(2, 'Vyber vybavení', $('#knihovna').hidden ?
+      'Otevři knihovnu bloků (KN) a vyber třeba jídelní stůl.' :
+      'Klikni na náhled bloku. Hledat můžeš i bez háčků a čárek.',
+      $('#knihovna').hidden ? 'Knihovna bloků' : '', () => spust('knihovna'));
+  }
+}
+$('#ukoncit').onclick = () => {
+  ukonciLekci();
+  if (['mistnost','knihovna'].includes(bezi?.n)) zrus();
+  zobrazKnihovnu(false);
+};
+const uvod = $('#uvod');
+$('#navod').onclick = () => {
+  if (cvicny) { $('#ukoncit').click(); return; }
+  if (edB) { hlas('Nejdřív dokonči úpravu bloku.'); return; }
+  uvod.showModal();
+  $('#zacit').focus();
+};
+$('#preskoc').onclick = $('#sam').onclick = () => uvod.close();
+uvod.onclose = () => {
+  try { localStorage.os_uvod = '1'; } catch { /* soukromé okno */ }
+  prikaz.focus();
+};
+$('#zacit').onclick = () => {
+  uvod.close();
+  zobrazKnihovnu(false);
+  nacti(OS.sablona(OS.prazdny('mm')), 'První půdorys', { prazdny:true });
+  cvicny = V;
+  $('#navod').lastChild.textContent = 'Ukončit průvodce';
+  $('#lekce').hidden = false;
+  spust('mistnost');
+  prikaz.focus();
+};
+// Ukázka používá stejné křivky jako knihovna.
+for (const [jmenoBloku,x,y,velikost,uhel] of [
+  ['Gauč',106,102,98,0], ['Konferenční stolek',106,144,61,0],
+  ['Křeslo',169,144,42,-90], ['Stůl kulatý',107,229,88,0],
+  ['Pokojová rostlina',240,104,46,0], ['Komoda',251,178,68,-90]
+]) {
+  const b = OS.KNIHOVNA.find(q => q.n === jmenoBloku);
+  if (!b) continue;
+  const tvar = document.createElementNS('http://www.w3.org/2000/svg','path');
+  tvar.setAttribute('d',obrysBloku(OS.prvkyBloku(null,b)));
+  tvar.setAttribute('transform',`translate(${x} ${y}) rotate(${uhel}) scale(${velikost/46}) translate(-27 -27)`);
+  tvar.setAttribute('vector-effect','non-scaling-stroke');
+  $('#ukazkaPudorysu').append(tvar);
+}
 nacti(OS.sablona(OS.prazdny('mm')), 'Nový výkres', { prazdny: true }); snimek(); prikaz.focus();
 (async () => { const z = await db(s => s.getAll()); await db(s => s.delete('posledni')); for (const d of z) if (d && d.t) try { otevriText(d.t, d.jmeno, { id: d.id || ++dokId, neulozeno: d.neulozeno }); if (!d.id || d.t.length > 2e7) await zaloha(); } catch (e) { console.warn('záloha', e); } })().catch(() => {});
+let poprve = true;
+try { poprve = !localStorage.os_uvod; } catch { /* soukromé okno */ }
+if (poprve) $('#navod').click();
 nactiMoje(); window.OSapp = { doky, predej, hlidej, otevriHandle, uloz, vlozMuj, upravBlok, konecBloku, get moje() { return mojeB; }, get dyn() { return dyn; }, get sledovane() { return sledovane; }, get horky() { return horky; }, get ramecek() { return ramecek; }, pohled: () => pohledy.get(L), kresli, get cil() { return cil; }, get chyceny() { return chyceny; }, get V() { return V; }, get L() { return L; }, get vyber() { return vyber; }, spust, prejdi, otevriText, pripravTisk, naPx, ukazVse, zapis: () => OS.zapis(V), nastavMer };
 })();

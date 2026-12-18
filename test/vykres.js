@@ -83,6 +83,46 @@ t('hladina: přejmenování a typ čáry projdou do původního souboru', () => 
   const z = OS.prazdny(); z.zmen(z.model, [], [obd(0, 0, 9, 9)]); const v = OS.cti(OS.zapis(z)); v.prejmenujHladinu(H, 'Nosné stěny'); v.zmenHladinu('Nosné stěny', { typ: 'Hranice' }); v.ltscale = 2; v.ltZmena = true; const w = OS.cti(OS.zapis(v)); a(!w.hladiny.has(H)); a.equal(w.model.prvky[0].hl, 'Nosné stěny'); a.equal(w.hladiny.get('Nosné stěny').typ, 'Hranice'); a(w.typy.get('Hranice').vzor.length === 6); a.equal(w.ltscale, 2); v.zpet(); v.zpet(); a.equal(v.model.prvky[0].hl, H);
 });
 t('zkratky příkazů se nepletou', () => { const q = require('fs').readFileSync(require('path').join(__dirname, '../vykres/app.js'), 'utf8'), z = {}; for (const m of q.matchAll(/^  (\w+): \{ n: '[^']+', k: '([^']+)'(?:, i: \[([^\]]*)\])?/gm)) for (const k of [m[2], ...(m[3] || '').replace(/[' ]/g, '').split(',').filter(Boolean)]) { a(!z[k.toLowerCase()], `${k}: ${z[k.toLowerCase()]} a ${m[1]}`); z[k.toLowerCase()] = m[1]; } a(z.sc === 'meritko' && z.sch === 'schody'); });
+t('řez mění jen vybranou vložku a po uložení lze obnovit půdorys', () => {
+  const bloky = OS.KNIHOVNA.filter(b => b.rez);
+  a(bloky.some(b => b.n === 'WC'));
+  a(OS.KNIHOVNA.filter(b => ['Koupelna', 'Kuchyně'].includes(b.sk)).every(b => b.rez));
+  for (const jednotka of ['mm','m']) {
+    const v = OS.prazdny(jednotka);
+    for (const b of bloky) {
+      const puvodni = { ...OS.zKnihovny(v,b,'ZTI'), p:[15,30], uhel:Math.PI/2, sx:-1, sy:1.2 };
+      const rez = OS.upravZarizeni(v,puvodni,{ rez:true });
+      a.deepEqual({ ...rez, nazev:puvodni.nazev },puvodni);
+      a.notDeepEqual(v.bloky.get(rez.nazev).prvky,v.bloky.get(puvodni.nazev).prvky);
+      a.deepEqual(OS.uchopyZarizeni(v,rez),[]);
+      v.zmen(v.model,[],[puvodni,rez]);
+    }
+    const w = OS.cti(OS.zapis(v));
+    a.equal(w.model.prvky.length,2*bloky.length);
+    for (let i=0; i<w.model.prvky.length; i+=2) {
+      const [p,r] = w.model.prvky.slice(i,i+2);
+      a.equal(OS.zarizeni(p).rez,false);
+      a.equal(OS.zarizeni(r).rez,true);
+      a.equal(OS.upravZarizeni(w,r,{ rez:false }).nazev,p.nazev);
+      const o = w.rozloz(r).o;
+      a(o.every(Number.isFinite) && o[2]>o[0] && o[3]>o[1],r.nazev);
+      if (p.nazev === 'WC') {
+        // Nerovnoměrné měřítko aproximuje kruhové oblouky. Samotná definice má přesně 625 mm.
+        const zaklad = w.rozloz({ ...r, sx:1, sy:1, uhel:0 }).o;
+        blizko((zaklad[2]-zaklad[0])*w.naMm(),625);
+        blizko((o[3]-o[1])*w.naMm(),625,.1);
+      }
+    }
+  }
+});
+t('změna rozměru umyvadla zachová řez a přepnutí zpět nové rozměry', () => {
+  const v = OS.prazdny(), b = OS.KNIHOVNA.find(q => q.n === 'Umyvadlo');
+  const e = OS.zKnihovny(v,b,'ZTI',{ rez:true });
+  const n = OS.upravZarizeni(v,e,{ h:520 });
+  a(OS.zarizeni(n).rez);
+  a.equal(OS.upravZarizeni(v,n,{ rez:false }).nazev,'Umyvadlo 600x520');
+  a.equal(OS.zarizeni({ t:'blok', nazev:'Neznámý - REZ' }),null);
+});
 t('zařízení: rozměry z názvu, úchop drží protější hranu', () => {
   const v = OS.prazdny(), b = OS.KNIHOVNA.find(q => q.n === 'Skříň'), e = { ...OS.zKnihovny(v, b, 'Vybavení', { s: 1200, h: 600 }), p: [5000, 0] }; a.equal(e.nazev, 'Skříň 1200x600'); const n = OS.uchopyZarizeni(v, e)[0][1]([6000, -100]); a.equal(n.nazev, 'Skříň 1600x600'); blizko(n.p[0] - 800, 4400); const d = OS.uchopyZarizeni(v, e)[2][1]([5000, -450]); a.equal(d.nazev, 'Skříň 1200x450'); a.deepEqual(d.p, [5000, 0]);
   const o = { ...e, uhel: Math.PI / 2 }, w = OS.uchopyZarizeni(v, o)[0][1]([5000, 900]); a.equal(w.nazev, 'Skříň 1500x600'); blizko(w.p[1], 150); for (const q of OS.KNIHOVNA) if (q.par) a(OS.zarizeni(OS.zKnihovny(v, q, 'Vybavení')), q.n);
