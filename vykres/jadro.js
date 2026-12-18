@@ -446,6 +446,21 @@ const uchopy = e => { // body, za které jde prvek tahat: [bod, (nový bod) → 
   return [];
 };
 
-root.OS = { Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
+// Úhlová kóta mezi dvěma úsečkami: oblouk v té výseči, kde leží bod q, vynášecí čáry, čárky na koncích a úhel ve stupních
+const uhlovaKota = (a1, b1, a2, b2, q, o) => {
+  const I = prusecik(a1, b1, a2, b2, false), r = I && vzd(q, I); if (!I || !(r > EPS)) return null; const nor = u => ((u % TAU) + TAU) % TAU;
+  const P = [[a1, b1], [a2, b2]].flatMap(([a, b], i) => { const u = atan2(b[1] - a[1], b[0] - a[0]); return [[nor(u), i], [nor(u + PI), i]]; }).sort((x, y) => x[0] - y[0]), aq = nor(atan2(q[1] - I[1], q[0] - I[0]));
+  let k = 0; for (let j = 0; j < 4; j++) { const d = nor(P[(j + 1) % 4][0] - P[j][0]); if (nor(aq - P[j][0]) <= d) { k = j; break; } }
+  const z = P[k][0], roz = nor(P[(k + 1) % 4][0] - z), st = roz * 180 / PI, g = [], hl = o.hl, cara = (a, b) => g.push({ t: 'cara', hl, b: [a, b], uz: false }), na = (u, d) => [I[0] + cos(u) * d, I[1] + sin(u) * d];
+  g.push({ t: 'oblouk', hl, s: I, r, a0: z, a1: z + roz });
+  for (const [u, i] of [P[k], P[(k + 1) % 4]]) {
+    const usek = i ? [a2, b2] : [a1, b1], dal = max(0, ...usek.map(p => (p[0] - I[0]) * cos(u) + (p[1] - I[1]) * sin(u))); if (r > dal + o.exo) cara(na(u, dal + o.exo), na(u, r + o.exe));
+    const c = na(u, r), t = [cos(u + PI / 4) * o.asz * Math.SQRT1_2, sin(u + PI / 4) * o.asz * Math.SQRT1_2]; cara([c[0] - t[0], c[1] - t[1]], [c[0] + t[0], c[1] + t[1]]);
+  }
+  const m = z + roz / 2; let tu = m - PI / 2; while (tu > PI / 2 + 1e-6) tu -= PI; while (tu <= -PI / 2 + 1e-6) tu += PI;
+  g.push({ t: 'text', hl, p: na(m, r + o.gap + o.v / 2), v: o.v, s: cislo(st, abs(st - round(st)) < .05 ? 0 : 1) + '°', uhel: tu, zar: 1, svis: 2, styl: o.styl || 'Standard' });
+  return g;
+};
+root.OS = { uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
 if (typeof module !== 'undefined') module.exports = root.OS;
 })(typeof window !== 'undefined' ? window : globalThis);

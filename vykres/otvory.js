@@ -36,11 +36,11 @@ const kresba = (v, o) => {
 const zaloz = (v, o) => { const n = nazev(o); if (!v.bloky.has(n)) v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: kresba(v, o) }); return n; };
 const uhelCteni = u => { while (u > PI / 2 + 1e-6) u -= PI; while (u <= -PI / 2 + 1e-6) u += PI; return u; };
 const VYZVY = { TYP: 'Druh', CISLO: 'Číslo', OZN: 'Označení', SIRKA: 'Šířka', VYSKA: 'Výška' };
-// Texty značky. Bublina se čte vždy vodorovně, rozměry podél osy: šířka nad čarou, výška pod ní.
+// Texty značky. Bublina se čte vždy vodorovně. Dveře mají podél osy i rozměry: šířka nad čarou, výška pod ní.
 const znacka = (v, o, p, u, h, styl) => {
   const U = 1 / v.naMm(), k = o.m, n = [-sin(u), cos(u)], B = [p[0] + n[0] * o.d * U, p[1] + n[1] * o.d * U], z1 = o.d < 0 ? -1 : 1, st = z1 * (o.t / 2 + (Math.abs(o.d) - 4 * k - o.t / 2) / 2) * U, S = [p[0] + n[0] * st, p[1] + n[1] * st], a = uhelCteni(u + PI / 2), q = [-sin(a) * 2.2 * k * U, cos(a) * 2.2 * k * U];
   const t = (tag, x, vyska, s, uhel) => ({ t: 'text', tag, s: String(s), p: x, v: vyska * k * U, uhel, zar: 1, svis: 2, styl, hl: '0', barva: 0, tl: -2 });
-  return [...(o.druh === 'DVERE' ? [t('TYP', [B[0], B[1] + 1.9 * k * U], 1.9, h.TYP ?? 'D', 0), t('CISLO', [B[0], B[1] - 1.9 * k * U], 1.9, h.CISLO ?? '01', 0)] : [t('OZN', B, 1.9, h.OZN ?? 'O01', 0)]), t('SIRKA', [S[0] + q[0], S[1] + q[1]], 2, h.SIRKA ?? o.s, a), t('VYSKA', [S[0] - q[0], S[1] - q[1]], 2, h.VYSKA ?? vyskaText(o), a)];
+  return [...(o.druh === 'DVERE' ? [t('TYP', [B[0], B[1] + 1.9 * k * U], 1.9, h.TYP ?? 'D', 0), t('CISLO', [B[0], B[1] - 1.9 * k * U], 1.9, h.CISLO ?? '01', 0)] : [t('OZN', B, 1.9, h.OZN ?? 'O01', 0)]), ...(o.druh === 'DVERE' ? [t('SIRKA', [S[0] + q[0], S[1] + q[1]], 2, h.SIRKA ?? o.s, a), t('VYSKA', [S[0] - q[0], S[1] - q[1]], 2, h.VYSKA ?? vyskaText(o), a)] : [])]; // okno nese jen bublinu, rozměry jsou ve Vlastnostech
 };
 const vyskaText = o => o.par ? `${o.v}(${o.par})` : String(o.v);
 const presZ = (o, z) => o.iz && (o.izs !== 'B') === (z > 0) ? o.iz : 0, minD = o => o.t / 2 + presZ(o, o.d) + (o.par ? 19 : 13) * o.m, vychoziD = (o, z) => z * Math.round((o.t / 2 + presZ(o, z) + (o.par ? 21 : 16) * o.m) / 10) * 10; // značka až za zateplením

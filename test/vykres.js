@@ -210,4 +210,21 @@ t('odsazení uzavřené křivky s opakovaným prvním bodem, zaoblení s nulový
   a.equal(OS.rovnobezka(cara([[5, 5], [5, 5]]), 10, [0, 0]), null); const z = OS.zaobli(cara([[0, 0], [0, 0]]), [0, 0], cara([[0, 5], [5, 5]]), [3, 5], 1); a(!z || z.every(e => !JSON.stringify(e).includes('null')));
 });
 t('zmen s prvkem, který v listu už není, přidané prvky neztratí', () => { const v = OS.prazdny(), b = cara([[0, 0], [1, 0]]); v.zmen(v.model, [cara([[5, 5], [6, 6]])], [b]); a(v.model.prvky.includes(b)); const c = cara([[0, 1], [1, 1]]), d = cara([[0, 2], [1, 2]]); v.zmen(v.model, [b, b], [c, d]); a(v.model.prvky.includes(c) && v.model.prvky.includes(d)); });
+t('popisek místnosti jde posunout zvlášť a posun přežije změnu rozměrů i uložení', () => {
+  const v = OS.prazdny(), e = mist(v, 0, 0, 4000, 3000, 1), u = OS.uchopyMistnosti(v, e), g = u[u.length - 1]; a.equal(g[2], 'popis'); const N = e.at.find(q => q.tag === 'NAZEV');
+  const p = g[1]([N.p[0] + 800, N.p[1] - 500]); a.deepEqual(OS.mistnost(p), OS.mistnost(e)); a.deepEqual(p.p, e.p); blizko(p.at.find(q => q.tag === 'CISLO').p[0] - e.at.find(q => q.tag === 'CISLO').p[0], 800);
+  const r = OS.uchopyMistnosti(v, p)[2][1]([5000, 3500]), Nr = r.at.find(q => q.tag === 'NAZEV'); blizko(Nr.p[0], 2500 + 800); blizko(Nr.p[1], 1750 - 500);
+  v.zmen(v.model, [], [r]); const w = OS.cti(OS.zapis(v)), x = w.model.prvky[0].at.find(q => q.tag === 'NAZEV'); blizko(x.p[0], 3300, 1e-6); blizko(x.p[1], 1250, 1e-6);
+});
+t('okno má jen bublinu, dveře i rozměry; přežije uložení', () => {
+  const v = OS.prazdny(); v.model.prvky = [obd(0, 0, 6000, 4000), obd(300, 300, 5400, 3400)]; const ok = OS.vytvorOtvor(v, { ...OS.VYCHOZI_OTVOR.OKNO, t: 300, m: 50, d: 1200 }, [4000, 150], 0, 'Okna a dveře'), dv = OS.vytvorOtvor(v, { ...OS.VYCHOZI_OTVOR.DVERE, t: 300, m: 50, d: -950 }, [2000, 150], 0, 'Okna a dveře');
+  a.deepEqual(ok.at.map(q => q.tag), ['OZN']); a.deepEqual(dv.at.map(q => q.tag).sort(), ['CISLO', 'SIRKA', 'TYP', 'VYSKA']); v.zmen(v.model, [], [ok, dv]);
+  const w = OS.cti(OS.zapis(v)), b = w.model.prvky.filter(q => q.t === 'blok'); a.deepEqual(b[0].at.map(q => q.tag), ['OZN']); a.equal(OS.otvor(b[0]).s, OS.VYCHOZI_OTVOR.OKNO.s); a.equal(OS.upravOtvor(w, b[0], { s: 1500 }).at.length, 1); a.equal(b[1].at.length, 4);
+});
+t('šikmá kóta ukáže skutečnou délku, úhlová kóta úhel ve stupních', () => {
+  const v = OS.prazdny(), k = { t: 'kota', hl: 'Kóty', a: [0, 0], b: [3000, 4000], p: [-1000, 1000], uhel: null, v: 125, styl: 'Standard' }; a.deepEqual(v.textKoty(k), ['5000']); v.zmen(v.model, [], [k]); const w = OS.cti(OS.zapis(v)); a.equal(w.model.prvky[0].uhel, null); a.deepEqual(w.textKoty(w.model.prvky[0]), ['5000']);
+  const o = { hl: 'Kóty', v: 125, asz: 125, exo: 75, exe: 100, gap: 31 }, s = (q, b = [3000, 3000]) => OS.uhlovaKota([0, 0], [4000, 0], [0, 0], b, q, o).find(e => e.t === 'text').s;
+  a.equal(s([2000, 600]), '45°'); a.equal(s([-2000, 600]), '135°'); a.equal(s([2000, 600], [3000, 4000]), '53,1°'); a.equal(OS.uhlovaKota([0, 0], [1, 0], [0, 1], [1, 1], [2, 2], o), null);
+  const g = OS.uhlovaKota([0, 0], [1000, 0], [0, 0], [0, 1000], [3000, 3000], o), ob = g.find(e => e.t === 'oblouk'); blizko(ob.a1 - ob.a0, Math.PI / 2); a.equal(g.filter(e => e.t === 'cara').length, 4); // krátké úsečky: vynášecí čáry k oblouku a dvě čárky
+});
 console.log(`\n${n} testů v pořádku`);

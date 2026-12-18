@@ -58,7 +58,7 @@ Výkres může ležet kdekoli v počítači, do repozitáře ho nedávej.
 - **Připojené výkresy (XR):** vybereš DXF a program je dosadí na místo referencí. Obsah reference se do souboru nezapisuje.
 - **Terén:** z vrstevnic s výškou (i z připojeného zaměření) udělá plochu. RV srovná uzavřenou čáru do roviny, vodorovné, se spádem nebo podle výšek v rozích, dopočítá svahy, nové vrstevnice a kubatury a umí vyrovnat výkop s násypem. VT ukáže výšku pod kurzorem, RT udělá řez, VV dá vrstevnice k ruční úpravě, PT přepočítá.
 - **Bloky:** dveře (jednokřídlé, dvoukřídlé, posuvné, jen otvor) a okna jako parametrický blok. Najdou si stěnu pod kurzorem i její tloušťku, rozměry jdou měnit kdykoli. Na ose nesou značku s bublinou (druh, číslo, rozměry), stejný výrobek dostane stejné číslo.
-- **Popsat:** text, řetězcové kóty, výškové kóty, odkazy, bloky.
+- **Popsat:** text, řetězcové kóty, šikmé kóty (DAL), úhlové kóty (DAN), výškové kóty, odkazy, bloky.
 - **Upravit:** posun, kopie, otočení, zrcadlení, odsazení, oříznutí, prodloužení, spojení, zaoblení rohu, protažení, přerušení, rozbití, převzetí vzhledu.
 - **Hydroizolace (HI):** vedeš jednu křivku, kreslí se jako plné obdélníky mezi dvěma tenkými čarami. Šířka na papíře je stejná v každém měřítku.
 - **Oblast měřítka (MO):** detail 1:5 vedle půdorysu 1:50 v jednom modelu. Obtáhneš část výkresu a napíšeš měřítko. Uvnitř se čáry, kóty a texty řídí tímto měřítkem.
