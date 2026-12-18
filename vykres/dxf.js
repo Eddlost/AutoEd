@@ -7,8 +7,8 @@ const FORMATY = { A4: [210, 297], A3: [420, 297], A2: [594, 420], A1: [841, 594]
 
 const dekoduj = buf => {
   const b = new Uint8Array(buf), zac = new TextDecoder('latin1').decode(b.subarray(0, 4000));
-  if (/^AC10\d\d/.test(zac)) throw new Error('Tohle je DWG. Ulož ho v AutoCADu jako DXF (příkaz DXFOUT) a otevři ten.');
-  if (zac.startsWith('AutoCAD Binary DXF')) throw new Error('Binární DXF neumím. Ulož ho jako textové DXF.');
+  if (/^AC10\d\d/.test(zac)) throw new Error('Tohle je DWG. Ulož ho ve svém CADu jako DXF a otevři ten.');
+  if (/^\w+ Binary DXF/.test(zac)) throw new Error('Binární DXF neumím. Ulož ho jako textové DXF.');
   if (!/^\s*(0|999)\r?\n/.test(zac.replace(/^ï»¿/, ''))) throw new Error('Tohle není DXF.');
   const ver = +(zac.match(/\$ACADVER\s+1\s+AC(\d+)/) || [, 1032])[1], kod = (zac.match(/\$DWGCODEPAGE\s+3\s+ANSI_(\d+)/) || [, 1250])[1];
   return new TextDecoder(ver >= 1021 ? 'utf-8' : 'windows-' + kod).decode(b);
@@ -32,7 +32,7 @@ const krivka = (p, ctrl, w, uzly, n) => { // B-spline: de Boor
 const elipsa = (s, o, k, a, b) => { let d = b - a; while (d <= 1e-9) d += 2 * PI; const n = max(8, Math.ceil(d / (PI / 36))), v = []; for (let i = 0; i <= n; i++) { const t = a + d * i / n; v.push([s[0] + cos(t) * o[0] - sin(t) * k * o[1], s[1] + cos(t) * o[1] + sin(t) * k * o[0]]); } return v; };
 
 // ── čtení ──
-// AutoCAD k blokům přibaluje náhledové obrázky, klidně stovky MB. K ničemu nejsou, výkres by jen zahltily.
+// CAD programy k blokům přibalují náhledové obrázky, klidně stovky MB. K ničemu nejsou, výkres by jen zahltily.
 const bezNahledu = t => {
   if (t.length < 5e6) return t; const z = t.search(/\r?\n\s*2\r?\nBLOCK_RECORD\r?\n/); if (z < 0) return t; const k = t.indexOf('ENDTAB', z); if (k < 0) return t; const v = []; let i = z, pryc = 0;
   while (i < k) { const j = t.indexOf('\n310', i); if (j < 0 || j > k) { v.push(t.slice(i, k)); break; } const a = t.indexOf('\n', j + 1), b = a < 0 ? -1 : t.indexOf('\n', a + 1); if (b < 0 || !/^310\s*$/.test(t.slice(j + 1, a))) { v.push(t.slice(i, j + 4)); i = j + 4; continue; } v.push(t.slice(i, j)); pryc += b - j; i = b; }
@@ -160,7 +160,7 @@ const cti = text => {
   v.ktiTvar = h => [...v.styly.values()].find(s => s.h === h);
   // kóty: vzhled z původního bloku
   for (const e of cekaKoty) { const b = v.bloky.get(e.blokKoty), tx = b && b.prvky.find(q => q.t === 'text'); if (b && b.prvky.length) e.g = b.prvky; const S = v.kotStyly.get(e.ks); e.v = tx ? tx.v : S ? S.txt : 0; e.styl = tx ? tx.styl : (v.ktiTvar(S && S.hStyl) || {}).nazev; delete e.blokKoty;
-    if (!e.g || !tx) continue; // text nech tam a tak, jak ho nakreslil AutoCAD
+    if (!e.g || !tx) continue; // text nech tam a tak, jak ho nakreslil původní program
     const tt = e.g.filter(q => q.t === 'text'), stred = q => { const r = v.ramTextu(q); return [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]; }, c = tt.map(stred).reduce((a, q) => [a[0] + q[0] / tt.length, a[1] + q[1] / tt.length], [0, 0]), tam = e.tp; delete e.tp; if (tam || OS.vzd(c, v.stredTextu(e)) > e.v * .5) e.tp = c;
     { // Velikosti si kóta bere ze své původní kresby. Styl v souboru po převodu z DWG často nesedí (jiné měřítko, vlastní nastavení kóty) a po prvním tažení by se kóta překreslila jinak.
       const O = v.osaKoty(e), n = [-O.d[1], O.d[0]], odOsy = q => (q[0] - e.p[0]) * n[0] + (q[1] - e.p[1]) * n[1], S0 = S || v.stylKoty(e), kp = {}, bl = e.g.find(q => q.t === 'blok' && abs(q.sx) > 0), sr = e.g.find(q => q.t === 'srafa' && q.hr && q.hr[0]);
@@ -190,7 +190,7 @@ const cti = text => {
 
 // ── zápis ──
 const f = n => { const s = (Math.abs(n) < 1e-12 ? 0 : n).toFixed(10).replace(/\.?0+$/, ''); return s === '-0' ? '0' : s; };
-// AutoCAD zná jen pevnou řadu tlouštěk, kvůli jiné odmítne celý soubor
+// DXF zná jen pevnou řadu tlouštěk, kvůli jiné odmítne celý soubor
 const RADA_TL = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211], tlDxf = t => RADA_TL.reduce((a, b) => Math.abs(b - t * 100) < Math.abs(a - t * 100) ? b : a);
 const escDxf = s => s.replace(/Ø/g, '%%c').replace(/±/g, '%%p').replace(/°/g, '%%d');
 const zapis = (v) => {
@@ -200,7 +200,7 @@ const zapis = (v) => {
   const ven = q => { const o = []; for (let i = 0; i < q.length; i += 2) o.push(String(q[i]).padStart(3), typeof q[i + 1] === 'number' ? (q[i] >= 10 && q[i] < 60 || q[i] >= 140 && q[i] < 148 || q[i] >= 210 && q[i] < 240 ? f(q[i + 1]) : String(q[i + 1])) : q[i + 1]); return o; };
   // typy čar, písma a hladiny, které v původním souboru nejsou
   for (const h of v.hladiny.values()) if (!h.docasna && !v.typy.has(h.typ)) { const q = TYPY.find(w => w[0] === h.typ); if (q) v.typy.set(q[0], { nazev: q[0], popis: q[1], vzor: q[2].map(d => ({ d })) }); }
-  let hTvary = null; const tvary = () => { if (hTvary) return hTvary; const je = [...v.styly.values()].find(q => !q.nazev && /ltypeshp/i.test(q.font) && q.h); if (je) return hTvary = je.h; hTvary = H(); tab('STYLE', ven([0, 'STYLE', 5, hTvary, 330, T('STYLE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbTextStyleTableRecord', 2, '', 70, 1, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, 'ltypeshp.shx', 4, ''])); return hTvary; }; // tvary v typech čar (vlnovka izolace) bere AutoCAD z ltypeshp.shx
+  let hTvary = null; const tvary = () => { if (hTvary) return hTvary; const je = [...v.styly.values()].find(q => !q.nazev && /ltypeshp/i.test(q.font) && q.h); if (je) return hTvary = je.h; hTvary = H(); tab('STYLE', ven([0, 'STYLE', 5, hTvary, 330, T('STYLE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbTextStyleTableRecord', 2, '', 70, 1, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, 'ltypeshp.shx', 4, ''])); return hTvary; }; // tvary v typech čar (vlnovka izolace) se berou z ltypeshp.shx
   for (const t of v.typy.values()) if (!t.docasna && !T('LTYPE').jmena[t.nazev]) tab('LTYPE', ven([0, 'LTYPE', 5, H(), 330, T('LTYPE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbLinetypeTableRecord', 2, t.nazev, 70, 0, 3, t.popis, 72, 65, 73, t.vzor.length, 40, t.vzor.reduce((s, q) => s + abs(q.d), 0), ...t.vzor.flatMap(q => q.tvar ? [49, q.d, 74, q.f || 4, 75, q.tvar, 340, tvary(), 46, q.s || 1, 50, q.r || 0, 44, q.x || 0, 45, q.y || 0] : [49, q.d, 74, 0])]));
   const styl = {}; for (const s of v.styly.values()) if (s.nazev && !s.docasna && !T('STYLE').jmena[s.nazev]) { const h = H(); styl[s.nazev] = h; tab('STYLE', ven([0, 'STYLE', 5, h, 330, T('STYLE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbTextStyleTableRecord', 2, s.nazev, 70, 0, 40, 0, 41, s.sirka || 1, 50, 0, 71, 0, 42, 2.5, 3, s.font, 4, ''])); }
   for (const h of v.hladiny.values()) {
@@ -278,17 +278,17 @@ const zapis = (v) => {
     if (spodni.length) pridej(b.puv.reduce((m, z) => Math.min(m, z[0]), kde), spodni.flatMap(e => prvek(e, vl))); if (nove.length) pridej(kde, nove.flatMap(e => prvek(e, vl)));
   }
   if (noveBloky.length) pridej(Z.sekce.BLOCKS[1], noveBloky);
-  if (masek && Z.sekce.CLASSES) { // AutoCAD potřebuje znát třídu WIPEOUT a vědět, že se její rámeček nekreslí
+  if (masek && Z.sekce.CLASSES) { // Jiné CADy potřebují znát třídu WIPEOUT a vědět, že se její rámeček nekreslí
     const C = []; for (let i = Z.sekce.CLASSES[0]; i < Z.sekce.CLASSES[1]; i += 2) if (+R[i] === 1) C.push(R[i + 1].trim());
     if (!C.includes('WIPEOUT')) pridej(Z.sekce.CLASSES[1], ven([0, 'CLASS', 1, 'WIPEOUT', 2, 'AcDbWipeout', 3, 'WipeOut', 90, 2175, 91, masek, 280, 0, 281, 1])); if (!C.includes('WIPEOUTVARIABLES')) pridej(Z.sekce.CLASSES[1], ven([0, 'CLASS', 1, 'WIPEOUTVARIABLES', 2, 'AcDbWipeoutVariables', 3, 'WipeOut', 90, 0, 91, 1, 280, 0, 281, 0]));
     const K = Z.objekty[Z.koren], klic = (D, n) => { for (let i = 0; i < D.t.length - 1; i++) if (D.t[i][0] === 3 && D.t[i][1].trim() === n) return D.t[i + 1][1].trim(); return null; }, obj = r => pridej(Z.sekce.OBJECTS[1], ven(r));
     if (K && !klic(K, 'ACAD_WIPEOUT_VARS')) { const h = H(); pridej(K.z[1], ven([3, 'ACAD_WIPEOUT_VARS', 350, h])); obj([0, 'WIPEOUTVARIABLES', 5, h, 330, Z.koren, 100, 'AcDbWipeoutVariables', 70, 0]); }
     if (K) { const g = klic(K, 'AcDbVariableDictionary'), S = g && Z.objekty[g], d = S ? g : H(); if (!g || S && !klic(S, 'WIPEOUTFRAME')) { const h = H(); if (S) pridej(S.z[1], ven([3, 'WIPEOUTFRAME', 350, h])); else { pridej(K.z[1], ven([3, 'AcDbVariableDictionary', 350, d])); obj([0, 'DICTIONARY', 5, d, 330, Z.koren, 100, 'AcDbDictionary', 281, 1, 3, 'WIPEOUTFRAME', 350, h]); } obj([0, 'DICTIONARYVAR', 5, h, 330, d, 100, 'DictionaryVariables', 280, 0, 1, '0']); } }
   }
-  // WIPEOUT z cizích převodníků nemá odkazy 340 a 360 ani uzavřený obrys; AutoCAD by kvůli tomu odmítl celý soubor
+  // WIPEOUT z cizích převodníků nemá odkazy 340 a 360 ani uzavřený obrys; jiný CAD by kvůli tomu odmítl celý soubor
   for (let i = Z.sekce.BLOCKS[0]; i < Z.sekce.ENTITIES[1]; i += 2) if (+R[i] === 0 && R[i + 1].trim() === 'WIPEOUT') { const m = {}; let k = i + 2; for (; k < R.length && +R[k] !== 0; k += 2) m[+R[k]] = k; if (!m[340] && m[23]) upr.push([m[23] + 2, m[23] + 2, ['340', '0']]); if (!m[360] && m[71]) upr.push([m[71], m[71], ['360', '0']]);
     const x = []; for (let q = i + 2; q < k; q += 2) if (+R[q] === 14) x.push(q); const z = x[0], l = x[x.length - 1]; if (x.length > 2 && m[91] && (+R[z + 1] !== +R[l + 1] || +R[z + 3] !== +R[l + 3])) upr.push([m[91], m[91] + 2, [' 91', String(x.length + 1)]], [l + 4, l + 4, [' 14', R[z + 1], ' 24', R[z + 3]]]); i = k - 2; } // obrys musí být uzavřený
-  // výřezy s číslem 0 (vznikají převodem z DWG) by AutoCAD nechal prázdné
+  // výřezy s číslem 0 (vznikají převodem z DWG) by jiný CAD nechal prázdné
   const cislaVyrezu = v.listy.flatMap(l => l.z ? [l.vlastni, ...l.prvky.filter(e => e.t === 'vyrez').map(e => e.z)] : []).filter(Boolean).map(q => { for (let k = q[0]; k < q[1]; k += 2) if (+R[k] === 69) return +R[k + 1]; }), prevod = cislaVyrezu.includes(0);
   if (prevod) for (const l of v.listy) if (l.z) { let id = 2; const z = [l.vlastni, ...l.prvky.filter(e => e.t === 'vyrez').map(e => e.z)]; z.forEach((q, i) => { if (!q) return; for (let k = q[0]; k < q[1]; k += 2) if (+R[k] === 69) { const n = i ? id++ : 1; upr.push([k, k + 2, [' 69', String(n)]]); for (let m = q[0]; m < q[1]; m += 2) if (+R[m] === 68 && +R[m + 1] === 0) upr.push([m, m + 2, [' 68', String(n)]]); } }); }
   if (v.ltZmena && Z.hlav.$LTSCALE) upr.push([Z.hlav.$LTSCALE, Z.hlav.$LTSCALE + 2, [' 40', f(v.ltscale)]]);

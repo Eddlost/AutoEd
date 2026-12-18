@@ -1,5 +1,5 @@
 // Terén: připojené výkresy (xref), síť z vrstevnic, roviny se svahy, nové vrstevnice, kubatury a řez.
-// Rovina = uzavřená čára a v ní značka OS-ROVINA. Výšku, spád a svahy nese značka v atributech, takže je přečte i AutoCAD.
+// Rovina = uzavřená čára a v ní značka OS-ROVINA. Výšku, spád a svahy nese značka v atributech, takže je přečte i jiný CAD.
 // Uvnitř se počítá v metrech od místního počátku, výšky v m n. m.
 (function (root) {
 'use strict';

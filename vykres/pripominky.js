@@ -1,4 +1,4 @@
-// Připomínky pro agenta: blok s číslem ve výkresu. Text, stav a odpověď nese v atributech, takže je přečte program i AutoCAD.
+// Připomínky pro agenta: blok s číslem ve výkresu. Text, stav a odpověď nese v atributech, takže je přečte program i jiný CAD.
 // Hladina Připomínky se netiskne.
 (function (root) {
 'use strict';

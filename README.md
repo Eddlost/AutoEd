@@ -1,6 +1,6 @@
 # AutoEd
 
-**Open-source CAD pro české stavebnictví.** Kreslení stavebních výkresů v prohlížeči, ovládání jako v AutoCADu, soubory jsou rovnou DXF.
+**Open-source CAD pro české stavebnictví.** Kreslení stavebních výkresů v prohlížeči, ovládání jako v běžném CADu, soubory jsou rovnou DXF.
 
 **Vyzkoušej hned: https://eddlost.github.io/AutoEd/** (Chrome na počítači, nic se neinstaluje)
 
@@ -9,7 +9,7 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 - **Připravený na kreslení.** Nový výkres má hned hladiny pro stavbu, situaci a inženýrské sítě, typy čar, kótovací styly, šrafy stavebních materiálů, knihovnu bloků a rozpisku. Žádné shánění podpůrných souborů.
 - **Kreslí i tvůj AI agent.** Do výkresu napíšeš připomínku („tady chybí zpětný zásyp“), předáš ji a agent (Claude Code, Codex, Cursor…) výkres opraví. Nepotřebuješ klíč ani server. Návod je níže v oddílu [AI agent](#ai-agent) a v [AGENTS.md](AGENTS.md).
 - **Bez cizích balíčků.** Žádné `node_modules`, žádné knihovny ze sítě, žádný překlad. Všechno je čitelný JavaScript v tomhle repozitáři, hlídá to test. Výkresy se nikam neposílají, zůstávají ve tvém počítači.
-- **Podle AutoCADu pro Mac.** Zkratky, výběr, úchopy i psaní rozměrů jsou odměřené podle AutoCADu 2027 na Macu. Z verze pro Windows se mi dělá špatně.
+- **Ovládání, které znáš.** Zkratky, výběr, úchopy i psaní rozměrů fungují tak, jak jsi z CADu na Macu zvyklý. Z verzí pro Windows se mi dělá špatně.
 
 **Stav: prototyp.** Před odevzdáním výkres vždy zkontroluj.
 
@@ -18,7 +18,7 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 - **Na webu:** https://eddlost.github.io/AutoEd/
 - **U sebe:** stáhni repozitář a otevři `index.html` v Chrome.
 
-DWG zatím ulož v AutoCADu jako DXF. Vlastní čtečka DWG se připravuje.
+DWG zatím ulož ve svém CADu jako DXF. Vlastní čtečka DWG se připravuje.
 
 ## AI agent
 
@@ -45,18 +45,18 @@ DWG zatím ulož v AutoCADu jako DXF. Vlastní čtečka DWG se připravuje.
 - **Šrafy:** samostatný polygon v hladině Šrafy, na okolní čáry se neváže. Náhled pod kurzorem, výběr vzoru obrázkem, měřítko a úhel jdou měnit i potom.
 - **Chytat:** konec, střed, osa, kvadrant, průsečík, kolmo, vložení, nejbližší; nastavení je vpravo dole. Na listu se chytá i na výkres ve výřezu.
 - **Víc výkresů:** každý ve své záložce, kopírování mezi nimi přes `Cmd` + `C` a `Cmd` + `V`.
-- **Kóty z AutoCADu:** převezme jejich styl. Táhnout jde měřený bod, kótovací čára i text, vybraný řetěz najednou.
+- **Kóty z cizích výkresů:** převezme jejich styl. Táhnout jde měřený bod, kótovací čára i text, vybraný řetěz najednou.
 - **Hladiny:** barva, tloušťka čáry, zámek, viditelnost.
 - **Listy:** A4 až A0, výřezy v měřítku, rozpiska, tisk do vektorového PDF, černobíle i barevně.
 
-Ovládání je odměřené podle AutoCADu 2027 na Macu:
+Ovládání je odměřené podle zavedeného CADu na Macu:
 
 - Klikem se do výběru přidává, `Shift` odebírá, klik do prázdna začne okno a výběr nechá. Ruší ho jen `Esc`.
 - Úchop se chytí klikem, visí na kurzoru a potvrdí druhým klikem. Mezerník přepíná protažení, posun, otočení, měřítko a zrcadlení.
 - Rozměry se píší přímo u kurzoru, `Tab` zamkne délku a přejde na úhel. Trasování vede směry po 45° a od bodů, na kterých se zastavíš.
 - Pravé tlačítko otevře nabídku. Zkratky: `L`, `PL`, `REC`, `C`, `H`, `T`, `D`, `M`, `CO`, `RO`, `MI`, `O`, `TR`, `EX`, `J`, `F`, `S`, `BP`, `BR`, `DV`, `OK`… Při psaní se ukáže seznam, hledá i podle českých a anglických názvů.
 
-DWG je potřeba nejdřív uložit v AutoCADu jako DXF. Soubory uložené odsud AutoCAD 2027 otevře (zkoušeno na novém výkresu i na výkresu s 12 listy).
+DWG je potřeba nejdřív uložit ve svém CADu jako DXF. Soubory uložené odsud jdou otevřít v jiných CAD programech (zkoušeno na novém výkresu i na výkresu s 12 listy).
 
 Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen to, co se změnilo, takže se neztratí ani věci, které program neumí zobrazit.
 
@@ -77,3 +77,7 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 ## Sourozenec ve 3D
 
 Prohlídka domu ve 3D a studie pozemku s terénem z ČÚZK jsou v repozitáři [Stavby3D](https://github.com/Eddlost/Stavby3D).
+
+## Licence
+
+[MIT](LICENSE). Používej, upravuj a šiř, jen nech uvedeného autora.

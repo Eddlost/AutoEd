@@ -8,7 +8,7 @@
 const PI = Math.PI, TAU = 2 * PI, EPS = 1e-9;
 const { hypot, sin, cos, atan2, abs, min, max, floor, ceil, round, sqrt, tan } = Math;
 
-// ── barvy AutoCADu ──
+// ── indexové barvy DXF (ACI) ──
 const ACI = (() => {
   const c = ['#000000', '#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#000000', '#808080', '#c0c0c0'], V = [1, 1, .65, .65, .5, .5, .3, .3, .15, .15];
   const x = n => round(n * 255).toString(16).padStart(2, '0');
