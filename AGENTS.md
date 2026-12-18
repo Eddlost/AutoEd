@@ -2,6 +2,10 @@
 
 OpenStavby kreslí stavební výkresy v prohlížeči, soubory jsou DXF. Člověk do výkresu píše připomínky, agent výkres opraví. Není potřeba klíč ani server: agent jen musí umět číst a psát soubory a spustit `node`.
 
+## Kde agent běží
+
+Spusť agenta **ve složce tohoto repozitáře**. Všechny příkazy níže se spouštějí odtud (`node nastroje/…`). Výkres uživatele může být kdekoli, předává se celou cestou.
+
 ## Postup
 
 1. Člověk otevře výkres v Chromu (na webu nebo u sebe), příkazem KM zapíše připomínky a dá „Předat agentovi“. Program uloží DXF na disk.

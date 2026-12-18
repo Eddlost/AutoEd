@@ -22,11 +22,17 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 
 ## AI agent
 
-1. Otevři výkres a příkazem `KM` napiš připomínky přímo do místa, kterého se týkají.
-2. Dej „Předat agentovi“. Program uloží DXF na disk.
-3. Svému agentovi řekni: „Přečti AGENTS.md a zapracuj připomínky ve výkresu CESTA.dxf.“
-4. Agent se na místo podívá (`nastroje/nahled.js` mu ho vykreslí jako obrázek), výkres upraví a ke každé připomínce napíše, co udělal.
-5. Otevřený program si opravený výkres načte sám.
+Agent musí být **programovací agent, který umí číst a měnit soubory v počítači** (Claude Code, Codex, Cursor, Antigravity…). Chat v prohlížeči nestačí, k tvým souborům se nedostane.
+
+1. **Stáhni tenhle repozitář** do počítače (zelené tlačítko Code → Download ZIP, nebo `git clone`).
+2. **Spusť agenta ve složce toho repozitáře.** Tam najde návod [AGENTS.md](AGENTS.md) i nástroje, kterými výkres čte, prohlíží a ukládá. Jinde je nenajde.
+3. V programu otevři výkres a příkazem `KM` napiš připomínky přímo do míst, kterých se týkají.
+4. Dej „Předat agentovi“. Program uloží DXF na disk.
+5. Agentovi napiš: „Přečti AGENTS.md a zapracuj připomínky ve výkresu CESTA/K/VÝKRESU.dxf.“
+6. Agent se na místo podívá (`nastroje/nahled.js` mu ho vykreslí jako obrázek), výkres upraví a ke každé připomínce napíše, co udělal.
+7. Otevřený program si opravený výkres načte sám.
+
+Výkres může ležet kdekoli v počítači, do repozitáře ho nedávej.
 
 ## Co umí
 
