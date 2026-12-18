@@ -48,7 +48,7 @@ Výkres může ležet kdekoli v počítači, do repozitáře ho nedávej.
 - **Bloky:** dveře (jednokřídlé, dvoukřídlé, posuvné, jen otvor) a okna jako parametrický blok. Najdou si stěnu pod kurzorem i její tloušťku, rozměry jdou měnit kdykoli. Na ose nesou značku s bublinou (druh, číslo, rozměry), stejný výrobek dostane stejné číslo.
 - **Popsat:** text, řetězcové kóty, výškové kóty, odkazy, bloky.
 - **Upravit:** posun, kopie, otočení, zrcadlení, odsazení, oříznutí, prodloužení, spojení, zaoblení rohu, protažení, přerušení, rozbití, převzetí vzhledu.
-- **Hydroizolace (HI):** vedeš jednu křivku, kreslí se jako tlustá čárkovaná mezi dvěma tenkými. Šířka na papíře je stejná v každém měřítku.
+- **Hydroizolace (HI):** vedeš jednu křivku, kreslí se jako plné obdélníky mezi dvěma tenkými čarami. Šířka na papíře je stejná v každém měřítku.
 - **Šrafy:** samostatný polygon v hladině Šrafy, na okolní čáry se neváže. Náhled pod kurzorem, výběr vzoru obrázkem, měřítko a úhel jdou měnit i potom.
 - **Chytat:** konec, střed, osa, kvadrant, průsečík, kolmo, vložení, nejbližší; nastavení je vpravo dole. Na listu se chytá i na výkres ve výřezu.
 - **Víc výkresů:** každý ve své záložce, kopírování mezi nimi přes `Cmd` + `C` a `Cmd` + `V`.

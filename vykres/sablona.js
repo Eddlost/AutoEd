@@ -9,7 +9,7 @@ const KOTY = [["ISO-100",{"txt":250,"asz":250,"exo":150,"exe":200,"dle":0,"gap":
 const PISMA = [["CVUT","Arial.ttf",1],["KS_Arial","Arial.ttf",1],["KS_ArialBold","arialbd.ttf",1],["KS_ArialNarrow","arialn.ttf",1],["KS_ISOCPEUR","ISOCPEUR.TTF",1]];
 // Doplní do výkresu, co v něm ještě není. Nic nepřepisuje.
 const sablona = v => { const N = v.naMm();
-  if (!v.typy.has('Hydroizolace')) v.typy.set('Hydroizolace', { nazev: 'Hydroizolace', popis: 'tlustá čárkovaná mezi dvěma tenkými', vzor: [{ d: 3 }, { d: -1.6 }] }); if (!v.hladiny.has('Hydroizolace')) v.hladiny.set('Hydroizolace', { nazev: 'Hydroizolace', barva: 7, tl: .5, typ: 'Hydroizolace', vid: true, zamek: false, tisk: true, zm: true });
+  if (!v.typy.has('Hydroizolace')) v.typy.set('Hydroizolace', { nazev: 'Hydroizolace', popis: 'plné obdélníky mezi dvěma tenkými čarami', vzor: [{ d: 5 }, { d: -5 }] }); if (!v.hladiny.has('Hydroizolace')) v.hladiny.set('Hydroizolace', { nazev: 'Hydroizolace', barva: 7, tl: .5, typ: 'Hydroizolace', vid: true, zamek: false, tisk: true, zm: true });
   for (const [n, p, vz] of TYPY) if (!v.typy.has(n)) v.typy.set(n, { nazev: n, popis: p, vzor: vz.map(q => typeof q === 'number' ? { d: q } : { ...q }) });
   for (const [n, f, s] of PISMA) if (!v.styly.has(n)) v.styly.set(n, { nazev: n, font: f, sirka: s });
   for (const [n, s] of KOTY) if (!v.kotStyly.has(n)) v.kotStyly.set(n, { ...s, ...Object.fromEntries(['txt', 'asz', 'exo', 'exe', 'dle', 'gap'].map(k => [k, s[k] / N])) });
