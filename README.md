@@ -6,7 +6,7 @@
 
 Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vtip: cED není *computer aided design*, ale *computer Eda design*.
 
-- **Připravený na kreslení.** Nový výkres má hned hladiny pro stavbu, situaci a inženýrské sítě, typy čar, kótovací styly, šrafy stavebních materiálů, knihovnu bloků a rozpisku. Žádné shánění podpůrných souborů.
+- **Připravený na kreslení.** Nový výkres začíná s jednou hladinou „0“ (bílá, 0,15 mm), další si založíš sám nebo je založí příkazy. Typy čar včetně sítí, šrafy stavebních materiálů, knihovna bloků a rozpiska jsou připravené hned. Žádné shánění podpůrných souborů.
 - **Kreslí i tvůj AI agent.** Do výkresu napíšeš připomínku („tady chybí zpětný zásyp“), předáš ji a agent (Claude Code, Codex, Cursor…) výkres opraví. Nepotřebuješ klíč ani server. Návod je níže v oddílu [AI agent](#ai-agent) a v [AGENTS.md](AGENTS.md).
 - **Bez cizích balíčků.** Žádné `node_modules`, žádné knihovny ze sítě, žádný překlad. Všechno je čitelný JavaScript v tomhle repozitáři, hlídá to test. Výkresy se nikam neposílají, zůstávají ve tvém počítači.
 - **Ovládání, které znáš.** Zkratky, výběr, úchopy i psaní rozměrů fungují tak, jak jsi z CADu na Macu zvyklý. Z verzí pro Windows se mi dělá špatně.
