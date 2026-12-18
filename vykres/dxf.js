@@ -174,7 +174,8 @@ const cti = text => {
     const L = OS.vzd(v.osaKoty(e).A, v.osaKoty(e).B); if (S && tt[0].s !== v.textKoty(e)[0]) for (let k = 0; k <= 4; k++) { e.dec = k; if (tt[0].s === v.textKoty(e)[0]) break; if (k === 4) delete e.dec; } }
   const un = Z.hlav.$INSUNITS ? cis(Z.hlav.$INSUNITS) : 4; v.jednotka = un === 6 ? 'm' : un === 5 ? 'cm' : 'mm';
   if (Z.hlav.$LTSCALE) v.ltscale = cis(Z.hlav.$LTSCALE) || 1; if (Z.hlav.$PSLTSCALE) v.psltscale = cis(Z.hlav.$PSLTSCALE);
-  Z.seed = Z.hlav.$HANDSEED ? parseInt(hod(Z.hlav.$HANDSEED), 16) : 0x10000; 
+  Z.seed = Z.hlav.$HANDSEED ? parseInt(hod(Z.hlav.$HANDSEED), 16) : 0x10000; if (!(Z.seed < 2 ** 50)) Z.seed = 2 ** 50; // 64bitové handly: nad 2^53 by se číslo nezvýšilo a nové prvky by dostaly stejný handle
+  
   const serad = p => poradi.size ? p.map((e, k) => [poradi.get(e.hnd) ?? parseInt(e.hnd || '0', 16), k, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(q => q[2]) : p;
   v.model.prvky = serad(vEntitach.model); v.model.blok = '*Model_Space';
   if (!aktivni) aktivni = [...papirove.keys()].find(k => /^\*paper_space$/i.test(k || '')) || null; Z.aktivni = aktivni;

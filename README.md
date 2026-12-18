@@ -18,7 +18,7 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 - **Na webu:** https://eddlost.github.io/AutoEd/
 - **U sebe:** stáhni repozitář a otevři `index.html` v Chrome.
 
-DWG zatím ulož ve svém CADu jako DXF. Vlastní čtečka DWG se připravuje.
+**DWG otevřeš rovnou** (formáty 2004 a 2010 až 2018), čtečka je vlastní a je součástí repozitáře. Uložení vytvoří DXF, původní DWG zůstane beze změny. Formáty 2000 a 2007 zatím ulož jako DXF.
 
 ## AI agent
 
@@ -56,13 +56,14 @@ Ovládání je odměřené podle zavedeného CADu na Macu:
 - Rozměry se píší přímo u kurzoru, `Tab` zamkne délku a přejde na úhel. Trasování vede směry po 45° a od bodů, na kterých se zastavíš.
 - Pravé tlačítko otevře nabídku. Zkratky: `L`, `PL`, `REC`, `C`, `H`, `T`, `D`, `M`, `CO`, `RO`, `MI`, `O`, `TR`, `EX`, `J`, `F`, `S`, `BP`, `BR`, `DV`, `OK`… Při psaní se ukáže seznam, hledá i podle českých a anglických názvů.
 
-DWG je potřeba nejdřív uložit ve svém CADu jako DXF. Soubory uložené odsud jdou otevřít v jiných CAD programech (zkoušeno na novém výkresu i na výkresu s 12 listy).
+DWG se při otevření převede na DXF. Soubory uložené odsud jdou otevřít v jiných CAD programech (zkoušeno na novém výkresu i na výkresu s 12 listy).
 
 Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen to, co se změnilo, takže se neztratí ani věci, které program neumí zobrazit.
 
 | Cesta | Obsah |
 |---|---|
 | `vykres/jadro.js` | prvky, geometrie, šrafy, kóty, úpravy, zpět/vpřed |
+| `vykres/dwg.js` | čtení DWG a převod na DXF; logika podle ACadSharp (MIT) |
 | `vykres/dxf.js` | čtení a zápis DXF, prázdný výkres, rozpiska |
 | `vykres/otvory.js` | dveře, okna a hledání stěny |
 | `vykres/skica.js` | místnosti, stěny z místností, tabulky, schody, knihovna |
