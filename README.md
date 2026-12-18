@@ -1,4 +1,4 @@
-# OpenStavby
+# AutoEd
 
 Kreslení stavebních výkresů v prohlížeči. Ovládání jako v AutoCADu, soubory jsou rovnou DXF.
 
@@ -6,7 +6,7 @@ Kreslení stavebních výkresů v prohlížeči. Ovládání jako v AutoCADu, so
 
 ## Spuštění
 
-Na webu: https://eddlost.github.io/OpenStavby/ (Chrome na počítači).
+Na webu: https://eddlost.github.io/AutoEd/ (Chrome na počítači).
 
 U sebe: otevři `index.html` v Chrome. Nic se neinstaluje, nepřekládá a výkresy se nikam neposílají.
 

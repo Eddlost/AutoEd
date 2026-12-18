@@ -1,5 +1,5 @@
 // node test/vykres.js
-const OS = require('../vykres/dxf.js'); require('../vykres/otvory.js'); require('../vykres/skica.js'); require('../vykres/teren.js'); globalThis.OS = OS; require('../pluginy/architektura.js'); const a = require('assert'), fs = require('fs'), path = require('path');
+const OS = require('../vykres/dxf.js'); require('../vykres/otvory.js'); require('../vykres/skica.js'); require('../vykres/teren.js'); require('../vykres/sablona.js'); globalThis.OS = OS; require('../pluginy/architektura.js'); const a = require('assert'), fs = require('fs'), path = require('path');
 let n = 0; const t = (jm, f) => { f(); n++; console.log('OK  ' + jm); }, H = 'Konstrukce v řezu', blizko = (x, y, e = 1e-6) => a(Math.abs(x - y) < e, `${x} ≠ ${y}`);
 const cara = (b, uz = false) => ({ t: 'cara', hl: H, b, uz }), obd = (x, y, w, h) => cara([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true);
 const us = v => v.rovne(v.model);
@@ -134,6 +134,11 @@ t('kóta z cizího souboru drží svou velikost, i když styl v souboru nesedí'
   const zly = OS.zapis(v).replace(/(DIMSTYLE[\s\S]*?\r\n  2\r\nK50\r\n[\s\S]*?\r\n 41\r\n)[\d.]+([\s\S]*?\r\n140\r\n)[\d.]+/, '$12.5$22.5'), w = OS.cti(zly), e = w.model.prvky[0]; a.equal(w.kotStyly.get('K50').txt, 2.5); a.equal(e.v, 125); blizko(w.stylKoty(e).txt, 125); blizko(w.stylKoty(e).asz, 75);
   const n = OS.uchopy(e)[2][1]([2000, -1500]); a(!n.g); blizko(w.kresbaKoty(n).find(q => q.t === 'text').v, 125); w.zmen(w.model, [e], [n]); blizko(OS.cti(OS.zapis(w)).model.prvky[0].v, 125);
   blizko(OS.preved(e, OS.M.meritko(2, [0, 0])).kp.txt, 250);
+});
+t('šablona: hladiny sítí, typy čar i vlnovka izolace přežijí uložení', () => {
+  const v = OS.sablona(OS.prazdny()); a(v.hladiny.has('SIT_vodovod') && v.hladiny.has('KO NN') && v.hladiny.has('Konstrukce v řezu')); a.equal(v.hladiny.get('MW').typ, 'IZOLACE'); a(v.kotStyly.has('KS_50'));
+  v.zmen(v.model, [], [{ t: 'cara', hl: 'MW', b: [[0, 0], [5000, 0]], uz: false }, { t: 'cara', hl: 'SIT_kanal_spl', b: [[0, 500], [5000, 500]], uz: false, typ: 'CSN_CERCH_2T' }]); const t = OS.zapis(v), w = OS.cti(t); a.equal(w.hladiny.get('SIT_kanal_spl').barva, '#964b00'); a.equal(w.typy.get('IZOLACE').vzor.filter(q => q.tvar === 134).length, 2); a(/ltypeshp\.shx/.test(t)); a.equal(w.typy.get('CSN_CERCH_2T').vzor.length, 6); a.equal(OS.cti(OS.zapis(w)).hladiny.size, w.hladiny.size);
+  blizko(OS.sablona(OS.prazdny('m')).kotStyly.get('KS_50').txt * 1000, v.kotStyly.get('KS_50').txt);
 });
 t('celý výkres: čára k nule S-JTSK pohled nerozhodí', () => { const v = OS.prazdny(), L = []; for (let i = 0; i < 40; i++) L.push(obd(i * 100, 0, 90, 4000)); v.zmen(v.model, [], [...L, cara([[0, 0], [9e8, 6e8]])]); const o = v.rozsahPohledu(v.model); a(o[2] < 5000); v.zmen(v.model, [v.model.prvky[40]], []); a.deepEqual(v.rozsahPohledu(v.model), v.rozsah(v.model)); });
 t('připojený výkres v metrech se ukáže, dá terén a do souboru se nezapíše', () => {
