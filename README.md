@@ -20,6 +20,18 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 
 **DWG otevřeš rovnou** (formáty 2004 a 2010 až 2018), čtečka je vlastní a je součástí repozitáře. Uložení vytvoří DXF, původní DWG zůstane beze změny. Formáty 2000 a 2007 zatím ulož jako DXF.
 
+## Poprvé v AutoEd?
+
+V úvodním okně zvol **Spustit průvodce**. Ve cvičném výkresu dvěma rohy vyznačíš místnost, otevřeš knihovnu a kliknutím vložíš vybavení. Průvodce můžeš kdykoli ukončit nebo spustit znovu z horní lišty. Tlačítko **Nástroje** přepíná mezi popisky a kompaktními ikonami. Vpravo můžeš hledat hladiny i bez diakritiky.
+
+### Jak přepnout WC z půdorysu do řezu
+
+1. Otevři **Knihovnu bloků** (`KN`) a vyber **Koupelna**. Nahoře u náhledů můžeš přepnout celou nabídku na **Řez**.
+2. Vyber WC, kliknutím ho umísti a stiskni `Esc` pro ukončení vkládání.
+3. Klikni na obrys WC. Vpravo ve **Vlastnostech → Zobrazení** vyber **Půdorys** nebo **Řez**. Ostatní kopie ve výkresu zůstanou stejné. Volba se uloží do DXF.
+
+Přepínač funguje pro předměty v kategoriích **Koupelna** a **Kuchyně**. Jde o schematické 2D kresby s typickými výškami. U WC odpovídá bod vložení styku stěny a hotové podlahy. Rozměry pro realizaci ověř podle konkrétního výrobku.
+
 ## AI agent
 
 Agent musí být **programovací agent, který umí číst a měnit soubory v počítači** (Claude Code, Codex, Cursor, Antigravity…). Chat v prohlížeči nestačí, k tvým souborům se nedostane.
@@ -78,7 +90,8 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `pluginy/architektura.js` | bloky pro architekturu; vzor, jak napsat vlastní plugin |
 | `vykres/teren.js` | připojené výkresy, síť z vrstevnic, roviny, kubatury |
 | `vykres/kresba.js` | kreslení na obrazovku i do PDF |
-| `vykres/app.js` | příkazy, myš, klávesnice, panely |
+| `vykres/app.js` | příkazy, myš, klávesnice, panely a průvodce |
+| `vykres/editor.css` | rozvržení editoru, nástroje, knihovna a úvodní okno |
 | `test/vykres.js` | `node test/vykres.js` |
 
 **Neumí zatím:** zobrazit odkazy MULTILEADER, obrázky, upravovat úhlové a poloměrové kóty, kreslit stěnu jako jeden prvek.
