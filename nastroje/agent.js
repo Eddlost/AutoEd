@@ -4,7 +4,7 @@
 //   node nastroje/agent.js vykres.dxf --cekej    čeká, až v souboru nějaká předaná bude, pak je vypíše
 // Úpravy: const { otevri, uloz, vyrid } = require('./nastroje/agent.js')
 'use strict';
-const fs = require('fs'), path = require('path'), OS = require('../vykres/jadro.js'); for (const m of ['dxf', 'otvory', 'skica', 'pripominky', 'teren']) require(`../vykres/${m}.js`); globalThis.OS = OS; require('../pluginy/architektura.js');
+const fs = require('fs'), path = require('path'), OS = require('../vykres/jadro.js'); for (const m of ['dxf', 'podpora', 'otvory', 'skica', 'pripominky', 'teren']) require(`../vykres/${m}.js`); globalThis.OS = OS; require('../pluginy/architektura.js');
 const otevri = f => { const cas = fs.statSync(f).mtimeMs, b = fs.readFileSync(f), v = OS.cti(OS.dekoduj(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))); v.soubor = f; v.cas = cas; return v; };
 // Uloží přes dočasný soubor a předchozí stav nechá ve složce „zálohy“. Když soubor mezitím změnil někdo jiný, nepřepíše ho.
 const uloz = v => { const f = v.soubor; if (fs.statSync(f).mtimeMs !== v.cas) throw new Error('Soubor se mezitím změnil. Načti ho znovu a úpravy zopakuj.'); const t = OS.overZapis(v, OS.zapis(v)); const d = path.join(path.dirname(f), 'zálohy'); fs.mkdirSync(d, { recursive: true }); const z = `${path.parse(f).name} ${new Date().toISOString().slice(0, 23).replace(/[T:.]/g, '-')}`; for (let k = 1; ; k++) { try { fs.copyFileSync(f, path.join(d, `${z}${k > 1 ? ' ' + k : ''}.dxf`), fs.constants.COPYFILE_EXCL); break; } catch (e) { if (e.code !== 'EEXIST') throw e; } } /* každá verze zvlášť, nic se nepřepíše */ fs.writeFileSync(f + '.tmp', t); fs.renameSync(f + '.tmp', f); v.cas = fs.statSync(f).mtimeMs; return v; };

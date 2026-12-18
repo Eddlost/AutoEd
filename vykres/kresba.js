@@ -44,10 +44,10 @@ Svg.id = 1;
 // Rovnoběžná lomená čára ve vzdálenosti d vlevo (d < 0 vpravo), rohy na pokos
 const odsad = (b, uz, d) => { const n = b.length, N = []; for (let i = 0; i < n - (uz ? 0 : 1); i++) { const a = b[i], c = b[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; N.push([-(c[1] - a[1]) / l, (c[0] - a[0]) / l]); } if (!N.length) return b;
   return b.map((p, i) => { const u = N[uz ? (i + N.length - 1) % N.length : Math.max(0, i - 1)], w = N[uz ? i % N.length : Math.min(N.length - 1, i)], m = [u[0] + w[0], u[1] + w[1]], q = m[0] * u[0] + m[1] * u[1]; return q < .2 ? [p[0] + w[0] * d, p[1] + w[1] * d] : [p[0] + m[0] * d / q, p[1] + m[1] * d / q]; }); };
-// Text vložený v typu čáry (PLYN, HV…): po každé periodě vzoru se napíše podél čáry. S = jednotek výkresu na jednotku vzoru
+// Text vložený v typu čáry (PLYN, HV…): po každé periodě vzoru se napíše podél čáry. Na čáře vedené zprava doleva se otočí, ať není vzhůru nohama. S = jednotek výkresu na jednotku vzoru
 const textyCary = (b, uz, T, S) => { const o = [], per = T.vzor.reduce((a, q) => a + Math.abs(q.d), 0) * S, P = uz ? [...b, b[0]] : b; if (!(per > 0)) return o; let pred = 0; const kde = []; for (const q of T.vzor) { pred += Math.abs(q.d) * S; if (q.text) kde.push([pred, q]); } let zac = 0;
   for (let i = 0; i < P.length - 1 && o.length < 4000; i++) { const a = P[i], c = P[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < 1e-9) continue; const u = [(c[0] - a[0]) / l, (c[1] - a[1]) / l];
-    for (const [od, q] of kde) for (let n = Math.ceil((zac - od) / per); od + n * per < zac + l && o.length < 4000; n++) { const x = od + n * per - zac + (q.x || 0) * S, y = (q.y || 0) * S; o.push({ t: q.text, p: [a[0] + u[0] * x - u[1] * y, a[1] + u[1] * x + u[0] * y], u, v: (q.s || 1) * S }); } zac += l; } return o; };
+    for (const [od, q] of kde) for (let n = Math.ceil((zac - od) / per); od + n * per < zac + l && o.length < 4000; n++) { const x = od + n * per - zac + (q.x || 0) * S, y = (q.y || 0) * S; const v = (q.s || 1) * S, p = [a[0] + u[0] * x - u[1] * y, a[1] + u[1] * x + u[0] * y], obr = u[0] < -1e-9 || Math.abs(u[0]) <= 1e-9 && u[1] < 0, w = obr ? OS.Vykres.sirka(q.text, v) : 0; o.push(obr ? { t: q.text, p: [p[0] + u[0] * w - u[1] * v, p[1] + u[1] * w + u[0] * v], u: [-u[0], -u[1]], v } : { t: q.text, p, u, v }); } zac += l; } return o; };
 const HYDRO = /^hydroizolace$/i; // typ čáry kreslený třemi čarami: tlustá čárkovaná mezi dvěma tenkými
 const vlna = (b, uz, T) => {
   const v = [], P = T * .4, r = P * .48;

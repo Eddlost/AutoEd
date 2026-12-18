@@ -1,0 +1,119 @@
+;; AutoEd – typy čar pro stavební výkresy a situace
+;; Vlastní sada projektu AutoEd, licence MIT. Délky jsou v milimetrech na papíře.
+;; Sítě mají značku písmeny přímo v čáře, není potřeba žádný soubor tvarů.
+;; Podzemní vedení: plná čára se značkou. Nadzemní vedení: čárkovaná čára se značkou.
+;; Značky drží zvyklosti českých situací. Shodu s ČSN 01 3411 ověř před odevzdáním.
+;;
+;; ── konstrukce ──
+*IZOLACE_VLNOVKA,Tepelná izolace SSSSSSSSSSSSSSSSSSSS
+A,.001,-.5,[BAT,ltypeshp.shx,x=-.5,s=.5],-1,[BAT,ltypeshp.shx,r=180,x=.5,s=.5],-.5
+*OSA_DLOUHA,Osa dlouhá ________ . ________ . ________
+A,16,-2,0.5,-2
+*HRANICE_POZEMKU,Hranice pozemku ____ . . ____ . . ____
+A,12,-2,0.5,-2,0.5,-2
+*HRANICE_STAVBY,Hranice staveniště ____ __ ____ __ ____
+A,10,-2,3,-2
+*BOURANE,Bourané konstrukce _ _ _ _ _ _ _ _ _
+A,2,-1.5
+*NOVE_NAD_REZEM,Konstrukce nad rovinou řezu __ . . __ . . __
+A,6,-1.5,0.5,-1.5,0.5,-1.5
+*SPAD,Spádnice, směr odvodnění ___ _ ___ _ ___
+A,5,-1.2,1.2,-1.2
+;; ── oplocení a pásma ──
+*PLOT,Oplocení ---- x ---- x ---- x
+A,14,-1,["x",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*OCHRANNE_PASMO,Ochranné pásmo -- OP -- OP -- OP
+A,5,-2,5,-1,["OP",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*BEZPECNOSTNI_PASMO,Bezpečnostní pásmo -- BP -- BP -- BP
+A,5,-2,5,-1,["BP",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*DRENAZ,Drenáž ---- D ---- D ---- D
+A,14,-1,["D",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+;; ── inženýrské sítě ──
+*VODOVOD,Vodovod, podzemní ---- V ---- V ---- V
+A,14,-1,["V",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*VODOVOD_PITNA,Vodovod, pitná voda, podzemní ---- VP ---- VP ---- VP
+A,14,-1,["VP",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*VODOVOD_UZITKOVA,Vodovod, užitková voda, podzemní ---- VU ---- VU ---- VU
+A,14,-1,["VU",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*KANALIZACE,Kanalizace bez rozlišení, podzemní ---- K ---- K ---- K
+A,14,-1,["K",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*KANALIZACE_SPLASKOVA,Kanalizace splašková, podzemní ---- KS ---- KS ---- KS
+A,14,-1,["KS",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*KANALIZACE_DESTOVA,Kanalizace dešťová, podzemní ---- KD ---- KD ---- KD
+A,14,-1,["KD",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*KANALIZACE_JEDNOTNA,Kanalizace jednotná, podzemní ---- KJ ---- KJ ---- KJ
+A,14,-1,["KJ",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*KANALIZACE_VYTLAK,Kanalizace, výtlak, podzemní ---- KV ---- KV ---- KV
+A,14,-1,["KV",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*PLYN,Plynovod bez rozlišení, podzemní ---- P ---- P ---- P
+A,14,-1,["P",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*PLYN_NTL,Plynovod nízkotlaký, podzemní ---- NTL ---- NTL ---- NTL
+A,14,-1,["NTL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
+*PLYN_STL,Plynovod středotlaký, podzemní ---- STL ---- STL ---- STL
+A,14,-1,["STL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
+*PLYN_VTL,Plynovod vysokotlaký, podzemní ---- VTL ---- VTL ---- VTL
+A,14,-1,["VTL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
+*ELEKTRO,Silové vedení bez rozlišení, podzemní ---- E ---- E ---- E
+A,14,-1,["E",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*ELEKTRO_NN,Silové vedení NN, podzemní ---- NN ---- NN ---- NN
+A,14,-1,["NN",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*ELEKTRO_VN,Silové vedení VN, podzemní ---- VN ---- VN ---- VN
+A,14,-1,["VN",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*ELEKTRO_VVN,Silové vedení VVN, podzemní ---- VVN ---- VVN ---- VVN
+A,14,-1,["VVN",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
+*VEREJNE_OSVETLENI,Veřejné osvětlení, podzemní ---- VO ---- VO ---- VO
+A,14,-1,["VO",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*SDELOVACI,Sdělovací vedení, podzemní ---- SD ---- SD ---- SD
+A,14,-1,["SD",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*OPTIKA,Optický kabel, podzemní ---- OK ---- OK ---- OK
+A,14,-1,["OK",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*TEPLOVOD,Teplovod, podzemní ---- T ---- T ---- T
+A,14,-1,["T",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*HORKOVOD,Horkovod, podzemní ---- HV ---- HV ---- HV
+A,14,-1,["HV",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*PAROVOD,Parovod, podzemní ---- PA ---- PA ---- PA
+A,14,-1,["PA",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*VODOVOD_NADZ,Vodovod, nadzemní -- V -- V -- V
+A,5,-2,5,-1,["V",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*VODOVOD_PITNA_NADZ,Vodovod, pitná voda, nadzemní -- VP -- VP -- VP
+A,5,-2,5,-1,["VP",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*VODOVOD_UZITKOVA_NADZ,Vodovod, užitková voda, nadzemní -- VU -- VU -- VU
+A,5,-2,5,-1,["VU",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*KANALIZACE_NADZ,Kanalizace bez rozlišení, nadzemní -- K -- K -- K
+A,5,-2,5,-1,["K",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*KANALIZACE_SPLASKOVA_NADZ,Kanalizace splašková, nadzemní -- KS -- KS -- KS
+A,5,-2,5,-1,["KS",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*KANALIZACE_DESTOVA_NADZ,Kanalizace dešťová, nadzemní -- KD -- KD -- KD
+A,5,-2,5,-1,["KD",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*KANALIZACE_JEDNOTNA_NADZ,Kanalizace jednotná, nadzemní -- KJ -- KJ -- KJ
+A,5,-2,5,-1,["KJ",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*KANALIZACE_VYTLAK_NADZ,Kanalizace, výtlak, nadzemní -- KV -- KV -- KV
+A,5,-2,5,-1,["KV",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*PLYN_NADZ,Plynovod bez rozlišení, nadzemní -- P -- P -- P
+A,5,-2,5,-1,["P",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*PLYN_NTL_NADZ,Plynovod nízkotlaký, nadzemní -- NTL -- NTL -- NTL
+A,5,-2,5,-1,["NTL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
+*PLYN_STL_NADZ,Plynovod středotlaký, nadzemní -- STL -- STL -- STL
+A,5,-2,5,-1,["STL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
+*PLYN_VTL_NADZ,Plynovod vysokotlaký, nadzemní -- VTL -- VTL -- VTL
+A,5,-2,5,-1,["VTL",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
+*ELEKTRO_NADZ,Silové vedení bez rozlišení, nadzemní -- E -- E -- E
+A,5,-2,5,-1,["E",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*ELEKTRO_NN_NADZ,Silové vedení NN, nadzemní -- NN -- NN -- NN
+A,5,-2,5,-1,["NN",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*ELEKTRO_VN_NADZ,Silové vedení VN, nadzemní -- VN -- VN -- VN
+A,5,-2,5,-1,["VN",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*ELEKTRO_VVN_NADZ,Silové vedení VVN, nadzemní -- VVN -- VVN -- VVN
+A,5,-2,5,-1,["VVN",STANDARD,S=2,R=0.0,X=0,Y=-1],-6.9
+*VEREJNE_OSVETLENI_NADZ,Veřejné osvětlení, nadzemní -- VO -- VO -- VO
+A,5,-2,5,-1,["VO",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*SDELOVACI_NADZ,Sdělovací vedení, nadzemní -- SD -- SD -- SD
+A,5,-2,5,-1,["SD",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*OPTIKA_NADZ,Optický kabel, nadzemní -- OK -- OK -- OK
+A,5,-2,5,-1,["OK",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*TEPLOVOD_NADZ,Teplovod, nadzemní -- T -- T -- T
+A,5,-2,5,-1,["T",STANDARD,S=2,R=0.0,X=0,Y=-1],-3.5
+*HORKOVOD_NADZ,Horkovod, nadzemní -- HV -- HV -- HV
+A,5,-2,5,-1,["HV",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
+*PAROVOD_NADZ,Parovod, nadzemní -- PA -- PA -- PA
+A,5,-2,5,-1,["PA",STANDARD,S=2,R=0.0,X=0,Y=-1],-5.2
