@@ -216,8 +216,9 @@ const zapis = (v) => {
   const ven = q => { const o = []; for (let i = 0; i < q.length; i += 2) o.push(String(q[i]).padStart(3), typeof q[i + 1] === 'number' ? (q[i] >= 10 && q[i] < 60 || q[i] >= 140 && q[i] < 148 || q[i] >= 210 && q[i] < 240 ? f(q[i + 1]) : String(q[i + 1])) : q[i + 1]); return o; };
   // typy čar, písma a hladiny, které v původním souboru nejsou
   for (const h of v.hladiny.values()) if (!h.docasna && !v.typy.has(h.typ)) { const q = TYPY.find(w => w[0] === h.typ); if (q) v.typy.set(q[0], { nazev: q[0], popis: q[1], vzor: q[2].map(d => ({ d })) }); }
+  const hPisma = () => (([...v.styly.values()].find(q => q.nazev === 'Standard' && q.h) || [...v.styly.values()].find(q => q.nazev && q.h) || {}).h); // text v typu čáry potřebuje písmo, které v souboru už je
   let hTvary = null; const tvary = () => { if (hTvary) return hTvary; const je = [...v.styly.values()].find(q => !q.nazev && /ltypeshp/i.test(q.font) && q.h); if (je) return hTvary = je.h; hTvary = H(); tab('STYLE', ven([0, 'STYLE', 5, hTvary, 330, T('STYLE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbTextStyleTableRecord', 2, '', 70, 1, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, 'ltypeshp.shx', 4, ''])); return hTvary; }; // tvary v typech čar (vlnovka izolace) se berou z ltypeshp.shx
-  for (const t of v.typy.values()) if (!t.docasna && !T('LTYPE').jmena[t.nazev]) tab('LTYPE', ven([0, 'LTYPE', 5, H(), 330, T('LTYPE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbLinetypeTableRecord', 2, t.nazev, 70, 0, 3, t.popis, 72, 65, 73, t.vzor.length, 40, t.vzor.reduce((s, q) => s + abs(q.d), 0), ...t.vzor.flatMap(q => q.tvar ? [49, q.d, 74, q.f || 4, 75, q.tvar, 340, tvary(), 46, q.s || 1, 50, q.r || 0, 44, q.x || 0, 45, q.y || 0] : [49, q.d, 74, 0])]));
+  for (const t of v.typy.values()) if (!t.docasna && !T('LTYPE').jmena[t.nazev]) tab('LTYPE', ven([0, 'LTYPE', 5, H(), 330, T('LTYPE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbLinetypeTableRecord', 2, t.nazev, 70, 0, 3, t.popis, 72, 65, 73, t.vzor.length, 40, t.vzor.reduce((s, q) => s + abs(q.d), 0), ...t.vzor.flatMap(q => q.tvar ? [49, q.d, 74, q.f || 4, 75, q.tvar, 340, tvary(), 46, q.s || 1, 50, q.r || 0, 44, q.x || 0, 45, q.y || 0] : q.text && hPisma() ? [49, q.d, 74, 2, 75, 0, 340, hPisma(), 46, q.s || 1, 50, q.r || 0, 44, q.x || 0, 45, q.y || 0, 9, q.text] : [49, q.d, 74, 0])]));
   const styl = {}; for (const s of v.styly.values()) if (s.nazev && !s.docasna && !T('STYLE').jmena[s.nazev]) { const h = H(); styl[s.nazev] = h; tab('STYLE', ven([0, 'STYLE', 5, h, 330, T('STYLE').h, 100, 'AcDbSymbolTableRecord', 100, 'AcDbTextStyleTableRecord', 2, s.nazev, 70, 0, 40, 0, 41, s.sirka || 1, 50, 0, 71, 0, 42, 2.5, 3, s.font, 4, ''])); }
   for (const h of v.hladiny.values()) {
     if (h.docasna) continue; const b = typeof h.barva === 'string' ? 7 : h.barva;
@@ -353,6 +354,17 @@ const rozpiska = (v, p, udaje) => {
 };
 // Zapsaný text se zkusí načíst zpět. Když v něm chybí prvky, soubor se neuloží.
 const overZapis = (v, t) => { const w = cti(t); for (const l of v.listy) { const q = w.listy.find(x => x.nazev === l.nazev); if (!q || q.prvky.length !== l.prvky.length) throw new Error(`Kontrola po zápisu nesedí: ${l.nazev}`); } return t; };
-Object.assign(OS, { bezNahledu, TYPY_CAR: TYPY, dekoduj, cti, zapis, overZapis, prazdny, rozpiska, FORMATY, POLE });
+// Soubor typů čar (.lin): řádek „*NÁZEV,popis“ a pod ním „A,délky…“. V hranatých závorkách je text nebo tvar; patří k prvku před sebou.
+const ctiLin = t => { const m = new Map(); let h = null; for (const r0 of String(t).split(/\r?\n/)) { const r = r0.trim(); if (!r || r[0] === ';') continue;
+  if (r[0] === '*') { const i = r.indexOf(','); h = { nazev: (i < 0 ? r.slice(1) : r.slice(1, i)).trim(), popis: i < 0 ? '' : r.slice(i + 1).trim(), vzor: [] }; continue; } if (!h || !/^A\s*,/i.test(r)) continue;
+  const casti = []; let z = 0, c = ''; for (const q of r.replace(/^A\s*,/i, '')) { if (q === '[') z++; else if (q === ']') z--; if (q === ',' && !z) { casti.push(c); c = ''; } else c += q; } casti.push(c);
+  for (const q0 of casti) { const q = q0.trim(); if (q[0] !== '[') { const d = parseFloat(q); if (!isNaN(d)) h.vzor.push({ d }); continue; } const w = h.vzor[h.vzor.length - 1]; if (!w) continue; const v = q.replace(/^\[|\]$/g, '').split(','), tx = /^"(.*)"$/.exec(v[0].trim());
+    if (tx) w.text = tx[1]; else if (/^bat$/i.test(v[0].trim()) && /ltypeshp/i.test(v[1] || '')) w.tvar = 134; else w.cizi = v[0].trim(); // tvar z cizího souboru .shx nakreslit neumíme, zůstane mezera
+    for (const a of v.slice(2)) { const [k, x] = a.split('=').map(y => y.trim().toLowerCase()), n = parseFloat(x); if (isNaN(n)) continue; if (k === 's') w.s = n; else if (k === 'r' || k === 'u' || k === 'a') w.r = n * Math.PI / 180; else if (k === 'x') w.x = n; else if (k === 'y') w.y = n; } }
+  if (h.nazev && h.vzor.length) m.set(h.nazev, h); h = null; } return [...m.values()]; };
+// Soubor šraf (.pat): „*NÁZEV, popis“ a řádky „úhel, x, y, posun, rozteč, čárky…“. Vrací Map název → řady ve tvaru jako OS.VZORY (mm na papíře).
+const ctiPat = t => { const m = new Map(); let n = null; for (const r0 of String(t).split(/\r?\n/)) { const r = r0.trim(); if (!r || r[0] === ';') continue; if (r[0] === '*') { const i = r.indexOf(','); n = (i < 0 ? r.slice(1) : r.slice(1, i)).trim(); m.set(n, []); continue; } if (!n) continue; const c = r.split(',').map(x => parseFloat(x)); if (c.length < 5 || c.some(isNaN)) continue; m.get(n).push([c[0], c[1], c[2], c[3], c[4], c.slice(5)]); }
+  for (const [k, v] of m) if (!v.length || /^solid$/i.test(k)) m.delete(k); return m; };
+Object.assign(OS, { ctiLin, ctiPat, bezNahledu, TYPY_CAR: TYPY, dekoduj, cti, zapis, overZapis, prazdny, rozpiska, FORMATY, POLE });
 if (typeof module !== 'undefined') module.exports = OS;
 })(typeof window !== 'undefined' ? window : globalThis);

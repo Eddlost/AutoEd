@@ -62,6 +62,7 @@ Výkres může ležet kdekoli v počítači, do repozitáře ho nedávej.
 - **Upravit:** posun, kopie, otočení, zrcadlení, odsazení, oříznutí, prodloužení, spojení, zaoblení rohu, protažení, přerušení, rozbití, převzetí vzhledu.
 - **Hydroizolace (HI):** vedeš jednu křivku, kreslí se jako plné obdélníky mezi dvěma tenkými čarami. Šířka na papíře je stejná v každém měřítku.
 - **Oblast měřítka (MO):** detail 1:5 vedle půdorysu 1:50 v jednom modelu. Obtáhneš část výkresu a napíšeš měřítko. Uvnitř se čáry, kóty a texty řídí tímto měřítkem.
+- **Vlastní typy čar a šrafy:** soubory `.lin` a `.pat` přetáhneš do okna nebo vybereš přes Otevřít. Program si je pamatuje v prohlížeči, do výkresu se uloží jen to, co použiješ.
 - **Šrafy:** samostatný polygon v hladině Šrafy, na okolní čáry se neváže. Náhled pod kurzorem, výběr vzoru obrázkem, měřítko a úhel jdou měnit i potom.
 - **Chytat:** konec, střed, osa, kvadrant, průsečík, kolmo, vložení, nejbližší; nastavení je vpravo dole. Na listu se chytá i na výkres ve výřezu.
 - **Víc výkresů:** každý ve své záložce, kopírování mezi nimi přes `Cmd` + `C` a `Cmd` + `V`.
