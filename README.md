@@ -1,16 +1,32 @@
 # AutoEd
 
-Kreslení stavebních výkresů v prohlížeči. Ovládání jako v AutoCADu, soubory jsou rovnou DXF.
+**Open-source CAD pro české stavebnictví.** Kreslení stavebních výkresů v prohlížeči, ovládání jako v AutoCADu, soubory jsou rovnou DXF.
+
+**Vyzkoušej hned: https://eddlost.github.io/AutoEd/** (Chrome na počítači, nic se neinstaluje)
+
+Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vtip: cED není *computer aided design*, ale *computer Eda design*.
+
+- **Připravený na kreslení.** Nový výkres má hned hladiny pro stavbu, situaci a inženýrské sítě, typy čar, kótovací styly, šrafy stavebních materiálů, knihovnu bloků a rozpisku. Žádné shánění podpůrných souborů.
+- **Kreslí i tvůj AI agent.** Do výkresu napíšeš připomínku („tady chybí zpětný zásyp“), předáš ji a agent (Claude Code, Codex, Cursor…) výkres opraví. Nepotřebuješ klíč ani server. Návod je níže v oddílu [AI agent](#ai-agent) a v [AGENTS.md](AGENTS.md).
+- **Bez cizích balíčků.** Žádné `node_modules`, žádné knihovny ze sítě, žádný překlad. Všechno je čitelný JavaScript v tomhle repozitáři, hlídá to test. Výkresy se nikam neposílají, zůstávají ve tvém počítači.
+- **Podle AutoCADu pro Mac.** Zkratky, výběr, úchopy i psaní rozměrů jsou odměřené podle AutoCADu 2027 na Macu. Z verze pro Windows se mi dělá špatně.
 
 **Stav: prototyp.** Před odevzdáním výkres vždy zkontroluj.
 
 ## Spuštění
 
-Na webu: https://eddlost.github.io/AutoEd/ (Chrome na počítači).
+- **Na webu:** https://eddlost.github.io/AutoEd/
+- **U sebe:** stáhni repozitář a otevři `index.html` v Chrome.
 
-U sebe: otevři `index.html` v Chrome. Nic se neinstaluje, nepřekládá a výkresy se nikam neposílají.
+DWG zatím ulož v AutoCADu jako DXF. Vlastní čtečka DWG se připravuje.
 
-Vlastní AI agent (Claude Code, Codex, Cursor…): postup je v [AGENTS.md](AGENTS.md).
+## AI agent
+
+1. Otevři výkres a příkazem `KM` napiš připomínky přímo do místa, kterého se týkají.
+2. Dej „Předat agentovi“. Program uloží DXF na disk.
+3. Svému agentovi řekni: „Přečti AGENTS.md a zapracuj připomínky ve výkresu CESTA.dxf.“
+4. Agent se na místo podívá (`nastroje/nahled.js` mu ho vykreslí jako obrázek), výkres upraví a ke každé připomínce napíše, co udělal.
+5. Otevřený program si opravený výkres načte sám.
 
 ## Co umí
 
@@ -58,73 +74,6 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 
 **Neumí zatím:** zobrazit odkazy MULTILEADER, obrázky, upravovat úhlové a poloměrové kóty, kreslit stěnu jako jeden prvek.
 
-# 3D studie
+## Sourozenec ve 3D
 
-Samostatná stránka `3d.html`: pozemek z ČÚZK a hmoty domu, ovládání jako v Minecraftu. Teď stranou, výkresy mají přednost.
-
-## Fáze návrhu
-
-Ve 3D se pohybuješ jako ve hře, ve 2D jako v AutoCADu (výběr, okno, úchopy, kolečko).
-
-1. **Pozemek:** parcela, terén, katastr a okolní domy z ČÚZK. Jen prohlížení, bez nástrojů.
-2. **Situace:** 2D papír s vrstevnicemi. Dům, garáž, stání, příjezd, opěrné zdi, sítě a kóty. Hlídá plochy a odstupy.
-3. **Objem:** hmoty vytažené z půdorysu v situaci, podlaží i posun o půl patra, limity územního plánu, odstupy, bilance.
-4. **Konstrukce:** výkopy, stěny, desky, základy, otvory; objem je vidět průhledně.
-
-## Zásady
-
-- **Žádné balíčky.** Žádné `node_modules`, žádné knihovny ze sítě. Hlídá to test.
-- **Jediné spojení ven je ČÚZK** (`mody/cuzk.js`), a jen když načítáš pozemek nebo jeho letecký snímek.
-- **Rozměry jsou skutečné,** v milimetrech. Blok je stavební prvek, ne krychle.
-- **I základní bloky jsou mód.** Používají stejné rozhraní jako cizí rozšíření.
-
-## Složky
-
-| Cesta | Obsah |
-|---|---|
-| `src/jadro.js` | model, geometrie, výkopy, výměry, zpět/vpřed; běží i bez prohlížeče |
-| `src/hmoty.js` | objem stavby, podlaží, bilance, odstupy |
-| `src/situace.js` | náčrt situace: plochy, trasy, bilance, kreslení papíru |
-| `src/zobrazeni.js` | kreslení přes WebGL2 |
-| `src/app.js` | ovládání a obrazovka |
-| `mody/` | bloky; nejkratší ukázka je `fotovoltaika.js` |
-| `test/test.js` | `node test/test.js` |
-
-## Výkon
-
-MacBook s M1 Pro, Chromium, plocha 3024 × 1890 bodů, oblet a průlet budovou (konstrukce, TZB, panely):
-
-| Prvků | Snímků za sekundu | Čas grafiky na snímek |
-|---|---|---|
-| 10 000 | 120 (strop displeje) | 3,7 ms |
-| 50 000 | 120 (strop displeje) | 5,0 ms |
-| 100 000 | 120 (strop displeje) | 7,5 ms |
-
-Prvky jsou kvádry a válce. Složitější tvary (tvarovky, profily oken) budou náročnější.
-
-## Data pozemku
-
-Parcely a domy jsou z RÚIAN, terén z DMR 5G, výšky domů z digitálního modelu povrchu, snímek z Ortofota ČR. Zdroj: © ČÚZK.
-Souřadnice jsou S-JTSK (EPSG:5514), výšky Bpv. Osa y míří na sever mapy, ne na zeměpisný sever.
-Data stačí na studii. Na projekt je potřeba geodetické zaměření.
-
-## Jak se počítá objem
-
-- **Výška nad terénem:** koruna atiky minus nejnižší původní terén po obvodu hmoty.
-- **Objem nad podlahou:** od podlahy po horní líc střešní desky, bez atiky a základů. Není to normový obestavěný prostor.
-- **Zastavěná plocha a podlaží:** překryv hmot se počítá jednou.
-- **Limity** zadává uživatel. Program je nezná a neověřuje, co územní plán měří jinak.
-
-## Volný tvar
-
-Soubor projektu může nést `vize`: trojúhelníkovou síť odjinud (třeba z Blenderu). Program ji zobrazí na pozemku, ale neumí ji upravit ani změřit.
-
-## Známá omezení
-
-- Pozemek má nejvýš 300 × 300 m. Okolní domy mají plochou střechu ve střední výšce.
-
-- Rohy stěn se napojují jen v pravém úhlu.
-- Výkop má krok 250 mm, stěny jámy jsou svislé. Zásyp vrací terén nejvýš po původní úroveň.
-- Hmoty jsou obdélníky s plochou střechou. Šikmé střechy zatím nejsou.
-- Trasy sítí kreslí uživatel, program neví, kudy skutečně vedou.
-- Chybí IFC a export výkresů.
+Prohlídka domu ve 3D a studie pozemku s terénem z ČÚZK jsou v repozitáři [Stavby3D](https://github.com/Eddlost/Stavby3D).
