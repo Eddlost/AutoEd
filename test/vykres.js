@@ -151,4 +151,23 @@ t('připojený výkres v metrech se ukáže, dá terén a do souboru se nezapí�
   const u = OS.prazdny('m'), L = []; for (let i = 0; i <= 10; i++) L.push({ t: 'cara', hl: 'VRST', b: [[0, i], [20, i]], uz: false, ev: 790 + i * .2 }); u.zmen(u.model, [], L); const v = OS.prazdny(); v.bloky.set('Geo', { nazev: 'Geo', baze: [0, 0], prvky: [], xref: '..\\x\\Zaměření.dwg' }); v.zmen(v.model, [], [{ t: 'blok', hl: '0', nazev: 'Geo', p: [1000, 0], sx: 1000, sy: 1000, uhel: 0, at: [] }]);
   a.equal(OS.xrefy(v)[0].chybi, true); a.equal(OS.pripojXrefy(v, new Map([[OS.jmenoSouboru('Zaměření.dxf'.normalize('NFD')), u]])), 1); const T = OS.teren(v); a.equal(T.zdroj, 'Geo'); blizko(T.h([11000, 5000]), 791, .002); a(!/VRST/.test(OS.zapis(v))); const n = OS.vrstevniceDoVykresu(v); a.equal(n.length, 11); blizko(n[5].ev, 791000, 1e-6); v.zmen(v.model, [], n); a.equal(OS.teren(v).zdroj, OS.HLADINY_TERENU.puvodni);
 });
+t('starý DXF bez tabulek a bez $HANDSEED jde upravit a uložit celý', () => {
+  const r12 = ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', '0', '10', '0', '20', '0', '11', '5', '21', '5', '0', 'ENDSEC', '0', 'EOF'].join('\n'), v = OS.cti(r12); v.zmen(v.model, [], [cara([[0, 0], [1, 1]])]); a.equal(OS.cti(OS.overZapis(v, OS.zapis(v))).model.prvky.length, 2);
+  const s = OS.zapis(OS.prazdny()).replace(/\r\n *9\r\n\$HANDSEED\r\n *5\r\n\w+/, ''), w = OS.cti(s); w.zmen(w.model, [], [cara([[0, 0], [1, 1]])]); const x = OS.zapis(w); a(/\$HANDSEED/.test(x)); a.equal(OS.cti(x).model.prvky.length, 1);
+});
+t('DXF 2000 v cp1250 neztratí po uložení češtinu', () => {
+  const v = OS.prazdny(); v.zmen(v.model, [], [{ t: 'text', hl: H, p: [0, 0], v: 2.5, s: 'Žluťoučký kůň', uhel: 0 }]); const s = OS.zapis(v).replace(/AC1032/, 'AC1015'), cp = new TextDecoder('windows-1250').decode(Uint8Array.from({ length: 256 }, (_, i) => i));
+  const b = Uint8Array.from([...s].map(c => c.charCodeAt(0) < 128 ? c.charCodeAt(0) : cp.indexOf(c))), w = OS.cti(OS.dekoduj(b.buffer)); a.equal(w.model.prvky[0].s, 'Žluťoučký kůň');
+  const z = new TextEncoder().encode(OS.zapis(w)), u = OS.cti(OS.dekoduj(z.buffer)); a.equal(u.model.prvky[0].s, 'Žluťoučký kůň'); a(u.hladiny.has(H));
+});
+t('useknutý DXF vyhodí českou chybu a nezamrzne', () => { const s = OS.zapis(OS.prazdny()); for (const k of [20, 300, 1000, 1400]) a.throws(() => OS.cti(s.split('\r\n').slice(0, k).join('\r\n')), /neúplný/); });
+t('starý $HANDSEED nedá dva prvky se stejným handlem', () => {
+  const v = OS.prazdny(); v.zmen(v.model, [], [cara([[0, 0], [1, 1]])]); const w = OS.cti(OS.zapis(v).replace(/(\$HANDSEED\r\n *5\r\n)\w+/, '$120')); w.zmen(w.model, [], Array.from({ length: 30 }, (_, i) => cara([[i, 0], [i, 1]])));
+  const R = OS.zapis(w).split('\r\n'), h = []; for (let i = 0; i + 1 < R.length; i += 2) if (+R[i] === 5 || +R[i] === 105) h.push(R[i + 1]); a.equal(new Set(h).size, h.length);
+});
+t('odsazení uzavřené křivky s opakovaným prvním bodem, zaoblení s nulovým úsekem', () => {
+  const r = OS.rovnobezka(cara([[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]], true), 10, [50, 50]); a(r.b.every(q => Number.isFinite(q[0]) && Number.isFinite(q[1]))); blizko(Math.abs(OS.plocha(r.b)), 6400, 1e-6);
+  a.equal(OS.rovnobezka(cara([[5, 5], [5, 5]]), 10, [0, 0]), null); const z = OS.zaobli(cara([[0, 0], [0, 0]]), [0, 0], cara([[0, 5], [5, 5]]), [3, 5], 1); a(!z || z.every(e => !JSON.stringify(e).includes('null')));
+});
+t('zmen s prvkem, který v listu už není, přidané prvky neztratí', () => { const v = OS.prazdny(), b = cara([[0, 0], [1, 0]]); v.zmen(v.model, [cara([[5, 5], [6, 6]])], [b]); a(v.model.prvky.includes(b)); const c = cara([[0, 1], [1, 1]]), d = cara([[0, 2], [1, 2]]); v.zmen(v.model, [b, b], [c, d]); a(v.model.prvky.includes(c) && v.model.prvky.includes(d)); });
 console.log(`\n${n} testů v pořádku`);

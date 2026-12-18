@@ -46,7 +46,7 @@ const narovnej = (b, uz) => {
 };
 const prusecik = (a, b, c, d, usecky = true) => {
   const x = b[0] - a[0], y = b[1] - a[1], u = d[0] - c[0], w = d[1] - c[1], j = x * w - y * u;
-  if (abs(j) < EPS * (abs(x) + abs(y)) * (abs(u) + abs(w))) return null;
+  if (!(abs(j) > EPS * (abs(x) + abs(y)) * (abs(u) + abs(w)))) return null; // rovnoběžné nebo nulová délka
   const t = ((c[0] - a[0]) * w - (c[1] - a[1]) * u) / j, s = ((c[0] - a[0]) * y - (c[1] - a[1]) * x) / j, e = 1e-7;
   if (usecky && (t < -e || t > 1 + e || s < -e || s > 1 + e)) return null;
   return Object.assign([a[0] + x * t, a[1] + y * t], { t, s });
@@ -204,7 +204,7 @@ class Vykres {
   // Zásah: smaž a přidej prvky na listu; celý jde vzít zpět.
   zmen(list, smaz, pridej, extra) { // prvek se spod: true jde pod ostatní (šrafy)
     const pred = list.prvky, pryc = new Set(smaz), misto = new Map();
-    if (smaz.length === pridej.length) smaz.forEach((e, i) => misto.set(e, pridej[i])); // úprava drží pořadí kreslení
+    if (smaz.length === pridej.length && pryc.size === smaz.length && (s => smaz.every(e => s.has(e)))(new Set(pred))) smaz.forEach((e, i) => misto.set(e, pridej[i])); // úprava drží pořadí kreslení
     const po = misto.size ? pred.map(e => misto.get(e) || e) : [...pridej.filter(e => e.spod), ...pred.filter(e => !pryc.has(e)), ...pridej.filter(e => !e.spod)];
     this.zapis({ u: () => { list.prvky = pred; }, d: () => { list.prvky = po; }, list }); if (extra) extra(); return pridej;
   }
@@ -322,7 +322,8 @@ Vykres.sirka = (t, v) => t.length * v * .78; // prohlížeč nahradí skutečný
 const rovnobezka = (e, d, strana) => { // odsazení čáry, kruhu a oblouku o d na stranu bodu
   if (e.t === 'kruh' || e.t === 'oblouk') { const r = e.r + (vzd(strana, e.s) > e.r ? d : -d); return r > EPS ? { ...kopie(e), r } : null; }
   if (e.t !== 'cara' || e.b.some(q => q[2])) return null;
-  const b = e.b.filter((q, i) => !i || vzd(q, e.b[i - 1]) > EPS), n = b.length, pocet = e.uz ? n : n - 1, us = []; let nej = 1 / 0, zn = 1;
+  const b = e.b.filter((q, i) => !i || vzd(q, e.b[i - 1]) > EPS); if (e.uz && b.length > 1 && vzd(b[b.length - 1], b[0]) <= EPS) b.pop(); if (b.length < 2) return null; // uzavřená s opakovaným prvním bodem
+  const n = b.length, pocet = e.uz ? n : n - 1, us = []; let nej = 1 / 0, zn = 1;
   for (let i = 0; i < pocet; i++) { const p = b[i], q = b[(i + 1) % n], l = doUsecky(strana, p, q); if (l < nej - EPS) { nej = l; zn = ((q[0] - p[0]) * (strana[1] - p[1]) - (q[1] - p[1]) * (strana[0] - p[0])) > 0 ? 1 : -1; } }
   if (e.uz && n > 2) zn = uvnitr(strana, [b]) === plocha(b) > 0 ? 1 : -1;
   for (let i = 0; i < pocet; i++) { const p = b[i], q = b[(i + 1) % n], l = vzd(p, q), x = -(q[1] - p[1]) / l * d * zn, y = (q[0] - p[0]) / l * d * zn; us.push([[p[0] + x, p[1] + y], [q[0] + x, q[1] + y]]); }

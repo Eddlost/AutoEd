@@ -11,6 +11,7 @@ const dekoduj = buf => {
   if (/^\w+ Binary DXF/.test(zac)) throw new Error('Binární DXF neumím. Ulož ho jako textové DXF.');
   if (!/^\s*(0|999)\r?\n/.test(zac.replace(/^ï»¿/, ''))) throw new Error('Tohle není DXF.');
   const ver = +(zac.match(/\$ACADVER\s+1\s+AC(\d+)/) || [, 1032])[1], kod = (zac.match(/\$DWGCODEPAGE\s+3\s+ANSI_(\d+)/) || [, 1250])[1];
+  if (ver < 1021) try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { } // starší verze uložená tady (nebo jinde) v UTF-8
   return new TextDecoder(ver >= 1021 ? 'utf-8' : 'windows-' + kod).decode(b);
 };
 const znaky = s => s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%[uUoOkK]/g, '').replace(/%%%/g, '%').replace(/\^I/g, '  ');
@@ -38,11 +39,14 @@ const bezNahledu = t => {
   while (i < k) { const j = t.indexOf('\n310', i); if (j < 0 || j > k) { v.push(t.slice(i, k)); break; } const a = t.indexOf('\n', j + 1), b = a < 0 ? -1 : t.indexOf('\n', a + 1); if (b < 0 || !/^310\s*$/.test(t.slice(j + 1, a))) { v.push(t.slice(i, j + 4)); i = j + 4; continue; } v.push(t.slice(i, j)); pryc += b - j; i = b; }
   return pryc < 1e6 ? t : new TextDecoder().decode(new TextEncoder().encode(t.slice(0, z) + v.join('') + t.slice(k))); // nový řetězec, starý se z paměti uvolní
 };
-const cti = text => {
+// Poškozený soubor: místo anglické chyby nebo zamrznutí srozumitelná hláška
+const cti = text => { try { return cti0(text); } catch (e) { if (e instanceof TypeError || e instanceof RangeError || e.neuplny) throw new Error('Soubor DXF je neúplný nebo poškozený. Ulož ho v původním programu znovu.'); throw e; } };
+const cti0 = text => {
   text = bezNahledu(text);
   const R = text.replace(/^﻿/, '').split(/\r\n|\n|\r/); while (R.length && !R[R.length - 1].trim()) R.pop();
-  const N = R.length, v = new Vykres(), kod = i => +R[i], hod = i => R[i + 1], cis = i => +R[i + 1];
+  const N = R.length, v = new Vykres(), kod = i => +R[i], hod = i => R[i + 1] ?? '', cis = i => +R[i + 1];
   const Z = { R, sekce: {}, tab: {}, zaznamy: {}, bloky: {}, objekty: {}, seed: 0, seedR: -1, hlav: {} }; v.zaklad = Z; v.preskoceno = {};
+  const dal = i => { if (i >= N) throw Object.assign(new Error('neúplný'), { neuplny: true }); return true; }; // sekce bez konce
   const konec = i => { let j = i + 2; while (j < N && kod(j) !== 0) j += 2; return j; }; // začátek dalšího záznamu
   const tagy = (i, j) => { const t = []; for (let k = i + 2; k < j; k += 2) t.push([kod(k), hod(k)]); return t; };
   const prvni = (t, k, d) => { for (const q of t) if (q[0] === k) return q[1]; return d; }, num = (t, k, d) => { const q = prvni(t, k); return q === undefined ? d : +q; };
@@ -131,10 +135,10 @@ const cti = text => {
   while (i < N) {
     if (kod(i) !== 0) { i += 2; continue; } const co = hod(i).trim(); if (co === 'EOF') break; if (co !== 'SECTION') { i += 2; continue; }
     const s = hod(i + 2).trim(), od = i; i += 4; Z.sekce[s] = [od, 0];
-    if (s === 'HEADER') { while (kod(i) !== 0) { if (kod(i) === 9) Z.hlav[hod(i).trim()] = i + 2; i += 2; } }
-    else if (s === 'TABLES') while (hod(i).trim() !== 'ENDSEC') {
-      if (hod(i).trim() !== 'TABLE') { i += 2; continue; } const nazev = hod(i + 2).trim(), T = Z.tab[nazev] = { od: i, h: null }; let j = konec(i); T.h = prvni(tagy(i, j), 5); i = j;
-      while (hod(i).trim() !== 'ENDTAB') {
+    if (s === 'HEADER') { while (dal(i) && kod(i) !== 0) { if (kod(i) === 9) Z.hlav[hod(i).trim()] = i + 2; i += 2; } }
+    else if (s === 'TABLES') while (dal(i) && hod(i).trim() !== 'ENDSEC') {
+      if (hod(i).trim() !== 'TABLE') { i += 2; continue; } const nazev = hod(i + 2).trim(), T = Z.tab[nazev] = { od: i, h: null, jmena: {} }; let j = konec(i); T.h = prvni(tagy(i, j), 5); i = j;
+      while (dal(i) && hod(i).trim() !== 'ENDTAB') {
         j = konec(i); const t = tagy(i, j), n = znaky(prvni(t, 2, '')), H = prvni(t, nazev === 'DIMSTYLE' ? 105 : 5);
         if (nazev === 'LAYER') { const c = num(t, 62, 7), rgb = prvni(t, 420), f = num(t, 70, 0), l = num(t, 370, -3); v.hladiny.set(n, { nazev: n, barva: rgb !== undefined ? '#' + (+rgb & 0xffffff).toString(16).padStart(6, '0') : abs(c), tl: l >= 0 ? l / 100 : .25, typ: prvni(t, 6, 'Continuous'), vid: c >= 0 && !(f & 1), zmraz: !!(f & 1), zamek: !!(f & 4), tisk: num(t, 290, 1) !== 0 && n !== 'Defpoints', z: [i, j] }); hladinaPodle[H] = n; }
         else if (nazev === 'LTYPE') { const vz = []; for (const [k, h] of t) { if (k === 49) vz.push({ d: +h }); else if (vz.length) { const q = vz[vz.length - 1]; if (k === 74) q.f = +h; else if (k === 75) q.tvar = +h; else if (k === 46) q.s = +h; else if (k === 50) q.r = +h; else if (k === 44) q.x = +h; else if (k === 45) q.y = +h; else if (k === 9) q.text = h; else if (k === 340) q.styl = h; } } v.typy.set(n, { nazev: n, popis: prvni(t, 3, ''), vzor: vz }); }
@@ -144,11 +148,11 @@ const cti = text => {
         (T.jmena = T.jmena || {})[n] = { z: [i, j], h: H }; i = j;
       }
       T.konec = i; i += 2;
-    } else if (s === 'BLOCKS') while (hod(i).trim() !== 'ENDSEC') {
+    } else if (s === 'BLOCKS') while (dal(i) && hod(i).trim() !== 'ENDSEC') {
       if (hod(i).trim() !== 'BLOCK') { i = konec(i); continue; } const o = i; let j = konec(i), t = tagy(i, j); const n = znaky(prvni(t, 2, '')), b = { nazev: n, baze: [num(t, 10, 0), num(t, 20, 0)], prvky: [], xref: num(t, 70, 0) & 4 ? prvni(t, 1, n) : null }; i = j;
-      while (hod(i).trim() !== 'ENDBLK') [i] = vloz(b.prvky, i, n); Z.bloky[n] = { konec: i, od: o, do: konec(i) }; i = konec(i); v.bloky.set(n, b);
-    } else if (s === 'ENTITIES') while (hod(i).trim() !== 'ENDSEC') { const c = [], [j, t] = vloz(c, i); (num(t, 67, 0) === 1 ? vEntitach.papir : vEntitach.model).push(...c); if (num(t, 67, 0) === 1 && !aktivni) aktivni = jmenoZaznamu[prvni(t, 330)]; i = j; }
-    else if (s === 'OBJECTS') while (hod(i).trim() !== 'ENDSEC') {
+      while (dal(i) && hod(i).trim() !== 'ENDBLK') [i] = vloz(b.prvky, i, n); Z.bloky[n] = { konec: i, od: o, do: konec(i) }; i = konec(i); v.bloky.set(n, b);
+    } else if (s === 'ENTITIES') while (dal(i) && hod(i).trim() !== 'ENDSEC') { const c = [], [j, t] = vloz(c, i); (num(t, 67, 0) === 1 ? vEntitach.papir : vEntitach.model).push(...c); if (num(t, 67, 0) === 1 && !aktivni) aktivni = jmenoZaznamu[prvni(t, 330)]; i = j; }
+    else if (s === 'OBJECTS') while (dal(i) && hod(i).trim() !== 'ENDSEC') {
       const j = konec(i), typ = hod(i).trim();
       if (typ === 'LAYOUT') { const t = tagy(i, j), k = t.findIndex(q => q[0] === 100 && q[1].trim() === 'AcDbLayout'), a = t.slice(k), p = t.slice(0, k), H = prvni(t, 5), jed = num(p, 72, 1) === 0 ? 25.4 : 1, ot = num(p, 73, 0), w = num(p, 44, 0), h = num(p, 45, 0), l = num(p, 40, 0), d = num(p, 41, 0), r = num(p, 42, 0), u = num(p, 43, 0); papirove.set(jmenoZaznamu[prvni(a.slice().reverse(), 330)], { nazev: znaky(prvni(a, 1, '')), poradi: num(a, 71, 0), w: ot & 1 ? h : w, h: ot & 1 ? w : h, x: -(ot & 1 ? d : l), y: -(ot & 1 ? r : d), z: [i, j], hLayout: H, jed }); }
       else if (typ === 'DICTIONARY') { const t = tagy(i, j); Z.objekty[prvni(t, 5)] = { z: [i, j], t }; if (!Z.koren) Z.koren = prvni(t, 5); }
@@ -174,7 +178,8 @@ const cti = text => {
     const L = OS.vzd(v.osaKoty(e).A, v.osaKoty(e).B); if (S && tt[0].s !== v.textKoty(e)[0]) for (let k = 0; k <= 4; k++) { e.dec = k; if (tt[0].s === v.textKoty(e)[0]) break; if (k === 4) delete e.dec; } }
   const un = Z.hlav.$INSUNITS ? cis(Z.hlav.$INSUNITS) : 4; v.jednotka = un === 6 ? 'm' : un === 5 ? 'cm' : 'mm';
   if (Z.hlav.$LTSCALE) v.ltscale = cis(Z.hlav.$LTSCALE) || 1; if (Z.hlav.$PSLTSCALE) v.psltscale = cis(Z.hlav.$PSLTSCALE);
-  Z.seed = Z.hlav.$HANDSEED ? parseInt(hod(Z.hlav.$HANDSEED), 16) : 0x10000; if (!(Z.seed < 2 ** 50)) Z.seed = 2 ** 50; // 64bitové handly: nad 2^53 by se číslo nezvýšilo a nové prvky by dostaly stejný handle
+  Z.seed = Z.hlav.$HANDSEED ? parseInt(hod(Z.hlav.$HANDSEED), 16) : 0x10000; { let m = 0; for (let k = 0; k < N - 1; k += 2) { const c = kod(k); if (c === 5 || c === 105) { const x = parseInt(hod(k), 16); if (x > m) m = x; } } if (!(Z.seed > m)) Z.seed = m + 1; } // starý $HANDSEED by dal duplicitní handly
+  if (!(Z.seed < 2 ** 50)) Z.seed = 2 ** 50; // 64bitové handly: nad 2^53 by se číslo nezvýšilo a nové prvky by dostaly stejný handle
   
   const serad = p => poradi.size ? p.map((e, k) => [poradi.get(e.hnd) ?? parseInt(e.hnd || '0', 16), k, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(q => q[2]) : p;
   v.model.prvky = serad(vEntitach.model); v.model.blok = '*Model_Space';
@@ -186,7 +191,17 @@ const cti = text => {
   }
   Z.puvodni = new Map(v.listy.map(l => [l.blok, l.prvky.map(e => e.z).filter(Boolean)]));
   if (!v.hladiny.has('0')) v.hladiny.set('0', { nazev: '0', barva: 7, tl: .25, typ: 'Continuous', vid: true, tisk: true });
+  const ver = +((Z.hlav.$ACADVER !== undefined ? hod(Z.hlav.$ACADVER) : '').match(/AC(\d+)/) || [, 0])[1];
+  if (!(ver >= 1015 && Z.sekce.BLOCKS && Z.sekce.ENTITIES && Z.sekce.OBJECTS && Z.koren && ['BLOCK_RECORD', 'LAYER', 'LTYPE', 'STYLE', 'DIMSTYLE'].every(n => Z.tab[n]))) novyZaklad(v);
   return v;
+};
+// Starý formát (R12) nebo soubor bez tabulek: do něj nejde nic dopsat. Obsah se přenese do prázdného výkresu a uloží se celý znovu.
+const novyZaklad = v => {
+  const n = prazdny(v.jednotka === 'm' ? 'm' : 'mm'), ven = e => { delete e.z; delete e.zr; if (e.at) e.at.forEach(ven); return e; };
+  v.zaklad = n.zaklad; v.prevedeno = true;
+  for (const h of v.hladiny.values()) { const q = n.hladiny.get(h.nazev); if (q) { h.z = q.z; h.zm = true; } else delete h.z; }
+  for (const b of v.bloky.values()) { delete b.zm; delete b.puv; b.prvky.forEach(ven); }
+  for (const l of v.listy) { l.prvky.forEach(ven); if (!l.model) { delete l.z; delete l.vlastni; delete l.hLayout; } }
 };
 
 // ── zápis ──
@@ -292,8 +307,9 @@ const zapis = (v) => {
   // výřezy s číslem 0 (vznikají převodem z DWG) by jiný CAD nechal prázdné
   const cislaVyrezu = v.listy.flatMap(l => l.z ? [l.vlastni, ...l.prvky.filter(e => e.t === 'vyrez').map(e => e.z)] : []).filter(Boolean).map(q => { for (let k = q[0]; k < q[1]; k += 2) if (+R[k] === 69) return +R[k + 1]; }), prevod = cislaVyrezu.includes(0);
   if (prevod) for (const l of v.listy) if (l.z) { let id = 2; const z = [l.vlastni, ...l.prvky.filter(e => e.t === 'vyrez').map(e => e.z)]; z.forEach((q, i) => { if (!q) return; for (let k = q[0]; k < q[1]; k += 2) if (+R[k] === 69) { const n = i ? id++ : 1; upr.push([k, k + 2, [' 69', String(n)]]); for (let m = q[0]; m < q[1]; m += 2) if (+R[m] === 68 && +R[m + 1] === 0) upr.push([m, m + 2, [' 68', String(n)]]); } }); }
+  if (Z.hlav.$ACADVER !== undefined && +(String(R[Z.hlav.$ACADVER + 1]).match(/AC(\d+)/) || [, 9999])[1] < 1021) upr.push([Z.hlav.$ACADVER, Z.hlav.$ACADVER + 2, ['  1', 'AC1021']]); // soubor se píše v UTF-8, a to je DXF až od verze 2007
   if (v.ltZmena && Z.hlav.$LTSCALE) upr.push([Z.hlav.$LTSCALE, Z.hlav.$LTSCALE + 2, [' 40', f(v.ltscale)]]);
-  upr.push([Z.hlav.$HANDSEED, Z.hlav.$HANDSEED + 2, ['  5', hex(seed + 16)]]);
+  if (Z.hlav.$HANDSEED !== undefined) upr.push([Z.hlav.$HANDSEED, Z.hlav.$HANDSEED + 2, ['  5', hex(seed + 16)]]); else pridej(Z.sekce.HEADER[1], ['  9', '$HANDSEED', '  5', hex(seed + 16)]);
   upr.forEach((u, i) => u.push(i)); upr.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[3] - b[3]);
   const o = []; let k = 0; const jm = v.jmenaH && [...v.jmenaH].some(q => q[0] !== q[1]) ? v.jmenaH : null, dej = (a, b) => { if (!jm) { for (let i = a; i < b; i++) o.push(R[i]); return; } for (let i = a; i < b; i += 2) { o.push(R[i]); if (i + 1 < b) o.push(+R[i] === 8 && jm.has(R[i + 1]) ? jm.get(R[i + 1]) : R[i + 1]); } };
   for (const [od, doo, radky] of upr) { if (od < k) continue; dej(k, od); for (const r of radky) o.push(r); k = doo; } dej(k, R.length);
@@ -335,6 +351,8 @@ const rozpiska = (v, p, udaje) => {
     ...POLE.map(([t, n, , x, y, h]) => ({ t: 'text', sablona: true, tag: t, vyzva: n, s: '', p: [x, y], v: h, uhel: 0, zar: 0, svis: 0, styl: h > 4 ? 'Arial tučný' : st0.nazev, ...z }))] }); }
   return { t: 'blok', nazev: N, hl: v.hladiny.has('Rozpiska') ? 'Rozpiska' : '0', p, sx: 1, sy: 1, uhel: 0, at: POLE.map(([t, , , x, y, h]) => ({ t: 'text', tag: t, s: udaje[t] || '', p: [p[0] + x, p[1] + y], v: h, uhel: 0, zar: 0, svis: 0, styl: h > 4 ? 'Arial tučný' : st0.nazev, hl: '0', barva: 0, tl: -2 })) };
 };
-Object.assign(OS, { bezNahledu, TYPY_CAR: TYPY, dekoduj, cti, zapis, prazdny, rozpiska, FORMATY, POLE });
+// Zapsaný text se zkusí načíst zpět. Když v něm chybí prvky, soubor se neuloží.
+const overZapis = (v, t) => { const w = cti(t); for (const l of v.listy) { const q = w.listy.find(x => x.nazev === l.nazev); if (!q || q.prvky.length !== l.prvky.length) throw new Error(`Kontrola po zápisu nesedí: ${l.nazev}`); } return t; };
+Object.assign(OS, { bezNahledu, TYPY_CAR: TYPY, dekoduj, cti, zapis, overZapis, prazdny, rozpiska, FORMATY, POLE });
 if (typeof module !== 'undefined') module.exports = OS;
 })(typeof window !== 'undefined' ? window : globalThis);
