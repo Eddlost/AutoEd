@@ -159,9 +159,18 @@ const cti = text => {
   }
   v.ktiTvar = h => [...v.styly.values()].find(s => s.h === h);
   // kóty: vzhled z původního bloku
-  for (const e of cekaKoty) { const b = v.bloky.get(e.blokKoty), tx = b && b.prvky.find(q => q.t === 'text'); if (b && b.prvky.length) e.g = b.prvky; const S = v.kotStyly.get(e.ks); e.v = S ? S.txt : tx ? tx.v : 0; e.styl = tx ? tx.styl : (v.ktiTvar(S && S.hStyl) || {}).nazev; delete e.blokKoty;
+  for (const e of cekaKoty) { const b = v.bloky.get(e.blokKoty), tx = b && b.prvky.find(q => q.t === 'text'); if (b && b.prvky.length) e.g = b.prvky; const S = v.kotStyly.get(e.ks); e.v = tx ? tx.v : S ? S.txt : 0; e.styl = tx ? tx.styl : (v.ktiTvar(S && S.hStyl) || {}).nazev; delete e.blokKoty;
     if (!e.g || !tx) continue; // text nech tam a tak, jak ho nakreslil AutoCAD
     const tt = e.g.filter(q => q.t === 'text'), stred = q => { const r = v.ramTextu(q); return [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]; }, c = tt.map(stred).reduce((a, q) => [a[0] + q[0] / tt.length, a[1] + q[1] / tt.length], [0, 0]), tam = e.tp; delete e.tp; if (tam || OS.vzd(c, v.stredTextu(e)) > e.v * .5) e.tp = c;
+    { // Velikosti si kóta bere ze své původní kresby. Styl v souboru po převodu z DWG často nesedí (jiné měřítko, vlastní nastavení kóty) a po prvním tažení by se kóta překreslila jinak.
+      const O = v.osaKoty(e), n = [-O.d[1], O.d[0]], odOsy = q => (q[0] - e.p[0]) * n[0] + (q[1] - e.p[1]) * n[1], S0 = S || v.stylKoty(e), kp = {}, bl = e.g.find(q => q.t === 'blok' && abs(q.sx) > 0), sr = e.g.find(q => q.t === 'srafa' && q.hr && q.hr[0]);
+      if (abs(tx.v - S0.txt) > S0.txt * .02) kp.txt = tx.v; if (bl) kp.asz = abs(bl.sx); else if (sr) kp.asz = max(...sr.hr[0].map(q => abs((q[0] - sr.hr[0][0][0]) * O.d[0] + (q[1] - sr.hr[0][0][1]) * O.d[1])));
+      for (const q of e.g) if (q.t === 'cara' && q.b.length === 2) { const [c, d] = q.b, sm = [d[0] - c[0], d[1] - c[1]], l = hypot(...sm); if (l < 1e-9 || abs(sm[0] * O.d[0] + sm[1] * O.d[1]) > l * .02) continue; // jen vynášecí čáry
+        for (const m of [e.a, e.b]) { if (abs((c[0] - m[0]) * O.d[0] + (c[1] - m[1]) * O.d[1]) > l * .02) continue; const zm = odOsy(m), z1 = odOsy(c), z2 = odOsy(d), bl2 = abs(z1 - zm) < abs(z2 - zm) ? z1 : z2, dal = bl2 === z1 ? z2 : z1; if (abs(zm) > 1e-6) { kp.exo = abs(bl2 - zm); kp.exe = abs(dal) * (dal * zm < 0 ? 1 : -1); if (kp.exe < 0) delete kp.exe; } } }
+      if (!e.tp && tt.length === 1) { const g = abs(odOsy(c)) - tx.v / 2; if (g > 0 && g < tx.v * 3) kp.gap = g; }
+      const cis = parseFloat(tt[0].s.replace(/\s/g, '').replace(',', '.')), L0 = OS.vzd(O.A, O.B); if (cis > 0 && L0 > 1e-9 && /^[\d\s.,]+$/.test(tt[0].s)) { const r = cis / L0, f = [1e-3, 1e-2, .1, 1, 10, 100, 1e3].find(x => abs(r / x - 1) < .01); if (f && abs(f - S0.lfac) > 1e-9) kp.lfac = f; }
+      for (const k of Object.keys(kp)) if (S && abs(kp[k] - S[k]) <= abs(S[k]) * .02 + 1e-9) delete kp[k]; if (Object.keys(kp).length) { e.kp = kp; if (kp.txt) e.v = kp.txt; }
+    }
     const L = OS.vzd(v.osaKoty(e).A, v.osaKoty(e).B); if (S && tt[0].s !== v.textKoty(e)[0]) for (let k = 0; k <= 4; k++) { e.dec = k; if (tt[0].s === v.textKoty(e)[0]) break; if (k === 4) delete e.dec; } }
   const un = Z.hlav.$INSUNITS ? cis(Z.hlav.$INSUNITS) : 4; v.jednotka = un === 6 ? 'm' : un === 5 ? 'cm' : 'mm';
   if (Z.hlav.$LTSCALE) v.ltscale = cis(Z.hlav.$LTSCALE) || 1; if (Z.hlav.$PSLTSCALE) v.psltscale = cis(Z.hlav.$PSLTSCALE);

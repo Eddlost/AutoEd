@@ -182,7 +182,7 @@ const preved = (e, m) => { // prvek po transformaci, vždy nový
     case 'text': n.p = f(e.p); n.v = e.v * k; if (e.sl) n.sl = e.sl * k; // text se nezrcadlí, zůstává čitelný
       n.uhel = uh(e.uhel || 0); if (zrc) { if (cos(n.uhel) * cos(e.uhel || 0) + sin(n.uhel) * sin(e.uhel || 0) < -.01) n.uhel += PI; const h = [cos(e.uhel || 0), sin(e.uhel || 0)], H = [m[0] * h[0] + m[2] * h[1], m[1] * h[0] + m[3] * h[1]]; if (H[0] * cos(n.uhel) + H[1] * sin(n.uhel) < 0) n.zar = 2 - (e.zar || 0); } break;
     case 'srafa': n.hr = e.hr.map(h => h.map(f)); n.rady = (e.rady || []).map(([a, x, y, dx, dy, c]) => [uh(a), ...f([x, y]), m[0] * dx + m[2] * dy, m[1] * dx + m[3] * dy, c.map(d => d * k)]); break;
-    case 'kota': n.a = f(e.a); n.b = f(e.b); n.p = f(e.p); if (e.tp) n.tp = f(e.tp); if (e.uhel != null) n.uhel = uh(e.uhel); if (abs(k - 1) > 1e-9) n.v = e.v * k; if (e.g && !zrc) n.g = e.g.map(q => preved(q, m)); else delete n.g; break;
+    case 'kota': n.a = f(e.a); n.b = f(e.b); n.p = f(e.p); if (e.tp) n.tp = f(e.tp); if (e.uhel != null) n.uhel = uh(e.uhel); if (abs(k - 1) > 1e-9) { n.v = e.v * k; if (e.kp) n.kp = Object.fromEntries(Object.entries(e.kp).map(([q, w]) => [q, q === 'lfac' ? w : w * k])); } if (e.g && !zrc) n.g = e.g.map(q => preved(q, m)); else delete n.g; break;
     case 'blok': n.p = f(e.p); n.sx = e.sx * k; n.sy = (zrc ? -1 : 1) * e.sy * k; n.uhel = uh(e.uhel); n.at = (e.at || []).map(t => preved(t, m)); break;
     case 'vyrez': n.s = f(e.s); break;
     case 'bod': n.p = f(e.p); break;
@@ -284,7 +284,7 @@ class Vykres {
     return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(p => [e.p[0] + c * p[0] - s * p[1], e.p[1] + s * p[0] + c * p[1]]);
   }
   // Kótovací styl v jednotkách výkresu. Bez stylu platí výchozí vzhled podle výšky písma.
-  stylKoty(e) { const k = e.ks && this.kotStyly.get(e.ks); return k || { txt: e.v, asz: e.v, exo: e.v * .6, exe: e.v * .6, dle: e.v * .6, gap: e.v * .4, lfac: 1, dec: this.jednotka === 'm' ? 2 : this.jednotka === 'cm' ? 1 : 0, nuly: this.jednotka === 'm', vychozi: true }; }
+  stylKoty(e) { const k = e.ks && this.kotStyly.get(e.ks); if (e.kp) { const z = k || this.stylKoty({ v: e.v }); return { ...z, ...e.kp }; } return k || { txt: e.v, asz: e.v, exo: e.v * .6, exe: e.v * .6, dle: e.v * .6, gap: e.v * .4, lfac: 1, dec: this.jednotka === 'm' ? 2 : this.jednotka === 'cm' ? 1 : 0, nuly: this.jednotka === 'm', vychozi: true }; }
   osaKoty(e) { const u = e.uhel == null ? atan2(e.b[1] - e.a[1], e.b[0] - e.a[0]) : e.uhel, d = [cos(u), sin(u)], na = q => { const t = (q[0] - e.p[0]) * d[0] + (q[1] - e.p[1]) * d[1]; return [e.p[0] + d[0] * t, e.p[1] + d[1] * t]; }; return { u, d, A: na(e.a), B: na(e.b) }; }
   textKoty(e) { const { A, B } = this.osaKoty(e), m = this.hodnotaKoty(vzd(A, B), e), t = e.text ? e.text.replace(/<>/g, m) : m; return t.split('\\X'); } // [nad čarou, pod čarou]
   // a, b = měřené body, p = bod na kótovací čáře, uhel = směr (null = rovnoběžně s body), tp = ručně umístěný střed textu
