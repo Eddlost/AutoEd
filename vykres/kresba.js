@@ -58,13 +58,13 @@ const vlna = (b, uz, T) => {
 
 // Nakresli prvky. m = matice do cíle (px nebo mm), tlk = kolik cílových jednotek je 1 mm čáry, okno = [x0,y0,x1,y1] v cíli
 const kresli = (v, prvky, pero, m, o) => {
-  const k = hypot(m[0], m[1]), tisk = !!o.tisk, f = p => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]], nejt = tisk ? .05 : .7, W = o.okno, lts = v.ltscale * (o.lts || 1);
+  const k = hypot(m[0], m[1]), tisk = !!o.tisk, f = p => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]], nejt = tisk ? .05 : .7, W = o.okno, lts0 = v.ltscale * (o.lts || 1);
   const det = m[0] * m[3] - m[1] * m[2], zp = (x, y) => [(m[3] * (x - m[4]) - m[2] * (y - m[5])) / det, (-m[1] * (x - m[4]) + m[0] * (y - m[5])) / det], V = ram([zp(W[0], W[1]), zp(W[2], W[1]), zp(W[2], W[3]), zp(W[0], W[3])]), rez = max(V[2] - V[0], V[3] - V[1]) * 6;
   const tl = t => { const w = o.tloustky === false ? nejt : max(nejt, (t || .13) * o.tlk); return tisk ? +w.toFixed(3) : Math.round((w + (o.pridej || 0)) * 4) / 4; };
   for (const e of prvky) {
     const h = v.hladina(e.hl); if (e.skryty || h.zmraz && !h.vid || !h.vid && e.t !== 'blok' || tisk && !h.tisk && e.t !== 'blok' || o.zmraz && o.zmraz.has(e.hl)) continue;
     if (o.vynech && o.vynech.has(e)) continue;
-    const r = v.rozloz(e), q = r.o; if (q[2] < V[0] || q[0] > V[2] || q[3] < V[1] || q[1] > V[3]) continue;
+    const r = v.rozloz(e), q = r.o, lts = o.ltsE ? v.ltscale * o.ltsE(q) : lts0; if (q[2] < V[0] || q[0] > V[2] || q[3] < V[1] || q[1] > V[3]) continue;
     if (!tisk && max(q[2] - q[0], q[3] - q[1]) * k < .6) continue;
     for (const g of r.g) {
       if (tisk && !g.vz.h.tisk || o.zmraz && o.zmraz.has(g.vz.h.nazev)) continue; const b = o.barva || barvaCss(g.vz.barva, o.cb, o.tma);
