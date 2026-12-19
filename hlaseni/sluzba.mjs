@@ -5,7 +5,7 @@
 // proměnné REPO (např. Eddlost/AutoEd) a ALLOWED_ORIGINS (adresy webu oddělené čárkou). Postup je v hlaseni/README.md.
 
 const MAX = { popis: 5000, ocekavani: 2000, kroky: 2000, technicke: 20000 };
-const LIMIT = { okno: 24 * 60 * 60 * 1000, pocet: 5 }; // nejvýš 5 hlášení za 24 hodin z jedné adresy (Eda 19. 12. 2026)
+const LIMIT = { okno: 24 * 60 * 60 * 1000, pocet: 10 }; // nejvýš 10 hlášení za 24 hodin z jedné adresy (Eda 19. 12. 2026)
 const zasahy = new Map();
 
 const bezZminek = s => String(s || '').replace(/@(?=[\w-])/g, '@\u200b').replace(/\r\n?/g, '\n');
@@ -19,7 +19,8 @@ export const telo = d => {
   o.push('', '---', '_Odesláno z AutoEd tlačítkem Nahlásit chybu._'); return o.join('\n');
 };
 // Kontrola vstupu. Vrátí text chyby, nebo null.
-export const zkontroluj = d => {
+export { LIMIT };
+const zkontroluj = d => {
   if (!d || typeof d !== 'object') return 'Chybí obsah hlášení.';
   if (typeof d.popis !== 'string' || d.popis.trim().length < 10) return 'Popis je moc krátký.';
   for (const k of ['popis', 'ocekavani', 'kroky']) if (d[k] != null && (typeof d[k] !== 'string' || d[k].length > MAX[k])) return `Pole ${k} je moc dlouhé.`;
@@ -51,7 +52,7 @@ export default {
     let d; try { d = JSON.parse(await req.text()); } catch { return odpoved({ chyba: 'Hlášení nejde přečíst.' }, 400); }
     if (d && d.web) return odpoved({ chyba: 'Odmítnuto.' }, 400); // past na roboty
     const chyba = zkontroluj(d); if (chyba) return odpoved({ chyba }, 400);
-    if (!(await povolenoVsude(env, req.headers.get('cf-connecting-ip') || 'neznama'))) return odpoved({ chyba: 'Z této adresy přišlo za posledních 24 hodin už 5 hlášení. Další můžeš poslat zítra.' }, 429);
+    if (!(await povolenoVsude(env, req.headers.get('cf-connecting-ip') || 'neznama'))) return odpoved({ chyba: 'Z této adresy přišlo za posledních 24 hodin už 10 hlášení. Další můžeš poslat zítra.' }, 429);
     const repo = env.REPO || 'Eddlost/AutoEd', zalozit = labels => fetch(`https://api.github.com/repos/${repo}/issues`, { method: 'POST', headers: { authorization: 'Bearer ' + env.GITHUB_TOKEN, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'user-agent': 'autoed-hlaseni', 'x-github-api-version': '2022-11-28' }, body: JSON.stringify({ title: nadpis(d.popis), body: telo(d), ...(labels ? { labels } : {}) }) });
     let r = await zalozit(['hlášení']); if (r.status === 422 || r.status === 403) r = await zalozit(null); // štítek chybí nebo ho token nesmí přidat
     if (!r.ok) return odpoved({ chyba: 'GitHub hlášení nepřijal.' }, 502);

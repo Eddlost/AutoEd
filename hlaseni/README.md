@@ -43,7 +43,7 @@ Agent hlášení prochází jednou denně kolem půlnoci (naplánovaná úloha v
 ## Ochrana
 
 - Služba přijme hlášení jen z adres v `ALLOWED_ORIGINS`.
-- Skryté pole chytá roboty. Z jedné adresy jde nejvýš 5 hlášení za 24 hodin. S KV `HLASENI_LIMIT` limit platí pro všechny instance služby, bez něj jen v jedné.
+- Skryté pole chytá roboty. Z jedné adresy jde nejvýš 10 hlášení za 24 hodin. S KV `HLASENI_LIMIT` limit platí pro všechny instance služby, bez něj jen v jedné.
 - Délka polí je omezená. `@jméno` se rozbije, aby GitHub nikoho neupozornil.
 - Text hlášení je jen popis chyby. Agent, který hlášení zpracuje, v něm nespouští žádné příkazy.
 
