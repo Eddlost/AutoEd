@@ -58,7 +58,7 @@ const formular = () => {
   const chyba = el('p', { className: 'hChyba', role: 'alert', hidden: true }), odeslat = el('button', { type: 'submit', className: 'hl', textContent: 'Odeslat hlášení' });
   const det = el('details', {}, el('summary', { textContent: 'Co přesně se odešle' }), nahled); const obnov = () => { nahled.textContent = JSON.stringify(technicke(), null, 1); }; obnov(); det.ontoggle = obnov;
   const f = el('form', { method: 'dialog', noValidate: true },
-    el('p', { className: 'hSlib' }, 'Hlášení přečte AI agent. Když chybu potvrdí, hned začne pracovat na opravě. Opravu před vydáním zkontroluje autor programu. Stav hlášení uvidíš na odkazu, který dostaneš po odeslání.'),
+    el('p', { className: 'hSlib' }, 'Hlášení projde AI agent do druhého dne. Když chybu potvrdí, připraví opravu. Opravu před vydáním zkontroluje autor programu. Stav hlášení uvidíš na odkazu, který dostaneš po odeslání.'),
     el('label', { htmlFor: 'hPopis', textContent: 'Co se stalo? *' }), popis, el('label', { htmlFor: 'hOcek', textContent: 'Co jsi čekal?' }), ocek, el('label', { htmlFor: 'hKroky', textContent: 'Jak to zopakovat?' }), kroky,
     el('label', { className: 'hZaskrt' }, tech, ' Přiložit technické údaje: prohlížeč, posledních 15 příkazů a chyby programu'), det, pasti,
     el('p', { className: 'hVerejne' }, 'Hlášení je veřejné na GitHubu. Nepiš do něj jména, adresy ani jiné osobní údaje. Výkres se neposílá.'), chyba,
@@ -80,12 +80,12 @@ const formular = () => {
 };
 const odkazRadek = url => { const kop = el('button', { type: 'button', textContent: 'Kopírovat odkaz', onclick: async () => { try { await navigator.clipboard.writeText(url); kop.textContent = 'Zkopírováno'; } catch { kop.textContent = 'Zkopíruj ho ručně'; } } }); return el('p', { className: 'hOdkaz' }, el('a', { href: url, target: '_blank', rel: 'noopener', textContent: url }), kop); };
 const hotovo = q => obsah(el('h2', { id: 'hlaseniNadpis', textContent: `Díky! Hlášení č. ${q.cislo} je odeslané.` }),
-  el('p', {}, 'Agent ho posoudí. Když je chyba relevantní, začne na opravě pracovat hned. Stav hlášení sleduješ na tomto odkazu:'), odkazRadek(q.url),
+  el('p', {}, 'Agent ho projde do druhého dne. Když chybu potvrdí, připraví opravu. Stav hlášení sleduješ na tomto odkazu:'), odkazRadek(q.url),
   el('p', { className: 'hMale' }, 'Odkaz najdeš i později: Nahlásit chybu → Moje hlášení. Na GitHubu můžeš hlášení doplnit komentářem.'),
   el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: 'Moje hlášení', onclick: moje }), el('button', { type: 'button', className: 'hl', textContent: 'Zpět ke kreslení', onclick: () => okno.close() })));
 const ukazGitHub = () => { const vstup = el('input', { placeholder: `https://github.com/${REPO}/issues/…`, 'aria-label': 'Odkaz na hlášení' });
   obsah(el('h2', { id: 'hlaseniNadpis', textContent: 'Dokonči hlášení na GitHubu' }), el('p', {}, 'V nové kartě se otevřel GitHub s vyplněným hlášením. Klikni tam na Create (Vytvořit). Potřebuješ účet na GitHubu.'),
-    el('p', {}, 'Agent hlášení posoudí. Když je chyba relevantní, začne na opravě pracovat hned. Odkaz z adresního řádku vlož sem a AutoEd ti bude ukazovat stav:'), vstup,
+    el('p', {}, 'Agent hlášení projde do druhého dne. Když chybu potvrdí, připraví opravu. Odkaz z adresního řádku vlož sem a AutoEd ti bude ukazovat stav:'), vstup,
     el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: 'Zpět ke kreslení', onclick: () => okno.close() }), el('button', { type: 'button', className: 'hl', textContent: 'Uložit odkaz', onclick: () => { const c = cisloZOdkazu(vstup.value); if (!c) { vstup.setCustomValidity('Tohle není odkaz na issue na GitHubu.'); vstup.reportValidity(); return; } uloz({ url: vstup.value.trim().split(/[?#]/)[0], cislo: c.cislo, nadpis: 'Hlášení č. ' + c.cislo, kdy: new Date().toISOString().slice(0, 10) }); moje(); } }))); };
 async function moje() {
   const s = ulozena(), seznam = el('ul', { className: 'hSeznam' });

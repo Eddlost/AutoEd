@@ -38,6 +38,8 @@ Limity bezplatného plánu Cloudflare jsem neověřovala. Zkontroluj je v jejich
 | zavřené jako completed | Opraveno |
 | zavřené jako not planned | Uzavřeno bez opravy |
 
+Agent hlášení prochází jednou denně kolem půlnoci (naplánovaná úloha v cloudu). Posouzená hlášení dostanou štítek `posouzeno`, názory na vzhled štítek `názor`.
+
 ## Ochrana
 
 - Služba přijme hlášení jen z adres v `ALLOWED_ORIGINS`.
