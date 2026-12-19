@@ -237,4 +237,34 @@ t('šikmá kóta ukáže skutečnou délku, úhlová kóta úhel ve stupních', 
   a.equal(s([2000, 600]), '45°'); a.equal(s([-2000, 600]), '135°'); a.equal(s([2000, 600], [3000, 4000]), '53,1°'); a.equal(OS.uhlovaKota([0, 0], [1, 0], [0, 1], [1, 1], [2, 2], o), null);
   const g = OS.uhlovaKota([0, 0], [1000, 0], [0, 0], [0, 1000], [3000, 3000], o), ob = g.find(e => e.t === 'oblouk'); blizko(ob.a1 - ob.a0, Math.PI / 2); a.equal(g.filter(e => e.t === 'cara').length, 4); // krátké úsečky: vynášecí čáry k oblouku a dvě čárky
 });
+const kurz = require('../vykres/pruvodce.js');
+t('průvodce má pět samostatných kapitol a u každého kroku pokyn, ukázku a kontrolu', () => {
+  a.deepEqual(kurz.kapitoly.map(k => k.id), ['zaklady','pudorys','nastaveni','automatizace','agent']);
+  for (const k of kurz.kapitoly) {
+    a(k.nazev.trim() && k.kroky.length);
+    for (const krok of k.kroky) {
+      a(krok.nadpis.trim() && krok.pokyn.trim());
+      a.equal(typeof krok.hotovo, 'function');
+      a(krok.ukazka.length);
+      for (const cil of krok.ukazka) {
+        a(cil.na || cil.model || cil.mistnost || cil.zarizeni || cil.kota || cil.vyrez || cil.klavesy?.length, krok.nadpis);
+      }
+    }
+  }
+});
+t('cvičné výkresy přežijí uložení a nezačínají splněným úkolem', () => {
+  for (const k of kurz.kapitoly) {
+    const cvicny = OS.prazdny('mm');
+    kurz.priprav(cvicny,k.id);
+    const v = OS.cti(OS.zapis(cvicny));
+    a.equal(v.model.prvky.length, cvicny.model.prvky.length);
+    if (['nastaveni','automatizace','agent'].includes(k.id)) {
+      a(v.model.prvky.some(e => e.t === 'srafa' && e.hl === 'Šrafy'));
+      const m = OS.mistnost(v.model.prvky.find(OS.mistnost));
+      a.equal(m.w * m.h, 12000000);
+    }
+    const stav = { v, l:v.model, hladina:'0', mer:50, zmeny:new Set(), nove:[], pripominky:[] };
+    for (const krok of k.kroky) a(!krok.hotovo(stav),krok.nadpis);
+  }
+});
 console.log(`\n${n} testů v pořádku`);

@@ -22,7 +22,11 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 
 ## Poprvé v AutoEd?
 
-V úvodním okně zvol **Spustit průvodce**. Ve cvičném výkresu dvěma rohy vyznačíš místnost, otevřeš knihovnu a kliknutím vložíš vybavení. Průvodce můžeš kdykoli ukončit nebo spustit znovu z horní lišty. Tlačítko **Nástroje** přepíná mezi popisky a kompaktními ikonami. Vpravo můžeš hledat hladiny i bez diakritiky.
+V úvodním okně nebo přes **Průvodce** v horní liště si vyber jednu z pěti kapitol. Začít můžeš základy kreslení, půdorysem a bloky, nastavením výkresu, automatizací nebo kreslením s agentem. Každá kapitola má vlastní cvičnou záložku. Předání agentovi v ní probíhá jen jako místní simulace.
+
+**Ukaž mi** přehraje pohyb myši, kliknutí i zadání kláves bez kreslení. Pak si krok vyzkoušej sám. Například u místnosti klikni na první roh, posuň myš doprava nahoru a zadej `4000` → `Tab` → `3000` → `Enter`. Po splnění se objeví další krok. Můžeš také krok přeskočit, vrátit se nebo průvodce ukončit. K rozpracované kapitole se vrátíš ve stejném prohlížeči přes **Průvodce**.
+
+Tlačítko **Nástroje** přepíná mezi popisky a kompaktními ikonami. Vpravo můžeš hledat hladiny i bez diakritiky.
 
 ### Jak přepnout WC z půdorysu do řezu
 
@@ -92,7 +96,8 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `pluginy/architektura.js` | bloky pro architekturu; vzor, jak napsat vlastní plugin |
 | `vykres/teren.js` | připojené výkresy, síť z vrstevnic, roviny, kubatury |
 | `vykres/kresba.js` | kreslení na obrazovku i do PDF |
-| `vykres/app.js` | příkazy, myš, klávesnice, panely a průvodce |
+| `vykres/app.js` | příkazy, myš, klávesnice, panely a řízení průvodce |
+| `vykres/pruvodce.js` | kapitoly, cvičné výkresy a přehrávání ukázek |
 | `vykres/editor.css` | rozvržení editoru, nástroje, knihovna a úvodní okno |
 | `test/vykres.js` | `node test/vykres.js` |
 

@@ -39,8 +39,17 @@ dialog{margin:auto;border:1px solid var(--l);border-radius:10px;padding:20px 22p
 </nav>
 <section id="plocha">
 <section id="lekce" aria-label="Průvodce výkresem" hidden>
-  <span id="postup"></span><div role="status"><b id="lekceNazev"></b><p id="pokyn"></p></div>
-  <button id="dalsi"></button><button id="ukoncit" title="Ukončit průvodce" aria-label="Ukončit průvodce">×</button>
+  <div class="radekLekce">
+    <button id="kapitoly" title="Vybrat kapitolu"></button>
+    <span id="postup"></span><progress id="postupBar" aria-label="Postup kapitolou"></progress>
+    <button id="zpetLekce">← Zpět o krok</button>
+    <button id="preskocKrok">Přeskočit krok →</button>
+    <button id="ukoncit" aria-label="Ukončit průvodce">Ukončit</button>
+  </div>
+  <div class="radekLekce">
+    <div role="status"><b id="lekceNazev"></b><p id="pokyn"></p></div>
+    <button id="dalsi">Ukaž mi</button>
+  </div>
 </section>
 <main id="stred"><canvas id="platno"></canvas><canvas id="vrch"></canvas><div id="tip"></div><div id="hlaska" role="status"></div><textarea id="psani" hidden></textarea><div id="naseptavac" hidden></div></main><section id="knihovna" hidden aria-label="Knihovna bloků"><header><h2>Knihovna bloků</h2><button id="zavriKnihovnu" aria-label="Zavřít knihovnu">×</button></header>
 <div class="filtr"><input id="hledejBlok" type="search" placeholder="Hledat blok…" aria-label="Hledat blok" autocomplete="off"><button id="novyBlok" title="Nový blok z výběru (B)">+ Z výběru</button></div><div id="kategorie" class="stitky" aria-label="Kategorie bloků"></div><div id="obsahKnihovny"></div></section></section>
@@ -52,8 +61,8 @@ dialog{margin:auto;border:1px solid var(--l);border-radius:10px;padding:20px 22p
   <div class="pozvanka">
     <small>AutoEd &nbsp; / &nbsp; Architektura</small>
     <h1 id="uvodniNadpis">Poprvé v AutoEd?</h1>
-    <p>Nakresli místnost, vyber nábytek a umísti ho do půdorysu. Vše si vyzkoušíš přímo v editoru na novém výkresu.</p>
-    <button id="zacit">Spustit průvodce <span>→</span></button>
+    <p>Vyber si kapitolu. Na cvičném výkresu ti kurzor ukáže postup a pak si ho vyzkoušíš.</p>
+    <div id="volbaKapitol"></div>
     <button id="sam">Přejít rovnou do editoru</button>
     <small>Průvodce najdeš i v horní liště.</small>
   </div>
@@ -68,5 +77,6 @@ dialog{margin:auto;border:1px solid var(--l);border-radius:10px;padding:20px 22p
     <g fill="#78e4d1" stroke="none" text-anchor="middle" font-family="monospace" font-size="12"><text x="160" y="46">4 800</text><text x="160" y="326">01  /  OBÝVACÍ POKOJ</text></g>
   </svg>
 </dialog><dialog id="okno"></dialog><input type="file" id="soubor" accept=".dxf,.dwg,.lin,.pat" multiple hidden><div id="tisk"></div>
-<script src="vykres/jadro.js"></script><script src="vykres/dxf.js"></script><script src="vykres/podpora.js"></script><script src="vykres/dwg.js"></script><script src="vykres/otvory.js"></script><script src="vykres/skica.js"></script><script src="vykres/pripominky.js"></script><script src="vykres/sablona.js"></script><script src="vykres/teren.js"></script><script src="pluginy/architektura.js"></script><script src="vykres/kresba.js"></script><script src="vykres/app.js"></script>
+<script src="vykres/jadro.js"></script><script src="vykres/dxf.js"></script><script src="vykres/podpora.js"></script><script src="vykres/dwg.js"></script><script src="vykres/otvory.js"></script><script src="vykres/skica.js"></script><script src="vykres/pripominky.js"></script><script src="vykres/sablona.js"></script><script src="vykres/teren.js"></script><script src="pluginy/architektura.js"></script><script src="vykres/kresba.js"></script><div id="duch" hidden aria-hidden="true"><i hidden></i><svg viewBox="0 0 28 34" width="28" height="34"><path d="M2 2L25 19L15 20L11 31Z" fill="#56dfc6" stroke="#071a23" stroke-width="2" stroke-linejoin="round"/></svg><div></div></div>
+<script src="vykres/pruvodce.js"></script><script src="vykres/app.js"></script>
 </body></html>
