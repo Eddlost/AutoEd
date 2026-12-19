@@ -429,11 +429,17 @@ const protahni = (e, o, d) => {
   if (e.t === 'cara') n.b = e.b.map(f); else if (e.t === 'srafa') n.hr = e.hr.map(h => h.map(f)); else if (e.t === 'kota') { const a = v(e.a), b = v(e.b); n.a = f(e.a); n.b = f(e.b); if (v(e.p) || a && b) n.p = [e.p[0] + d[0], e.p[1] + d[1]]; if (e.tp) { const k = a && b ? 1 : a || b ? .5 : 0; n.tp = [e.tp[0] + d[0] * k, e.tp[1] + d[1] * k]; } delete n.g; }
   else if (v(e.s || e.p || [1 / 0, 0])) return preved(e, M.posun(d[0], d[1])); else return e; return n;
 };
-const uchopy = e => { // body, za které jde prvek tahat: [bod, (nový bod) → nový prvek]
+const uchopy = e => kotvy(e, uchopy0(e));
+// Kotva úchopu: bod, od kterého dynamické zadání měří délku (druhý konec čáry, předchozí vrchol, protější hrana). smer = směr, ve kterém napsaná délka platí.
+const kotvy = (e, u) => { if (e.t !== 'cara') return u; const b = e.b, n = b.length, J = v => [v[0] / (hypot(v[0], v[1]) || 1), v[1] / (hypot(v[0], v[1]) || 1)];
+  for (const q of u) { if (!q[2]) { const i = b.findIndex(w => w[0] === q[0][0] && w[1] === q[0][1]); const k = i > 0 ? b[i - 1] : e.uz ? b[n - 1] : b[1]; if (i >= 0 && k && (k[0] !== q[0][0] || k[1] !== q[0][1])) q.kotva = [k[0], k[1]]; }
+    else if (q[2] === 'strana' && n > 2) { const i = q.i, j = (i + 1) % n, pr = i > 0 ? b[i - 1] : e.uz ? b[n - 1] : null, d = pr ? [pr[0] - b[i][0], pr[1] - b[i][1]] : b[j + 1] ? [b[j + 1][0] - b[j][0], b[j + 1][1] - b[j][1]] : null; if (d && hypot(d[0], d[1]) > EPS) { q.kotva = [q[0][0] + d[0], q[0][1] + d[1]]; q.smer = J([-d[0], -d[1]]); } } }
+  return u; };
+const uchopy0 = e => {
   const zm = f => p => { const n = kopie(e); f(n, p); return n; };
   switch (e.t) {
     case 'cara': if (e.b.length === 2 && !e.uz) { const s = [(e.b[0][0] + e.b[1][0]) / 2, (e.b[0][1] + e.b[1][1]) / 2]; return [...e.b.map((q, i) => [q.slice(0, 2), zm((n, p) => { n.b[i] = [p[0], p[1], ...q.slice(2)]; })]), [s, p => preved(e, M.posun(p[0] - s[0], p[1] - s[1])), 'posun']]; }
-      return e.b.length > 400 ? [] : [...e.b.map((q, i) => [q.slice(0, 2), zm((n, p) => { n.b[i] = [p[0], p[1], ...q.slice(2)]; })]), ...(e.b.length > 2 || e.uz ? e.b.flatMap((q, i) => { const j = (i + 1) % e.b.length; if (!e.uz && i === e.b.length - 1 || q[2]) return []; const s = [(q[0] + e.b[j][0]) / 2, (q[1] + e.b[j][1]) / 2]; return [[s, zm((n, p) => { const x = p[0] - s[0], y = p[1] - s[1]; n.b[i] = [q[0] + x, q[1] + y]; n.b[j] = [e.b[j][0] + x, e.b[j][1] + y, ...e.b[j].slice(2)]; }), 'strana', abs(q[0] - e.b[j][0]) < abs(q[1] - e.b[j][1])]]; }) : [])];
+      return e.b.length > 400 ? [] : [...e.b.map((q, i) => [q.slice(0, 2), zm((n, p) => { n.b[i] = [p[0], p[1], ...q.slice(2)]; })]), ...(e.b.length > 2 || e.uz ? e.b.flatMap((q, i) => { const j = (i + 1) % e.b.length; if (!e.uz && i === e.b.length - 1 || q[2]) return []; const s = [(q[0] + e.b[j][0]) / 2, (q[1] + e.b[j][1]) / 2]; return [[s, zm((n, p) => { const x = p[0] - s[0], y = p[1] - s[1]; n.b[i] = [q[0] + x, q[1] + y]; n.b[j] = [e.b[j][0] + x, e.b[j][1] + y, ...e.b[j].slice(2)]; }), 'strana', abs(q[0] - e.b[j][0]) < abs(q[1] - e.b[j][1])]].map(w => Object.assign(w, { i })); }) : [])];
     case 'krivka': return e.b.map((q, i) => [[q[0], q[1]], zm((n, p) => { n.b[i] = [p[0], p[1]]; })]);
     case 'kruh': return [[e.s, zm((n, p) => { n.s = p; })], ...[[1, 0], [0, 1], [-1, 0], [0, -1]].map(([x, y]) => [[e.s[0] + x * e.r, e.s[1] + y * e.r], zm((n, p) => { n.r = max(EPS, vzd(p, e.s)); })])];
     case 'oblouk': return [[e.s, zm((n, p) => { n.s = p; })], ...['a0', 'a1'].map(k => [[e.s[0] + e.r * cos(e[k]), e.s[1] + e.r * sin(e[k])], zm((n, p) => { n[k] = atan2(p[1] - e.s[1], p[0] - e.s[0]); })])];

@@ -303,4 +303,14 @@ t('cvičné výkresy přežijí uložení a nezačínají splněným úkolem', (
 t('převzít vzhled (MA) dá kótě i měřítko popisu z jiné kóty (hlášení #23)', () => { const z = { t: 'kota', hl: 'Kóty', a: [0, 0], b: [1000, 0], p: [0, 500], v: 250, ks: 'OS_250', kp: { txt: 250, asz: 250 }, barva: 1 }, c = { t: 'kota', hl: '0', a: [0, 0], b: [2000, 0], p: [0, 300], v: 125, g: [{ t: 'cara' }] }, n = OS.prevezmiVzhled(z, c);
   a.deepEqual([n.v, n.ks, n.kp, n.hl, n.barva, n.a, n.b, n.p, n.g], [250, 'OS_250', { txt: 250, asz: 250 }, 'Kóty', 1, [0, 0], [2000, 0], [0, 300], undefined]); n.kp.txt = 1; a.equal(z.kp.txt, 250);
   const t2 = OS.prevezmiVzhled({ t: 'cara', hl: 'X', b: [] }, { t: 'kota', hl: '0', a: [0, 0], b: [500, 0], p: [0, 100], v: 125, barva: 3 }); a.deepEqual([t2.v, t2.hl, t2.barva], [125, 'X', undefined]); });
+t('úchopy mají kotvu: délka se měří od druhého konce a od protější hrany (hlášení #26)', () => {
+  const c = OS.uchopy({ t: 'cara', hl: H, b: [[0, 0], [3000, 0]], uz: false }); a.deepEqual([c[0].kotva, c[1].kotva, c[2].kotva], [[3000, 0], [0, 0], undefined]);
+  const r = OS.uchopy(obd(0, 0, 4000, 3000)), hr = r.filter(q => q[2] === 'strana'); a.equal(hr.length, 4);
+  const pr = hr.find(q => q[0][0] === 4000); a.deepEqual(pr.kotva, [0, 1500]); a.deepEqual(pr.smer, [1, 0]); const ho = hr.find(q => q[0][1] === 3000); a.deepEqual(ho.kotva, [2000, 0]); a.deepEqual(ho.smer, [0, 1]);
+  const n = pr[1]([pr.kotva[0] + 5000 * pr.smer[0], pr.kotva[1]]); blizko(n.b[1][0], 5000); blizko(n.b[2][0], 5000); blizko(n.b[0][0], 0); // napsaná šířka 5000 = celá šířka
+  a.deepEqual(r.find(q => !q[2] && q[0][0] === 4000 && q[0][1] === 3000).kotva, [4000, 0]);
+  const h = OS.uchopy({ t: 'cara', hl: 'Hydroizolace', b: [[0, 0], [1000, 0], [1000, 2000]], uz: false }); a.deepEqual(h[2].kotva, [1000, 0]);
+  const v = OS.prazdny(), e = mist(v, 0, 0, 4000, 3000, 1), u = OS.uchopyMistnosti(v, e); a.deepEqual(u[5].kotva.map(Math.round), [0, 1500]); a.deepEqual(u[5].smer.map(Math.round), [1, 0]); a.deepEqual(u[2].kotva.map(Math.round), [0, 0]); a(u[2].rozmer);
+  a.equal(OS.mistnost(u[5][1]([5000, 1500])).w, 5000);
+});
 console.log(`\n${n} testů v pořádku`);
