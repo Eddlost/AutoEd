@@ -30,7 +30,10 @@ let n = 0; const t = async (jm, f) => { await f(); n++; console.log('OK  ' + jm)
     await t('služba odmítne cizí web, krátký popis, robota a moc hlášení', async () => {
       volani = []; a.equal((await posli(d, { origin: 'https://zly.example' })).status, 403); a.equal((await posli({ popis: 'krátce' }, { ip: '3.3.3.3' })).status, 400);
       a.equal((await posli({ ...d, web: 'x' }, { ip: '3.3.3.3' })).status, 400); a.equal((await posli({ popis: 'x'.repeat(6000) }, { ip: '3.3.3.3' })).status, 400); a.equal(volani.length, 0);
-      const s = []; for (let i = 0; i < 6; i++) s.push((await posli(d, { ip: '4.4.4.4' })).status); a.deepEqual(s, [200, 200, 200, 200, 200, 429]);
+      const s = []; for (let i = 0; i < 3; i++) s.push((await posli(d, { ip: '4.4.4.4' })).status); a.deepEqual(s, [200, 429, 429]);
+      const kv = new Map(), envKV = { ...env, HLASENI_LIMIT: { get: async k => kv.get(k) ?? null, put: async (k, v, o) => { a.equal(o.expirationTtl, 86400); kv.set(k, v); } } };
+      const poslatKV = ip => W.default.fetch(new Request('https://h.workers.dev/hlaseni', { method: 'POST', headers: { origin: 'https://eddlost.github.io', 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(d) }), envKV);
+      a.deepEqual([(await poslatKV('5.5.5.5')).status, (await poslatKV('5.5.5.5')).status, (await poslatKV('6.6.6.6')).status], [200, 429, 200]); a(kv.has('ip:5.5.5.5'));
       a.equal((await W.default.fetch(new Request('https://h.workers.dev/hlaseni', { method: 'OPTIONS', headers: { origin: 'https://eddlost.github.io' } }), env)).status, 204);
     });
   } finally { global.fetch = puvodni; }
