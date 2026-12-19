@@ -9,18 +9,20 @@ const nazev = o => `OS-${o.druh}-${o.typ}-${o.s}x${o.v}${o.par ? 'p' + o.par : '
 const otvor = e => { const m = e && e.t === 'blok' && /^OS-(DVERE|OKNO)-(\w)-(\d+)x(\d+)(?:p(\d+))?-(\d+)-([LP])([VNSPQ])(?:-M([\d.]+)D(-?\d+)U(\d+))?(?:-I(\d+)([AB]))?(?:-Z(\d+))?$/.exec(e.nazev); return m ? { druh: m[1], typ: m[2], s: +m[3], v: +m[4], ...(m[5] ? { par: +m[5] } : {}), t: +m[6], zaves: m[7], smer: m[8], ...(m[9] ? { m: +m[9], d: +m[10], ot: +m[11] } : {}), ...(m[12] ? { iz: +m[12], izs: m[13] } : {}), ...(m[14] ? { zub: +m[14] } : {}) } : null; };
 
 // Kresba: osa x podél stěny, y napříč, počátek uprostřed otvoru
+const ZARUBEN = 50; // šířka i hloubka zárubně v ostění se zubem (mm)
 const kresba = (v, o) => {
   const U = 1 / v.naMm(), w = o.s / 2, t = o.t / 2, p = [], z = { hl: '0', barva: 0 }, b = q => q.map(([x, y]) => [x * U, y * U]), cara = (q, tl, uz) => p.push({ t: 'cara', b: b(q), uz: !!uz, ...z, tl }), obd = (x0, y0, x1, y1, tl) => cara([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], tl, true);
-  const L = o.zaves === 'L' ? -1 : 1, S = o.smer === 'N' ? -1 : 1, y0 = S * t, ram = min(80, o.t), pred = o.druh === 'OKNO' ? (o.smer === 'P' ? 1 : o.smer === 'Q' ? -1 : 0) : 0, zub = o.druh === 'DVERE' && o.typ !== 'O' && +o.zub > 0 ? +o.zub : 0, hz = min(t, 150), yz = S * (t - hz); // hz = hloubka zubu od líce na straně křídla
+  const L = o.zaves === 'L' ? -1 : 1, S = o.smer === 'N' ? -1 : 1, y0 = S * t, ram = min(80, o.t), pred = o.druh === 'OKNO' ? (o.smer === 'P' ? 1 : o.smer === 'Q' ? -1 : 0) : 0, zub = o.druh === 'DVERE' && o.typ !== 'O' && +o.zub > 0 ? +o.zub : 0, hz = min(t, 100), yz = S * (t - hz), zar = zub ? ZARUBEN : 0, wn = w + zar, ww = wn + zub, yk = zub ? S * (t - hz / 2 + zar / 2) : y0;
+  // Ostění se zubem (podle Edova vzoru 19. 12. 2026): na straně křídla je otvor do hloubky hz užší o zub na každé straně. V užší části sedí zárubeň ZARUBEN × ZARUBEN, světlost mezi zárubněmi je šířka dveří. Křídlo visí na líci zárubně (yk).
   const pres = k => 20 + (o.iz && (o.izs === 'B' ? -1 : 1) === k ? o.iz : 0) + (pred === k ? ram + 10 : 0); // o kolik maska přesáhne líc na straně k
-  p.push({ t: 'srafa', maska: true, vzor: 'MASKA', rady: [], hr: [b(zub ? [[-w, -S * (t + pres(-S))], [w, -S * (t + pres(-S))], [w, yz], [w + zub, yz], [w + zub, S * (t + pres(S))], [-w - zub, S * (t + pres(S))], [-w - zub, yz], [-w, yz]] : [[-w, -t - pres(-1)], [w, -t - pres(-1)], [w, t + pres(1)], [-w, t + pres(1)]])], ...z }); // zakryje stěnu, zateplení i šrafu, čáry pod tím zůstanou celé
+  p.push({ t: 'srafa', maska: true, vzor: 'MASKA', rady: [], hr: [b(zub ? [[-ww, -S * (t + pres(-S))], [ww, -S * (t + pres(-S))], [ww, yz], [wn, yz], [wn, S * (t + pres(S))], [-wn, S * (t + pres(S))], [-wn, yz], [-ww, yz]] : [[-w, -t - pres(-1)], [w, -t - pres(-1)], [w, t + pres(1)], [-w, t + pres(1)]])], ...z }); // zakryje stěnu, zateplení i šrafu, čáry pod tím zůstanou celé
   if (o.iz) { const k = o.izs === 'B' ? -1 : 1, y1 = k * t, y2 = k * (t + o.iz); cara([[-w, y1], [-w, y2]], .3); cara([[w, y1], [w, y2]], .3); if (o.druh === 'OKNO') cara([[-w, y2], [w, y2]], .15); } // ostění v zateplení, u okna hrana parapetu
-  if (zub) for (const k of [-1, 1]) { cara([[k * w, -S * t], [k * w, yz], [k * (w + zub), yz], [k * (w + zub), S * t]], .6); obd(k * w, S * (t - min(hz, 50)), k * (w + zub), S * t, .3); } // zub v ostění a v něm zárubeň
+  if (zub) { const ya = S * (t - hz / 2 - zar / 2); for (const k of [-1, 1]) { cara([[k * ww, -S * t], [k * ww, yz], [k * wn, yz], [k * wn, S * t]], .6); obd(k * w, ya, k * wn, yk, .3); } cara([[-w, ya], [w, ya]], .15); cara([[-w, yk], [w, yk]], .15); } // zub v ostění, v něm zárubeň a mezi zárubněmi hrany prahu
   else { cara([[-w, -t], [-w, t]], .6); cara([[w, -t], [w, t]], .6); }
   if (o.druh === 'DVERE') {
-    cara([[-w, -S * t], [w, -S * t]], .15); cara([[-w - zub, S * t], [w + zub, S * t]], .15);
+    cara([[-(zub ? ww : w), -S * t], [zub ? ww : w, -S * t]], .15); cara([[-wn, S * t], [wn, S * t]], .15);
     const kridlo = (x, k, d) => { // závěs v x, k = směr do otvoru, d = šířka křídla
-      obd(x, y0, x + k * 40, y0 + S * d, .3); const a = k * S > 0 ? [0, PI / 2] : [PI / 2, PI], q = S > 0 ? a : k > 0 ? [-PI / 2, 0] : [PI, PI * 1.5]; p.push({ t: 'oblouk', s: [x * U, y0 * U], r: d * U, a0: S > 0 ? (k > 0 ? 0 : PI / 2) : q[0], a1: S > 0 ? (k > 0 ? PI / 2 : PI) : q[1], ...z, tl: .15 });
+      obd(x, yk, x + k * 40, yk + S * d, .3); const a = k * S > 0 ? [0, PI / 2] : [PI / 2, PI], q = S > 0 ? a : k > 0 ? [-PI / 2, 0] : [PI, PI * 1.5]; p.push({ t: 'oblouk', s: [x * U, yk * U], r: d * U, a0: S > 0 ? (k > 0 ? 0 : PI / 2) : q[0], a1: S > 0 ? (k > 0 ? PI / 2 : PI) : q[1], ...z, tl: .15 });
     };
     if (o.typ === 'J') kridlo(L * w, -L, o.s); else if (o.typ === 'D') { kridlo(-w, 1, w); kridlo(w, -1, w); }
     else if (o.typ === 'P') { const x = L * o.s * .9; obd(-w + x, y0 + S * 25, w + x, y0 + S * 65, .3); const y = y0 + S * 130, a = -L * 70; cara([[w * .5 * L, y], [-w * .5 * L, y]], .15); cara([[-w * .5 * L - a, y - 35], [-w * .5 * L, y], [-w * .5 * L - a, y + 35]], .15); }
