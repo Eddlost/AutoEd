@@ -22,8 +22,8 @@ input::placeholder,#prikaz::placeholder {color:var(--s)}
   width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round
 }
 #horni button svg {color:var(--s)}
-#horni .hl,#zacit,#dalsi {background:var(--aktivni);color:#082626;font-weight:650}
-#horni .hl:hover,#zacit:hover,#dalsi:hover {background:#88eddb}
+#horni .hl,#dalsi {background:var(--aktivni);color:#082626;font-weight:650}
+#horni .hl:hover,#dalsi:hover {background:#88eddb}
 #horni .hl {padding:6px 13px;margin-left:10px}
 #horni .hl svg {color:inherit}
 #doky {grid-area:2/2/3/4;padding:0;background:#16202c;border-bottom:1px solid var(--linka);gap:3px}
@@ -100,25 +100,23 @@ input::placeholder,#prikaz::placeholder {color:var(--s)}
 #obsahKnihovny span {font-size:12px}
 #obsahKnihovny small {color:var(--s);font-size:10.5px;font-variant-numeric:tabular-nums}
 /* První spuštění */
-#uvod {padding:0;width:min(760px,94vw);border-radius:18px}
+#uvod {padding:0;width:min(870px,94vw);max-height:92vh;border-radius:18px}
 #uvod[open] {display:grid;grid-template-columns:1.28fr 1fr}
 #uvod::backdrop {background:#060d16b8;backdrop-filter:blur(3px)}
 #uvod>svg {width:100%;height:100%;background:#172b38;color:#d4edea}
-.pozvanka {padding:40px;display:flex;flex-direction:column;justify-content:center}
-.pozvanka h1 {font-size:32px;letter-spacing:-1.3px;margin:12px 0}
-.pozvanka p {font-size:15px;line-height:1.6;color:#c4d2df;margin-bottom:24px}
+.pozvanka {padding:28px 32px;display:flex;flex-direction:column;justify-content:center}
+.pozvanka h1 {font-size:32px;letter-spacing:-1.3px;margin:8px 0}
+.pozvanka p {font-size:14px;line-height:1.6;color:#c4d2df;margin-bottom:14px}
 .pozvanka small {color:var(--s);font-size:12px;text-align:center;margin-top:15px}
 .pozvanka small:first-child {color:var(--aktivni);margin:0;text-align:left}
 .pozvanka button {padding:12px;font-size:14px;text-align:center}
-#zacit span {margin-left:7px}
 #sam {margin-top:8px}
-#preskoc,#ukoncit,#zavriKnihovnu {font-size:21px;color:var(--s);line-height:1}
+#preskoc,#zavriKnihovnu {font-size:21px;color:var(--s);line-height:1}
 #preskoc {position:absolute;right:9px;top:9px}
-#lekce:not([hidden]) {display:flex;align-items:center;gap:12px;background:#1a303a;border-bottom:1px solid #356364;padding:12px 14px}
+#lekce:not([hidden]) {display:grid;gap:6px;background:#1a303a;border-bottom:1px solid #356364;padding:8px 12px 12px}
 #postup {color:var(--aktivni);font-weight:700;white-space:nowrap}
-#lekce div {flex:1}
 #lekce p {color:#c6d6e5;margin-top:3px}
-#dalsi {margin-left:auto;white-space:nowrap;padding:7px 10px}
+#dalsi {margin-left:auto;white-space:nowrap;min-width:100px;text-align:center;padding:9px}
 @media(max-width:1180px){
   :root {--inspektor:270px;--panel:188px}
   #dolni button {padding-inline:6px}
@@ -126,8 +124,7 @@ input::placeholder,#prikaz::placeholder {color:var(--s)}
   #horni button {padding-inline:6px}
   #nastroje {padding-inline:6px}
   #nastroje button {font-size:10px}
-  #lekce:not([hidden]) {gap:6px;padding:8px;flex-wrap:wrap}
-  #lekce div {flex:1;min-width:170px}
+  #lekce:not([hidden]) {padding:8px}
 }
 @media(max-width:1000px){
   #horni,#dolni {overflow-x:auto;scrollbar-width:thin}
@@ -168,3 +165,25 @@ input::placeholder,#prikaz::placeholder {color:var(--s)}
 #obsahKnihovny h3 button {padding:4px 9px;font-size:11.5px}
 #obsahKnihovny h3 button[aria-pressed=true] {background:var(--aktivni);color:#082626}
 #vlast .vzory{display:block;max-height:340px;overflow:auto}#vlast .vzory button{display:grid;grid-template-columns:56px 1fr;gap:9px;align-items:center;width:100%;text-align:left;padding:3px;margin-bottom:3px}#vlast .vzory button>:first-child{width:56px;height:30px;overflow:hidden}#vlast .vzory svg{width:56px;height:30px}#vlast .vzory span{display:grid;min-width:0}#vlast .vzory b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#vlast .vzory small{opacity:.6;font-size:10.5px}#typyCar .nacti{display:block;width:100%;text-align:left;padding:7px 8px;border-top:1px solid var(--l);margin-top:4px}
+/* Výběr kapitol a přehrávání ukázky */
+#volbaKapitol {display:grid;gap:6px}
+#volbaKapitol button {display:flex;align-items:center;text-align:left;gap:10px;padding:10px;background:var(--a);border:1px solid var(--linka)}
+#volbaKapitol button:hover {border-color:var(--aktivni);background:var(--vyber)}
+#volbaKapitol b {font:600 12px monospace;color:var(--aktivni)}
+#volbaKapitol small {margin:0 0 0 auto;font-size:11px;color:var(--s)}
+#lekce .radekLekce {display:flex;gap:8px;align-items:center;min-width:0}
+#lekce .radekLekce>div {min-width:0;flex:1}
+#lekce .radekLekce:first-child {font-size:11.5px;flex-wrap:wrap;gap:4px}
+#lekce .radekLekce:first-child button {font-size:inherit;color:var(--s);padding:5px 6px}
+#lekce button:disabled {opacity:.48;cursor:default}
+#lekce #kapitoly {color:var(--aktivni);font-weight:650;padding-left:0}
+#kapitoly::after {content:' ▾'}
+#lekce progress {accent-color:var(--aktivni);flex:1;min-width:32px;height:5px;margin:0 8px}
+#lekceNazev {font-size:14px}
+#lekce #dalsi:disabled {opacity:1;background:var(--vyber);color:var(--aktivni)}
+#duch {position:fixed;left:0;top:0;pointer-events:none;z-index:200;filter:drop-shadow(0 2px 6px #0007)}
+#duch i {position:absolute;width:46px;height:46px;left:-23px;top:-23px;border:3px solid var(--aktivni);border-radius:50%;background:#56dfc626}
+#duch div {position:absolute;display:flex;white-space:nowrap;gap:5px;background:#0a141e;border:1px solid var(--aktivni);color:white;padding:7px 10px;border-radius:8px}
+#duch div:empty {display:none}
+#duch kbd {font:600 14px monospace;padding:3px 6px;border-radius:4px;background:var(--c);border-bottom:2px solid var(--l)}
+.cilLekce {outline:2px solid var(--aktivni)!important;outline-offset:-2px;background-color:var(--vyber)!important}
