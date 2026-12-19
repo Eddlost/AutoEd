@@ -461,6 +461,11 @@ const uhlovaKota = (a1, b1, a2, b2, q, o) => {
   g.push({ t: 'text', hl, p: na(m, r + o.gap + o.v / 2), v: o.v, s: cislo(st, abs(st - round(st)) < .05 ? 0 : 1) + '°', uhel: tu, zar: 1, svis: 2, styl: o.styl || 'Standard' });
   return g;
 };
-root.OS = { uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
+const prevezmiVzhled = (z, c) => { // MA: vzhled prvku z dá prvku c; kóta dostane i velikost popisu (měřítko)
+  const n = kopie(c), hodnota = w => w && typeof w === 'object' ? JSON.parse(JSON.stringify(w)) : w, ber = k => { if (z[k] === undefined) delete n[k]; else n[k] = hodnota(z[k]); }; n.hl = z.hl; ['barva', 'tl', 'typ', 'mt'].forEach(ber);
+  if (z.t === c.t && z.t === 'srafa') { n.vzor = z.vzor; n.rady = hodnota(z.rady); } if (z.t === c.t && z.t === 'text') { n.v = z.v; n.styl = z.styl; }
+  if (z.t === c.t && z.t === 'kota') { ['v', 'ks', 'kp', 'styl'].forEach(ber); delete n.g; } return n;
+};
+root.OS = { prevezmiVzhled, uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
 if (typeof module !== 'undefined') module.exports = root.OS;
 })(typeof window !== 'undefined' ? window : globalThis);
