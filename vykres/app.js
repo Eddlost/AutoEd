@@ -712,9 +712,10 @@ addEventListener('keydown', e => {
   if (e.key.length === 1 && !e.isComposing) { e.preventDefault(); if (e.repeat && !/\d/.test(e.key)) return; if (a !== prikaz) prikaz.focus(); vepis(e.key); }
 }); // nahoře: znak vkládáme sami, takže se neztratí, ani když měl kurzor někdo jiný, a delší stisk neotevře nabídku háčků z macOS
 // ── kde je klávesnice ──
+// Okno nebo pole, které není vidět, nesmí držet klávesnici: hlídač ho zavře nebo opustí.
 const textove = a => a && a !== prikaz && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && !/^(checkbox|color|radio|range|button|file)$/.test(a.type)), naPrikaz = () => { if (!document.querySelector('dialog[open]') && $('#psani').hidden && !textove(document.activeElement) && document.activeElement !== prikaz) prikaz.focus({ preventScroll: true }); };
-let bezKlaves = null; const hlidejKlaves = () => { const b = !document.hasFocus(); if (b !== bezKlaves) { bezKlaves = b; $('#radek').classList.toggle('jinde', b); prikaz.placeholder = b ? 'Klávesnice je jinde. Klikni do výkresu.' : 'Zadej příkaz nebo zkratku…'; } if (!b && !document.querySelector('dialog[open]') && document.activeElement === document.body) naPrikaz(); };
-addEventListener('focus', () => { hlidejKlaves(); naPrikaz(); }); addEventListener('blur', hlidejKlaves); setInterval(hlidejKlaves, 500);
+let bezKlaves = null; const hlidejKlaves = () => { const b = !document.hasFocus(); if (!b) { for (const d of document.querySelectorAll('dialog[open]')) if (!d.getClientRects().length) d.removeAttribute('open'); const a = document.activeElement; if (textove(a) && !a.getClientRects().length) a.blur(); } if (b !== bezKlaves) { bezKlaves = b; $('#radek').classList.toggle('jinde', b); prikaz.placeholder = b ? 'Klávesnice je jinde. Klikni do výkresu.' : 'Zadej příkaz nebo zkratku…'; } if (!b && !document.querySelector('dialog[open]') && document.activeElement === document.body) naPrikaz(); };
+addEventListener('focus', () => { hlidejKlaves(); naPrikaz(); }); stred.addEventListener('pointerdown', () => { if (!document.hasFocus()) window.focus(); queueMicrotask(() => { hlidejKlaves(); naPrikaz(); }); }, true); addEventListener('blur', hlidejKlaves); setInterval(hlidejKlaves, 500);
 stred.addEventListener('mouseenter', () => { if (textove(document.activeElement) && document.activeElement.value !== document.activeElement._v && document.activeElement._v !== undefined) return; if (document.activeElement.tagName !== 'INPUT' || document.activeElement.type === 'color') naPrikaz(); });
 // Stopa posledních kláves pro hlášení chyby aplikace. Znaky psané do textových polí nezapisuje.
 const stopa = []; const zapisStopu = e => { const a = document.activeElement; if (textove(a) || $('#okno').open) return; stopa.push([round(performance.now() / 100) / 10, e.key, a === prikaz ? 'P' : a.tagName + (a.id ? '#' + a.id : ''), ceka ? 'ceka' : bezi ? 'bezi' : 'klid', prikaz.value.length].join(' ')); if (stopa.length > 40) stopa.shift(); };
@@ -777,7 +778,7 @@ const uprav = async e => {
 };
 
 // ── okna ──
-const formular = (nadpis, pole, ok = 'Použít') => new Promise(hotovo => { const d = $('#okno'), f = el('form', { method: 'dialog' }); for (const p of pole) { const i = p.v ? el('select', {}, ...p.v.map(v => el('option', { value: v, textContent: v, selected: v === p.h }))) : el('input', { value: p.h ?? '', autocomplete: 'off' }); i.name = p.id; i.id = 'f_' + p.id; if (p.uk) { const b = el('div', { className: 'sUk' }, i, p.uk(i.value)); i.onchange = () => b.lastChild.replaceWith(p.uk(i.value)); f.append(el('label', { htmlFor: i.id, textContent: p.n }), b); } else f.append(el('label', { htmlFor: i.id, textContent: p.n }), i); } f.append(el('div', { className: 'konec' }, el('button', { value: 'ne', type: 'button', textContent: 'Zrušit', onclick: () => d.close('ne') }), el('button', { value: 'ok', textContent: ok }))); d.replaceChildren(el('h2', { textContent: nadpis }), f); d.returnValue = ''; d.onclose = () => hotovo(d.returnValue === 'ok' ? Object.fromEntries(new FormData(f)) : null); d.showModal(); });
+const formular = (nadpis, pole, ok = 'Použít') => new Promise(hotovo => { const d = $('#okno'), f = el('form', { method: 'dialog' }); for (const p of pole) { const i = p.v ? el('select', {}, ...p.v.map(v => el('option', { value: v, textContent: v, selected: v === p.h }))) : el('input', { value: p.h ?? '', autocomplete: 'off' }); i.name = p.id; i.id = 'f_' + p.id; if (p.uk) { const b = el('div', { className: 'sUk' }, i, p.uk(i.value)); i.onchange = () => b.lastChild.replaceWith(p.uk(i.value)); f.append(el('label', { htmlFor: i.id, textContent: p.n }), b); } else f.append(el('label', { htmlFor: i.id, textContent: p.n }), i); } f.append(el('div', { className: 'konec' }, el('button', { value: 'ne', type: 'button', textContent: 'Zrušit', onclick: () => d.close('ne') }), el('button', { value: 'ok', textContent: ok }))); d.className = ''; d.replaceChildren(el('h2', { textContent: nadpis }), f); d.returnValue = ''; d.onclose = () => { hotovo(d.returnValue === 'ok' ? Object.fromEntries(new FormData(f)) : null); queueMicrotask(naPrikaz); }; if (d.open) d.close(); d.showModal(); });
 const NAPOVEDA = [ // [oddíl, [[klávesa nebo heslo, co to dělá]…]]
   ['Myš a klávesy', [['Kolečko', 'točením zoom, stiskem posun, dvojstiskem celý výkres'], ['Enter, mezerník', 'potvrdí; v klidu zopakuje poslední příkaz'], ['Esc', 'ukončí příkaz; co je nakreslené, zůstane. Druhé Esc zruší výběr.'], ['Pravé tlačítko', 'nabídka k tomu, na co ukazuješ'], ['Dvojklik', 'upraví text, rozpisku, blok nebo obsah výřezu'], ['Shift', 'při kreslení jen vodorovně a svisle'], ['Cmd+Z, Cmd+Shift+Z', 'zpět a vpřed'], ['Cmd+C, Cmd+V', 'kopie, i mezi výkresy'], ['Cmd+S', 'uložit'], ['F3, F8', 'úchop a orto']]],
   ['Rozměry a body', [['3500', 'délka ve směru kurzoru'], ['3500 Tab 30', 'délka a úhel; u obdélníku šířka a výška'], ['4000,3000', 'o kolik doprava a nahoru od posledního bodu'], ['#4000,3000', 'přesné souřadnice ve výkresu'], ['Odstup od bodu', 'v příkazu stiskni myš na bodu a táhni, pak napiš vzdálenost'], ['Trasování', 'zastav se na bodu a jeď od něj vodorovně nebo svisle'], ['Úchop', 'kurzor se chytá na konec, střed, průsečík, kolmici; nastavíš šipkou u tlačítka Úchop dole']]],
@@ -1107,6 +1108,7 @@ function nastavKrok(i) {
   prikaz.focus();
   if (krok?.vybaveni && !bezi?.b) $('#pokyn').textContent = 'Vyber WC přes KN. ' + krok.pokyn;
   if (krok?.odpoved) simulujOdpoved();
+  else if (krok) ukazSam();
 }
 function zaznamLekce(udalost) {
   if (!lekce || cvicny !== V) return;
@@ -1229,14 +1231,27 @@ uvod.onclose = () => {
   try { localStorage.os_uvod = '1'; } catch { /* soukromé okno */ }
   prikaz.focus();
   obnovLekci();
+  if (lekce?.krok && !lekce.hotovo) ukazSam();
 };
 $('#ukoncit').onclick = () => { ukonciLekci(); uklidKrok(); };
-$('#dalsi').onclick = () => {
-  if (!lekce.krok) return nabidkaKurzu();
+function ukazKrok() {
+  if (!lekce?.krok) return;
   $('#dalsi').textContent = 'Ukaž znovu';
   prikaz.focus();
   const ukazka = lekce.krok.ukazka;
   prehravac.ukaz(lekce.krok.vybaveni && !bezi?.b ? lekce.kap.kroky[lekce.i-1].ukazka : ukazka);
+}
+// Ukázka kroku se spustí sama chvíli po jeho zobrazení. Tlačítko ji jen zopakuje.
+let samaUkazka = 0;
+function ukazSam() {
+  clearTimeout(samaUkazka);
+  const s = lekce;
+  samaUkazka = setTimeout(() => { if (lekce === s && s?.krok && !s.hotovo && !uvod.open && V === cvicny && !bezi && !ceka) ukazKrok(); },900);
+}
+$('#dalsi').onclick = () => {
+  if (!lekce.krok) return nabidkaKurzu();
+  clearTimeout(samaUkazka);
+  ukazKrok();
 };
 for (const [id,d] of [['#zpetLekce',-1],['#preskocKrok',1]]) $(id).onclick = () => {
   const i = lekce.i+d;
