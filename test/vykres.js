@@ -300,4 +300,7 @@ t('cvičné výkresy přežijí uložení a nezačínají splněným úkolem', (
     for (const krok of k.kroky) a(!krok.hotovo(stav),krok.nadpis);
   }
 });
+t('převzít vzhled (MA) dá kótě i měřítko popisu z jiné kóty (hlášení #23)', () => { const z = { t: 'kota', hl: 'Kóty', a: [0, 0], b: [1000, 0], p: [0, 500], v: 250, ks: 'OS_250', kp: { txt: 250, asz: 250 }, barva: 1 }, c = { t: 'kota', hl: '0', a: [0, 0], b: [2000, 0], p: [0, 300], v: 125, g: [{ t: 'cara' }] }, n = OS.prevezmiVzhled(z, c);
+  a.deepEqual([n.v, n.ks, n.kp, n.hl, n.barva, n.a, n.b, n.p, n.g], [250, 'OS_250', { txt: 250, asz: 250 }, 'Kóty', 1, [0, 0], [2000, 0], [0, 300], undefined]); n.kp.txt = 1; a.equal(z.kp.txt, 250);
+  const t2 = OS.prevezmiVzhled({ t: 'cara', hl: 'X', b: [] }, { t: 'kota', hl: '0', a: [0, 0], b: [500, 0], p: [0, 100], v: 125, barva: 3 }); a.deepEqual([t2.v, t2.hl, t2.barva], [125, 'X', undefined]); });
 console.log(`\n${n} testů v pořádku`);
