@@ -99,6 +99,7 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `vykres/app.js` | příkazy, myš, klávesnice, panely a řízení průvodce |
 | `vykres/pruvodce.js` | kapitoly, cvičné výkresy a přehrávání ukázek |
 | `vykres/editor.css` | rozvržení editoru, nástroje, knihovna a úvodní okno |
+| `hlaseni/` | tlačítko Nahlásit chybu a služba, která z hlášení založí issue ([návod](hlaseni/README.md)) |
 | `test/vykres.js` | `node test/vykres.js` |
 
 **Neumí zatím:** zobrazit odkazy MULTILEADER, obrázky, upravovat úhlové a poloměrové kóty, kreslit stěnu jako jeden prvek.
@@ -113,6 +114,7 @@ U každého pull requestu běží automaticky:
 
 - `node test/repo.js`: žádné cizí balíčky, nic se nestahuje z cizí adresy, všechny skripty jdou přeložit.
 - `node test/vykres.js` a `node test/dwg.js`: testy jádra, čtení a zápisu.
+- `node test/hlaseni.js`: text hlášení chyby a služba, která z něj založí issue.
 - `node test/prohlizec.js chromium` a `webkit`: program se v prohlížeči načte bez chyb a jde v něm kreslit. WebKit je jádro prohlížeče Safari.
 
 První tři příkazy pustíš i u sebe, nepotřebují nic kromě Node. Zkouška v prohlížeči potřebuje Playwright, postup je na začátku souboru `test/prohlizec.js`.
