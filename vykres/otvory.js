@@ -4,25 +4,29 @@
 const OS = typeof module !== 'undefined' ? require('./jadro.js') : root.OS, { abs, max, min, hypot, atan2, cos, sin, PI } = Math;
 const TYPY = { DVERE: { J: 'jednokřídlé', D: 'dvoukřídlé', P: 'posuvné', O: 'jen otvor' }, OKNO: { 1: 'jedno křídlo', 2: 'dvě křídla', 3: 'tři křídla', 4: 'čtyři křídla' } };
 const VYCHOZI = { DVERE: { druh: 'DVERE', typ: 'J', s: 800, v: 1970, t: 115, zaves: 'L', smer: 'V' }, OKNO: { druh: 'OKNO', typ: '1', s: 1500, v: 1500, t: 300, zaves: 'L', smer: 'S', par: 900 } };
-// smer: V/N = na jednu a druhou stranu, S = střed stěny; par = parapet; značka: m = měřítko výkresu, d = poloha bubliny od osy stěny, ot = natočení dělicí čáry ve stupních
-const nazev = o => `OS-${o.druh}-${o.typ}-${o.s}x${o.v}${o.par ? 'p' + o.par : ''}-${o.t}-${o.zaves}${o.smer}${o.m ? `-M${o.m}D${o.d}U${o.ot || 0}` : ''}${o.iz ? `-I${o.iz}${o.izs === 'B' ? 'B' : 'A'}` : ''}`; // I = zateplení v mm, A = na straně +y bloku, B = na straně −y
-const otvor = e => { const m = e && e.t === 'blok' && /^OS-(DVERE|OKNO)-(\w)-(\d+)x(\d+)(?:p(\d+))?-(\d+)-([LP])([VNS])(?:-M([\d.]+)D(-?\d+)U(\d+))?(?:-I(\d+)([AB]))?$/.exec(e.nazev); return m ? { druh: m[1], typ: m[2], s: +m[3], v: +m[4], ...(m[5] ? { par: +m[5] } : {}), t: +m[6], zaves: m[7], smer: m[8], ...(m[9] ? { m: +m[9], d: +m[10], ot: +m[11] } : {}), ...(m[12] ? { iz: +m[12], izs: m[13] } : {}) } : null; };
+// smer: V/N = na jednu a druhou stranu, S = střed stěny, P/Q = okno předsazené před líc na straně +y / −y (na kotvách, v zateplení); zub = ostění dveří se zubem, šířka zubu v mm; par = parapet; značka: m = měřítko výkresu, d = poloha bubliny od osy stěny, ot = natočení dělicí čáry ve stupních
+const nazev = o => `OS-${o.druh}-${o.typ}-${o.s}x${o.v}${o.par ? 'p' + o.par : ''}-${o.t}-${o.zaves}${o.smer}${o.m ? `-M${o.m}D${o.d}U${o.ot || 0}` : ''}${o.iz ? `-I${o.iz}${o.izs === 'B' ? 'B' : 'A'}` : ''}${+o.zub > 0 && o.druh === 'DVERE' ? `-Z${Math.round(+o.zub)}` : ''}`; // I = zateplení v mm, A = na straně +y bloku, B = na straně −y
+const otvor = e => { const m = e && e.t === 'blok' && /^OS-(DVERE|OKNO)-(\w)-(\d+)x(\d+)(?:p(\d+))?-(\d+)-([LP])([VNSPQ])(?:-M([\d.]+)D(-?\d+)U(\d+))?(?:-I(\d+)([AB]))?(?:-Z(\d+))?$/.exec(e.nazev); return m ? { druh: m[1], typ: m[2], s: +m[3], v: +m[4], ...(m[5] ? { par: +m[5] } : {}), t: +m[6], zaves: m[7], smer: m[8], ...(m[9] ? { m: +m[9], d: +m[10], ot: +m[11] } : {}), ...(m[12] ? { iz: +m[12], izs: m[13] } : {}), ...(m[14] ? { zub: +m[14] } : {}) } : null; };
 
 // Kresba: osa x podél stěny, y napříč, počátek uprostřed otvoru
 const kresba = (v, o) => {
   const U = 1 / v.naMm(), w = o.s / 2, t = o.t / 2, p = [], z = { hl: '0', barva: 0 }, b = q => q.map(([x, y]) => [x * U, y * U]), cara = (q, tl, uz) => p.push({ t: 'cara', b: b(q), uz: !!uz, ...z, tl }), obd = (x0, y0, x1, y1, tl) => cara([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], tl, true);
-  p.push({ t: 'srafa', maska: true, vzor: 'MASKA', rady: [], hr: [b([[-w, -t - 20 - (o.izs === 'B' ? o.iz || 0 : 0)], [w, -t - 20 - (o.izs === 'B' ? o.iz || 0 : 0)], [w, t + 20 + (o.izs !== 'B' ? o.iz || 0 : 0)], [-w, t + 20 + (o.izs !== 'B' ? o.iz || 0 : 0)]])], ...z }); // zakryje stěnu, zateplení i šrafu, čáry pod tím zůstanou celé
+  const L = o.zaves === 'L' ? -1 : 1, S = o.smer === 'N' ? -1 : 1, y0 = S * t, ram = min(80, o.t), pred = o.druh === 'OKNO' ? (o.smer === 'P' ? 1 : o.smer === 'Q' ? -1 : 0) : 0, zub = o.druh === 'DVERE' && o.typ !== 'O' && +o.zub > 0 ? +o.zub : 0, hz = min(t, 150), yz = S * (t - hz); // hz = hloubka zubu od líce na straně křídla
+  const pres = k => 20 + (o.iz && (o.izs === 'B' ? -1 : 1) === k ? o.iz : 0) + (pred === k ? ram + 10 : 0); // o kolik maska přesáhne líc na straně k
+  p.push({ t: 'srafa', maska: true, vzor: 'MASKA', rady: [], hr: [b(zub ? [[-w, -S * (t + pres(-S))], [w, -S * (t + pres(-S))], [w, yz], [w + zub, yz], [w + zub, S * (t + pres(S))], [-w - zub, S * (t + pres(S))], [-w - zub, yz], [-w, yz]] : [[-w, -t - pres(-1)], [w, -t - pres(-1)], [w, t + pres(1)], [-w, t + pres(1)]])], ...z }); // zakryje stěnu, zateplení i šrafu, čáry pod tím zůstanou celé
   if (o.iz) { const k = o.izs === 'B' ? -1 : 1, y1 = k * t, y2 = k * (t + o.iz); cara([[-w, y1], [-w, y2]], .3); cara([[w, y1], [w, y2]], .3); if (o.druh === 'OKNO') cara([[-w, y2], [w, y2]], .15); } // ostění v zateplení, u okna hrana parapetu
-  cara([[-w, -t], [-w, t]], .6); cara([[w, -t], [w, t]], .6); const L = o.zaves === 'L' ? -1 : 1, S = o.smer === 'N' ? -1 : 1, y0 = S * t;
+  if (zub) for (const k of [-1, 1]) { cara([[k * w, -S * t], [k * w, yz], [k * (w + zub), yz], [k * (w + zub), S * t]], .6); obd(k * w, S * (t - min(hz, 50)), k * (w + zub), S * t, .3); } // zub v ostění a v něm zárubeň
+  else { cara([[-w, -t], [-w, t]], .6); cara([[w, -t], [w, t]], .6); }
   if (o.druh === 'DVERE') {
-    cara([[-w, -t], [w, -t]], .15); cara([[-w, t], [w, t]], .15);
+    cara([[-w, -S * t], [w, -S * t]], .15); cara([[-w - zub, S * t], [w + zub, S * t]], .15);
     const kridlo = (x, k, d) => { // závěs v x, k = směr do otvoru, d = šířka křídla
       obd(x, y0, x + k * 40, y0 + S * d, .3); const a = k * S > 0 ? [0, PI / 2] : [PI / 2, PI], q = S > 0 ? a : k > 0 ? [-PI / 2, 0] : [PI, PI * 1.5]; p.push({ t: 'oblouk', s: [x * U, y0 * U], r: d * U, a0: S > 0 ? (k > 0 ? 0 : PI / 2) : q[0], a1: S > 0 ? (k > 0 ? PI / 2 : PI) : q[1], ...z, tl: .15 });
     };
     if (o.typ === 'J') kridlo(L * w, -L, o.s); else if (o.typ === 'D') { kridlo(-w, 1, w); kridlo(w, -1, w); }
     else if (o.typ === 'P') { const x = L * o.s * .9; obd(-w + x, y0 + S * 25, w + x, y0 + S * 65, .3); const y = y0 + S * 130, a = -L * 70; cara([[w * .5 * L, y], [-w * .5 * L, y]], .15); cara([[-w * .5 * L - a, y - 35], [-w * .5 * L, y], [-w * .5 * L - a, y + 35]], .15); }
   } else {
-    cara([[-w, -t], [w, -t]], .3); cara([[-w, t], [w, t]], .3); const r = min(80, o.t), y = o.smer === 'S' ? 0 : S * (t - r / 2), n = +o.typ, d = o.s / n;
+    cara([[-w, -t], [w, -t]], .3); cara([[-w, t], [w, t]], .3); const r = ram, y = pred ? pred * (t + r / 2) : o.smer === 'S' ? 0 : S * (t - r / 2), n = +o.typ, d = o.s / n;
+    if (pred) for (const k of [-1, 1]) { cara([[k * w, pred * t], [k * w, pred * (t + r)]], .3); cara([[k * (w - 120), pred * (t - 60)], [k * (w - 120), pred * t], [k * (w - 60), pred * t]], .3); } // předsazené okno: boky rámu před lícem a kotvy do stěny
     for (let i = 0; i <= n; i++) { const x = -w + i * d, a = i === 0 ? 0 : i === n ? -60 : -40, c = i === 0 ? 60 : i === n ? 0 : 40; obd(x + a, y - r / 2, x + c, y + r / 2, .3); }
     for (const q of [-10, 10]) cara([[-w + 60, y + q], [w - 60, y + q]], .15);
   }
@@ -52,7 +56,7 @@ const uprav = (v, e, zm) => {
   const n = vytvor(v, o, zm.p || e.p, e.uhel, e.hl, zn); for (const k of ['barva', 'tl', 'typ', 'mt']) if (e[k] !== undefined) n[k] = e[k]; return n;
 };
 // Po otočení nebo zrcadlení: popis zase vodorovně, zrcadlený blok jako obyčejný s přehozenou stranou
-const srovnej = (v, e) => { const o = otvor(e); if (!o || abs(abs(e.sx) - 1) > 1e-9) return e; if (e.sy < 0) { const z = { smer: { V: 'N', N: 'V', S: 'S' }[o.smer], ...(o.m ? { d: -o.d } : {}), ...(o.iz ? { izs: o.izs === 'B' ? 'A' : 'B' } : {}) }; return uprav(v, { ...e, sy: 1 }, z); } return o.m ? uprav(v, e, {}) : e; };
+const srovnej = (v, e) => { const o = otvor(e); if (!o || abs(abs(e.sx) - 1) > 1e-9) return e; if (e.sy < 0) { const z = { smer: { V: 'N', N: 'V', S: 'S', P: 'Q', Q: 'P' }[o.smer], ...(o.m ? { d: -o.d } : {}), ...(o.iz ? { izs: o.izs === 'B' ? 'A' : 'B' } : {}) }; return uprav(v, { ...e, sy: 1 }, z); } return o.m ? uprav(v, e, {}) : e; };
 const uchopy = (v, e) => { // ostění mění šířku a protější strana stojí; bublina jede po ose
   const o = otvor(e), U = 1 / v.naMm(), c = [cos(e.uhel), sin(e.uhel)], bub = o.m ? [[[e.p[0] - c[1] * o.d * U, e.p[1] + c[0] * o.d * U], q => { let d = (-(q[0] - e.p[0]) * c[1] + (q[1] - e.p[1]) * c[0]) / U; d = (d < 0 ? -1 : 1) * max(minD(o), Math.round(abs(d) / 10) * 10); return uprav(v, e, { d: Math.round(d) }); }, 'značka']] : []; return [...bub, ...[-1, 1].map(k => [[e.p[0] + c[0] * k * o.s / 2 * U, e.p[1] + c[1] * k * o.s / 2 * U], q => { const pev = [e.p[0] - c[0] * k * o.s / 2 * U, e.p[1] - c[1] * k * o.s / 2 * U], s = max(100, Math.round(((q[0] - pev[0]) * c[0] + (q[1] - pev[1]) * c[1]) * k / U / 10) * 10); return uprav(v, e, { s, p: [pev[0] + c[0] * k * s / 2 * U, pev[1] + c[1] * k * s / 2 * U] }); }, 'ostění'])];
 };
