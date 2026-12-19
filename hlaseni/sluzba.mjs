@@ -5,7 +5,7 @@
 // proměnné REPO (např. Eddlost/AutoEd) a ALLOWED_ORIGINS (adresy webu oddělené čárkou). Postup je v hlaseni/README.md.
 
 const MAX = { popis: 5000, ocekavani: 2000, kroky: 2000, technicke: 20000 };
-const LIMIT = { okno: 24 * 60 * 60 * 1000, pocet: 1 }; // nejvýš 1 hlášení za 24 hodin z jedné adresy (Eda 19. 12. 2026)
+const LIMIT = { okno: 24 * 60 * 60 * 1000, pocet: 5 }; // nejvýš 5 hlášení za 24 hodin z jedné adresy (Eda 19. 12. 2026)
 const zasahy = new Map();
 
 const bezZminek = s => String(s || '').replace(/@(?=[\w-])/g, '@\u200b').replace(/\r\n?/g, '\n');
@@ -28,11 +28,13 @@ export const zkontroluj = d => {
 };
 const povoleno = (ip, ted = Date.now()) => { const z = (zasahy.get(ip) || []).filter(t => ted - t < LIMIT.okno); if (z.length >= LIMIT.pocet) { zasahy.set(ip, z); return false; } z.push(ted); zasahy.set(ip, z); if (zasahy.size > 5000) zasahy.clear(); return true; };
 
-// Limit napříč instancemi: KV klíč ip:<adresa> s platností 24 h. Bez KV zůstává paměť jedné instance.
-const povolenoVsude = async (env, ip) => {
-  if (!env.HLASENI_LIMIT) return povoleno(ip);
-  const k = 'ip:' + ip; if (await env.HLASENI_LIMIT.get(k)) return false;
-  await env.HLASENI_LIMIT.put(k, '1', { expirationTtl: LIMIT.okno / 1000 }); return true;
+// Limit napříč instancemi: KV klíč ip:<adresa> drží časy hlášení za posledních 24 h. Bez KV zůstává paměť jedné instance.
+const povolenoVsude = async (env, ip, ted = Date.now()) => {
+  if (!env.HLASENI_LIMIT) return povoleno(ip, ted);
+  const k = 'ip:' + ip; let z = []; try { z = JSON.parse(await env.HLASENI_LIMIT.get(k) || '[]'); } catch { z = []; } // starý záznam '1' = jedno hlášení
+  if (!Array.isArray(z)) z = [ted]; z = z.filter(t => typeof t === 'number' && ted - t < LIMIT.okno);
+  if (z.length >= LIMIT.pocet) return false;
+  z.push(ted); await env.HLASENI_LIMIT.put(k, JSON.stringify(z), { expirationTtl: LIMIT.okno / 1000 }); return true;
 };
 
 export default {
@@ -49,7 +51,7 @@ export default {
     let d; try { d = JSON.parse(await req.text()); } catch { return odpoved({ chyba: 'Hlášení nejde přečíst.' }, 400); }
     if (d && d.web) return odpoved({ chyba: 'Odmítnuto.' }, 400); // past na roboty
     const chyba = zkontroluj(d); if (chyba) return odpoved({ chyba }, 400);
-    if (!(await povolenoVsude(env, req.headers.get('cf-connecting-ip') || 'neznama'))) return odpoved({ chyba: 'Z této adresy už dnes jedno hlášení přišlo. Další můžeš poslat zítra.' }, 429);
+    if (!(await povolenoVsude(env, req.headers.get('cf-connecting-ip') || 'neznama'))) return odpoved({ chyba: 'Z této adresy přišlo za posledních 24 hodin už 5 hlášení. Další můžeš poslat zítra.' }, 429);
     const repo = env.REPO || 'Eddlost/AutoEd', zalozit = labels => fetch(`https://api.github.com/repos/${repo}/issues`, { method: 'POST', headers: { authorization: 'Bearer ' + env.GITHUB_TOKEN, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'user-agent': 'autoed-hlaseni', 'x-github-api-version': '2022-11-28' }, body: JSON.stringify({ title: nadpis(d.popis), body: telo(d), ...(labels ? { labels } : {}) }) });
     let r = await zalozit(['hlášení']); if (r.status === 422 || r.status === 403) r = await zalozit(null); // štítek chybí nebo ho token nesmí přidat
     if (!r.ok) return odpoved({ chyba: 'GitHub hlášení nepřijal.' }, 502);
