@@ -53,18 +53,18 @@ okno.addEventListener('close', () => { const p = document.querySelector('#prikaz
 const zavri = el('button', { className: 'zavri', type: 'button', 'aria-label': 'Zavřít', textContent: '×', onclick: () => okno.close() });
 
 const formular = () => {
-  const popis = el('textarea', { id: 'hPopis', required: true, oninput: () => { chyba.hidden = true; }, maxLength: MAX_POPIS, rows: 4, placeholder: 'Např.: Po stisku Tab nešlo zadat druhý rozměr místnosti.' }), ocek = el('textarea', { id: 'hOcek', maxLength: 2000, rows: 2, placeholder: 'Např.: Místnost 4000 × 3000 mm.' }), kroky = el('textarea', { id: 'hKroky', maxLength: 2000, rows: 2, placeholder: 'Např.: MS, klik do plochy, 4000, Tab, 3000, Enter.' });
+  const popis = el('textarea', { id: 'hPopis', required: true, oninput: () => { chyba.hidden = true; }, maxLength: MAX_POPIS, rows: 4, placeholder: 'Např.: Po stisku Tab nešlo zadat druhý rozměr místnosti. Když víš, jak to zopakovat, napiš to sem.' }), ocek = el('textarea', { id: 'hOcek', maxLength: 2000, rows: 2, placeholder: 'Např.: Místnost 4000 × 3000 mm.' });
   const tech = el('input', { type: 'checkbox', id: 'hTech', checked: true }), nahled = el('pre', { className: 'hNahled' }), pasti = el('input', { name: 'web', tabIndex: -1, autocomplete: 'off', className: 'hPast', 'aria-hidden': 'true' });
   const chyba = el('p', { className: 'hChyba', role: 'alert', hidden: true }), odeslat = el('button', { type: 'submit', className: 'hl', textContent: 'Odeslat hlášení' });
   const det = el('details', {}, el('summary', { textContent: 'Co přesně se odešle' }), nahled); const obnov = () => { nahled.textContent = JSON.stringify(technicke(), null, 1); }; obnov(); det.ontoggle = obnov;
   const f = el('form', { method: 'dialog', noValidate: true },
     el('p', { className: 'hSlib' }, 'Hlášení projde AI agent do druhého dne. Když chybu potvrdí, připraví opravu. Opravu před vydáním zkontroluje autor programu. Stav hlášení uvidíš na odkazu, který dostaneš po odeslání.'),
-    el('label', { htmlFor: 'hPopis', textContent: 'Co se stalo? *' }), popis, el('label', { htmlFor: 'hOcek', textContent: 'Co jsi čekal?' }), ocek, el('label', { htmlFor: 'hKroky', textContent: 'Jak to zopakovat?' }), kroky,
+    el('label', { htmlFor: 'hPopis', textContent: 'Co se stalo? *' }), popis, el('label', { htmlFor: 'hOcek', textContent: 'Co jsi čekal?' }), ocek,
     el('label', { className: 'hZaskrt' }, tech, ' Přiložit technické údaje: prohlížeč, posledních 15 příkazů a chyby programu'), det, pasti,
     el('p', { className: 'hVerejne' }, 'Hlášení je veřejné na GitHubu. Nepiš do něj jména, adresy ani jiné osobní údaje. Výkres se neposílá.'), chyba,
     el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: 'Moje hlášení', onclick: moje }), odeslat));
   f.onsubmit = async e => {
-    e.preventDefault(); chyba.hidden = true; const d = { popis: popis.value.trim(), ocekavani: ocek.value.trim(), kroky: kroky.value.trim(), technicke: tech.checked ? technicke() : null };
+    e.preventDefault(); chyba.hidden = true; const d = { popis: popis.value.trim(), ocekavani: ocek.value.trim(), technicke: tech.checked ? technicke() : null };
     if (d.popis.length < 10) { chyba.textContent = 'Popiš problém aspoň jednou větou.'; chyba.hidden = false; popis.focus(); return; }
     if (pasti.value) { okno.close(); return; } // vyplnil ho robot
     if (!SLUZBA) { window.open(odkazNaGitHub(REPO, d), '_blank', 'noopener'); return ukazGitHub(); }
