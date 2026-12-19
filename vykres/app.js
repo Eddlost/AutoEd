@@ -208,10 +208,12 @@ const PRIKAZY = {
     const h = await bod(`Poloměr (nejméně ${cislo(t, V.jednotka === 'm' ? 2 : 0)}): ukaž vyboulení, nebo napiš`, { od: a, cislo: true, hodnota: p => 'R ' + cislo(zMysi(p), V.jednotka === 'm' ? 2 : 0), nahled: p => [zR(zMysi(p), p)] }); if (h === null) return; const kde = cil || naVykres(mys); pridej(typeof h === 'number' ? zR(h, kde) : zR(zMysi(h), h)); } },
   srafa: { n: 'Šrafa', k: 'H', s: 'Kreslit', async f() {
     const uz = [...vyber].filter(e => e.t === 'cara' && e.uz || e.t === 'kruh'); if (uz.length) { vyber.clear(); const n = pridejSrafu(...uz.map(e => srafaZ([V.rozloz(e).g[0].b]))); vyber = new Set(n); return; }
+    const polozene = [], dej = n => { // klik do stejné plochy znovu (třeba po změně vzoru vpravo) šrafu vymění, nevrství
+      const i = polozene.findIndex(q => prostor().prvky.includes(q) && JSON.stringify(q.hr) === JSON.stringify(n.hr)); if (i < 0) { polozene.push(...pridejSrafu(n)); return; } zamen([polozene[i]], [n]); polozene[i] = n; };
     for (;;) { vlastnosti(); const p = await bod('Klikni dovnitř plochy; vzor, měřítko a úhel jsou vpravo', { bezChytu: true, volby: { b: 'Obrys po bodech' }, nahled: q => { const hr = oblastU(q, 2500); return Array.isArray(hr) ? [srafaZ(hr)] : []; } }); if (!p) return;
       if (p === 'b') { const b = []; for (;;) { const h = await bod(b.length ? 'Další roh (Enter = hotovo)' : 'První roh', { ...(b.length ? { od: b[b.length - 1] } : {}), dalsi: b, nahled: q => b.length > 1 ? [srafaZ([[...b, q]])] : b.length ? [{ t: 'cara', b: [...b, q] }] : [] }); if (h === null || b.length > 2 && vzd(h, b[0]) < 1e-6) break; b.push([h[0], h[1]]); } if (b.length > 2) pridejSrafu(srafaZ([b])); continue; }
       const hr = oblastU(p);
-      if (hr === 'moc') hlas('V okolí je moc čar. Přibliž si plochu, kterou chceš vyšrafovat.'); else if (!hr) hlas('Kolem toho bodu není uzavřená plocha. Zkontroluj rohy, nebo si plochu oddal, ať je vidět celá.'); else pridejSrafu(srafaZ(hr)); }
+      if (hr === 'moc') hlas('V okolí je moc čar. Přibliž si plochu, kterou chceš vyšrafovat.'); else if (!hr) hlas('Kolem toho bodu není uzavřená plocha. Zkontroluj rohy, nebo si plochu oddal, ať je vidět celá.'); else dej(srafaZ(hr)); }
   } },
   dvere: { n: 'Dveře', k: 'DV', s: 'Bloky', f: () => vlozOtvor('DVERE') },
   okno: { n: 'Okno', k: 'OK', s: 'Bloky', f: () => vlozOtvor('OKNO') },
