@@ -107,6 +107,16 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 
 Prohlídka domu ve 3D a studie pozemku s terénem z ČÚZK jsou v repozitáři [Stavby3D](https://github.com/Eddlost/Stavby3D).
 
+## Kontroly
+
+U každého pull requestu běží automaticky:
+
+- `node test/repo.js`: žádné cizí balíčky, nic se nestahuje z cizí adresy, všechny skripty jdou přeložit.
+- `node test/vykres.js` a `node test/dwg.js`: testy jádra, čtení a zápisu.
+- `node test/prohlizec.js chromium` a `webkit`: program se v prohlížeči načte bez chyb a jde v něm kreslit. WebKit je jádro prohlížeče Safari.
+
+První tři příkazy pustíš i u sebe, nepotřebují nic kromě Node. Zkouška v prohlížeči potřebuje Playwright, postup je na začátku souboru `test/prohlizec.js`.
+
 ## Licence
 
 [MIT](LICENSE). Používej, upravuj a šiř, jen nech uvedeného autora.

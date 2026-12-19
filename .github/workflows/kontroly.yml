@@ -1,0 +1,52 @@
+# Kontroly u každého pull requestu a po sloučení do main.
+# Program sám žádné balíčky nemá. Playwright se instaluje jen sem do dočasné složky, do repozitáře se neukládá.
+name: Kontroly
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kontroly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repozitar:
+    name: Testy, překlad, žádné cizí balíčky
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kontroly repozitáře
+        run: node test/repo.js
+      - name: Testy výkresu
+        run: node test/vykres.js
+      - name: Testy čtení DWG
+        run: node test/dwg.js
+
+  prohlizec:
+    name: Prohlížeč ${{ matrix.jadro }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        jadro: [chromium, webkit] # webkit je jádro prohlížeče Safari
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright mimo repozitář
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.62.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps ${{ matrix.jadro }}
+      - name: Zkouška v prohlížeči
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node test/prohlizec.js ${{ matrix.jadro }}
