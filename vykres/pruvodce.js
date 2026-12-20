@@ -62,7 +62,7 @@ const kapitoly = [
     krok('Viditelnost a zámek', 'U hladiny Šrafy klikni na oko a pak na zámek. Skrytá šrafa ve výkresu zůstává.',
       [na('#hladiny [aria-label="Skrýt Šrafy"]'),na('#hladiny [aria-label="Zamknout Šrafy"]')],
       s => s.v.hladiny.get('Šrafy')?.zamek && !s.v.hladiny.get('Šrafy').vid),
-    krok('Měřítko popisů', 'Na spodní liště nastav měřítko popisů na 1:100. Určuje velikost nových popisů v modelu.',
+    krok('Měřítko výkresu', 'Na spodní liště nastav měřítko výkresu na 1:100. Určuje velikost popisů v modelu, existující se přepočítají.',
       [na('#meritko'),psat('1:100','Enter')],s => s.mer === 100),
     krok('Detail · MO', 'Označ dva rohy detailu v modelu. Napiš 5 a potvrď Enter pro oblast 1:5.',
       [nastroj('oblast'),bod(-2700,900),bod(-1400,2100),psat('5','Enter')],

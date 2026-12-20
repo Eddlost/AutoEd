@@ -41,7 +41,7 @@ Každá kapitola je samostatná. Uživatel ji spustí z nabídky Průvodce. Post
 
 ### 3. Nastavení výkresu
 - Hladiny: aktuální hladina, skrýt, zamknout.
-- Měřítko popisů dole.
+- Měřítko výkresu dole.
 - `+ List`: papír, výřez v měřítku, rozpiska.
 - Oblast měřítka `MO` pro detail 1:5.
 - Tisk do PDF.
