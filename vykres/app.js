@@ -922,9 +922,10 @@ $('#aktualni').onchange = e => { if (vyber.size) doHladiny(e.target.value); else
 const seznamListu = () => { $('#listy').replaceChildren(...[...V.listy, ...(edB ? [edB.l] : [])].filter(l => l.model || l === L || l.prvky.length).map(l => el('button', { textContent: l.nazev, className: l === L ? 'ted' : '', onclick: () => prejdi(l), ondblclick: async () => { if (l.model || l.z) return; const h = await formular('List', [{ id: 'n', n: 'Název', h: l.nazev }]); if (h && h.n.trim()) { l.nazev = h.n.trim(); zmena(); } } }))); const t = $('#listy .ted'); if (t) t.scrollIntoView({ inline: 'nearest', block: 'nearest' }); };
 $('#listy').addEventListener('wheel', e => { $('#listy').scrollLeft += e.deltaX || e.deltaY; }, { passive: true });
 const prejdi = l => { if (edB && l !== edB.l) { konecBloku(true, l); return; } if (bezi) zrus(); L = l; stred.classList.toggle('list', !l.model); uvnitrVyrezu = null; vyber.clear(); if (!pohledy.has(l)) { pohledy.set(l, { k: 1, x: 0, y: 0 }); ukazVse(); } hladina = l.model ? hladina : V.hladiny.has('Rozpiska') ? 'Rozpiska' : hladina; klid(); };
-const naMeritko = (a, b) => { // prvky modelu mimo oblasti měřítka přejdou z měřítka a na b: kóty, texty, šrafy, místnosti, značky oken a dveří, popis schodů
+const naMeritko = (a, b) => { // prvky modelu mimo oblasti měřítka přejdou z měřítka a na b: kóty, texty, šrafy, místnosti, značky oken a dveří, popis schodů, šipky LE, výškové kóty a značky os
   const f = b / a, ven = e => { const q = V.rozloz(e).o; return !oblastV([(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]); }, stare = [], nove = [], blizko = m => m > 0 && abs(Math.log(m / a)) < .05;
-  const pop = V.model.prvky.filter(e => (e.t === 'kota' || e.t === 'text' || e.t === 'srafa' && !e.maska && e.rady && e.rady.length) && ven(e)); stare.push(...pop); nove.push(...prepoctiPopisy(pop, f));
+  const Z = OS.znackyNaMeritko(V.model.prvky, a / V.naMm(), f, p => !oblastV(p)); stare.push(...Z.stare); nove.push(...Z.nove);
+  const pop = V.model.prvky.filter(e => !Z.vzato.has(e) && (e.t === 'kota' || e.t === 'text' || e.t === 'srafa' && !e.maska && e.rady && e.rady.length) && ven(e)); stare.push(...pop); nove.push(...prepoctiPopisy(pop, f));
   for (const e of V.model.prvky) { if (e.t !== 'blok' || !ven(e)) continue; const mi = OS.mistnost(e), ot = OS.otvor(e), sch = OS.schody(e); let n = null;
     if (mi && blizko(mi.m)) n = OS.upravMistnost(V, e, { m: b });
     else if (ot && ot.m && blizko(ot.m)) n = OS.upravOtvor(V, e, { m: b, d: OS.vychoziZnacka({ ...ot, m: b }, ot.d < 0 ? -1 : 1) });

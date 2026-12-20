@@ -90,6 +90,26 @@ const vytvorSchody = (v, o, p, u, hl, k, styl) => {
   if (!v.bloky.has(n)) v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: K.P });
   const c0 = cos(u), s0 = sin(u), q = [K.popis[0] * U, K.popis[1] * U + 2 * k]; return { t: 'blok', nazev: n, hl, p, sx: 1, sy: 1, uhel: u, at: [{ ...text('POPIS', [p[0] + c0 * q[0] - s0 * q[1], p[1] + s0 * q[0] + c0 * q[1]], 2 * k, `${o.n} × ${o.v} × ${o.b}`, styl), uhel: u }] };
 };
+// ── značky z volných prvků (šipka odkazu LE, výšková kóta VK, značka osy) pro jiné měřítko: k = mm papíru ve starém měřítku, f = poměr nového a starého; každá část se zvětší kolem svého bodu ──
+const znackyNaMeritko = (prvky, k, f, ven = () => true) => {
+  const tol = .05 * k, bl = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < tol, kolem = (o, q) => [o[0] + (q[0] - o[0]) * f, o[1] + (q[1] - o[1]) * f], stare = [], nove = [], vzato = new Set();
+  const vezmi = (e, n) => { vzato.add(e); stare.push(e); nove.push(n); }, txt = (e, o) => vezmi(e, { ...e, p: kolem(o, e.p), v: e.v * f, ...(e.sl ? { sl: e.sl * f } : {}) });
+  const C = prvky.filter(e => e.t === 'cara'), T = prvky.filter(e => e.t === 'text');
+  for (const e of prvky) { if (vzato.has(e)) continue;
+    if (e.t === 'cara' && e.uz && e.b.length === 3) { const p = e.b[1]; if (!bl(e.b[0], [p[0] - 1.8 * k, p[1] + 2.4 * k]) || !bl(e.b[2], [p[0] + 1.8 * k, p[1] + 2.4 * k]) || !ven(p)) continue; // výšková kóta
+      vezmi(e, { ...e, b: e.b.map(q => kolem(p, q)) }); const l = C.find(q => !q.uz && q.b.length === 2 && !vzato.has(q) && bl(q.b[0], e.b[0])); if (l) vezmi(l, { ...l, b: l.b.map(q => kolem(p, q)) });
+      const t = T.find(q => !vzato.has(q) && bl(q.p, [p[0] + 2.2 * k, p[1] + 3.2 * k])); if (t) txt(t, p); continue; }
+    if (e.t === 'srafa' && e.vzor === 'SOLID' && e.hr && e.hr.length === 1 && e.hr[0].length === 4 && !e.maska) { const h = e.hr[0], a = h[0]; if (Math.hypot(h[3][0] - a[0], h[3][1] - a[1]) > 1e-9 || !ven(a)) continue; // šipka odkazu
+      const l = C.find(q => q.b.length === 3 && !q.uz && Math.hypot(q.b[0][0] - a[0], q.b[0][1] - a[1]) < 1e-6 && !vzato.has(q)), L = Math.hypot(h[1][0] - a[0], h[1][1] - a[1]); if (!l || L > 3.2 * k || L < .3 * k) continue;
+      const b = l.b[1], c = l.b[2]; vezmi(e, { ...e, hr: [h.map(q => kolem(a, q))] }); vezmi(l, { ...l, b: [a, b, kolem(b, c)] });
+      const t = T.find(q => !vzato.has(q) && Math.abs(q.p[1] - b[1] - .8 * k) < tol && q.p[0] >= Math.min(b[0], c[0]) - 1.5 * k && q.p[0] <= Math.max(b[0], c[0]) + 1.5 * k); if (t) txt(t, b); continue; }
+    if (e.t === 'kruh' && Math.abs(e.r - 4 * k) < tol) { const S = e.s, l = C.find(q => q.b.length === 2 && !vzato.has(q) && q.b.some(w => Math.abs(Math.hypot(w[0] - S[0], w[1] - S[1]) - e.r) < tol)); if (!l || !ven(S)) continue; // značka osy
+      const i = l.b.findIndex(w => Math.abs(Math.hypot(w[0] - S[0], w[1] - S[1]) - e.r) < tol), A = l.b[i], B = l.b[1 - i], d = [(A[0] - S[0]) / e.r, (A[1] - S[1]) / e.r], a = [A[0] + d[0] * 8 * k, A[1] + d[1] * 8 * k], bb = [B[0] - d[0] * 8 * k, B[1] - d[1] * 8 * k];
+      vezmi(e, { ...e, s: kolem(a, S), r: e.r * f }); const nb = [kolem(a, A), kolem(bb, B)]; vezmi(l, { ...l, b: i ? nb.reverse() : nb });
+      const t = T.find(q => !vzato.has(q) && bl(q.p, S)); if (t) txt(t, a); }
+  }
+  return { stare, nove, vzato };
+};
 // ── knihovna bloků z pluginů: kreslí se v milimetrech, plugin jen popíše tvary ──
 const KNIHOVNA = [], pevneSRezem = new Map();
 const plugin = ({ nazev, bloky = [] }) => {
@@ -152,6 +172,6 @@ const podklad = (v, z, nazev, k = 1, papir = 1) => {
   const o = z.rozsah(z.model), s = v.bloky.get(nazev), prvky = z.model.prvky.flatMap(jdi); if (!o || !prvky.length) return null; dej(nazev, s ? s.baze : [o[0], o[1]], prvky); return { o, prvku: prvky.length };
 };
 
-Object.assign(OS, { mistnost, vytvorMistnost, upravMistnost, posunPopis, ramMistnosti, srovnejMistnost, uchopyMistnosti, magnety, prichyt, hodnotyBloku: hodnoty, stenyZMistnosti, tabulka, tabulkaMistnosti, schody, vytvorSchody, pocatekSchodu, zatacka, KNIHOVNA, plugin, prvkyBloku, cistyBlok, zKnihovny, zarizeni, upravZarizeni, uchopyZarizeni, podklad, pomerCar });
+Object.assign(OS, { mistnost, vytvorMistnost, upravMistnost, posunPopis, ramMistnosti, srovnejMistnost, uchopyMistnosti, magnety, prichyt, hodnotyBloku: hodnoty, stenyZMistnosti, tabulka, tabulkaMistnosti, schody, vytvorSchody, znackyNaMeritko, pocatekSchodu, zatacka, KNIHOVNA, plugin, prvkyBloku, cistyBlok, zKnihovny, zarizeni, upravZarizeni, uchopyZarizeni, podklad, pomerCar });
 if (typeof module !== 'undefined') module.exports = OS;
 })(typeof window !== 'undefined' ? window : globalThis);
