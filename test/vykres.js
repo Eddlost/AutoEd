@@ -10,6 +10,17 @@ t('všechny tvary přežijí uložení', () => {
   const p = OS.cti(OS.zapis(v)).model.prvky; a.deepEqual(p.map(e => e.t), ['cara', 'cara', 'kruh', 'oblouk', 'text', 'text', 'srafa', 'kota']); a.equal(p[4].s, 'Příčka Ø 115 ±0,000'); a.equal(p[5].s, 'a\nb {c}'); a.equal(p[1].b[0][2], 1); blizko(p[3].a1, 2); a.equal(p[6].rady.length, 2); a(p[7].g.some(g => g.s === '6000'));
 });
 t('uložení beze změny vrátí stejný soubor', () => { const v = OS.prazdny(); v.zmen(v.model, [], [obd(0, 0, 10, 10)]); const s = OS.zapis(v), w = OS.zapis(OS.cti(s)); const bez = x => x.replace(/\$HANDSEED\r\n\s*5\r\n\w+/, ''); a.equal(bez(w), bez(s)); });
+t('měřítko výkresu se uloží do DXF jako $DIMSCALE a po otevření se nehádá (#32)', () => { const v = OS.prazdny(); a.equal(OS.cti(OS.zapis(v)).meritko, undefined, 'nový výkres měřítko nemá, dokud ho program nenastaví');
+  v.meritko = 100; const s = OS.zapis(v); a(/\$DIMSCALE\r\n 40\r\n100\r\n/.test(s)); const w = OS.cti(s); a.equal(w.meritko, 100); const bez = x => x.replace(/\$HANDSEED\r\n\s*5\r\n\w+/, ''); a.equal(bez(OS.zapis(w)), bez(s), 'beze změny stejný soubor');
+  w.meritko = 50; const s2 = OS.zapis(w); a.equal(OS.cti(s2).meritko, 50); a.equal(s2.match(/\$DIMSCALE/g).length, 1, 'hodnota se přepíše, nepřidá podruhé');
+  const m = OS.prazdny('m'); m.meritko = 200; const sm = OS.zapis(m); a(/\$DIMSCALE\r\n 40\r\n0\.2\r\n/.test(sm), 'v metrech je to 0,2 m na 1 mm papíru'); a.equal(OS.cti(sm).meritko, 200);
+  a.equal(OS.cti(s.replace('$DIMSCALE\r\n 40\r\n100', '$DIMSCALE\r\n 40\r\n1')).meritko, undefined, 'výchozí $DIMSCALE 1 z cizího výkresu nic neříká');
+});
+t('značka osy po změně měřítka vypadá jako nově nakreslená v novém měřítku (#32)', () => { const v = OS.prazdny(), a0 = [100, 200], b0 = [100, 9000], o50 = OS.osa(v, a0, b0, 'A', 50, 'Osy', 'S'), o100 = OS.osa(v, a0, b0, 'A', 100, 'Osy', 'S');
+  const Z = OS.znackyNaMeritko(o50, 50, 2), m = new Map(Z.stare.map((e, i) => [e, Z.nove[i]])); a.equal(Z.stare.length, 3, 'nepoznal čáru, kruh i text');
+  const bl = (p, q, c) => a(Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6, c); o50.forEach((e, i) => { const n = m.get(e), q = o100[i]; if (e.t === 'cara') { bl(n.b[0], q.b[0], 'začátek osy'); bl(n.b[1], q.b[1], 'konec osy'); } if (e.t === 'kruh') { bl(n.s, q.s, 'střed kruhu'); a(Math.abs(n.r - q.r) < 1e-9); } if (e.t === 'text') { bl(n.p, q.p, 'text'); a.equal(n.v, q.v); } });
+  a.equal(OS.znackyNaMeritko(o100, 50, 2).stare.length, 0, 'značka v jiném měřítku se nemění');
+});
 t('smazaný prvek v souboru není, ostatní zůstanou', () => { const v = OS.prazdny(); v.zmen(v.model, [], [obd(0, 0, 10, 10), { t: 'kruh', hl: H, s: [0, 0], r: 1 }]); const w = OS.cti(OS.zapis(v)); w.zmen(w.model, [w.model.prvky[0]], []); a.deepEqual(OS.cti(OS.zapis(w)).model.prvky.map(e => e.t), ['kruh']); });
 t('list s výřezem a rozpiskou drží měřítko', () => { const v = OS.prazdny(); v.listy.push({ nazev: 'Půdorys', w: 420, h: 297, x: 0, y: 0, prvky: [{ t: 'vyrez', hl: 'Výřezy', s: [200, 150], w: 300, h: 200, stred: [3000, 2000], vm: 10000 }, OS.rozpiska(v, [410, 10], { STAVBA: 'RD', MERITKO: '1:50' })] }); const l = OS.cti(OS.zapis(v)).listy.find(q => q.nazev === 'Půdorys'); a.equal(l.prvky.length, 2); blizko(l.prvky[0].vm / l.prvky[0].h, 50); a.equal(l.prvky[1].at.find(q => q.tag === 'STAVBA').s, 'RD'); });
 t('zpět a vpřed', () => { const v = OS.prazdny(); v.zmen(v.model, [], [obd(0, 0, 1, 1)]); v.zpet(); a.equal(v.model.prvky.length, 0); v.vpred(); a.equal(v.model.prvky.length, 1); });

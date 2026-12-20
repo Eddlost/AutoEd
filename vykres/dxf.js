@@ -177,7 +177,7 @@ const cti0 = text => {
     }
     const L = OS.vzd(v.osaKoty(e).A, v.osaKoty(e).B); if (S && tt[0].s !== v.textKoty(e)[0]) for (let k = 0; k <= 4; k++) { e.dec = k; if (tt[0].s === v.textKoty(e)[0]) break; if (k === 4) delete e.dec; } }
   const un = Z.hlav.$INSUNITS ? cis(Z.hlav.$INSUNITS) : 4; v.jednotka = un === 6 ? 'm' : un === 5 ? 'cm' : 'mm';
-  if (Z.hlav.$LTSCALE) v.ltscale = cis(Z.hlav.$LTSCALE) || 1; if (Z.hlav.$PSLTSCALE) v.psltscale = cis(Z.hlav.$PSLTSCALE);
+  if (Z.hlav.$DIMSCALE) { const m = cis(Z.hlav.$DIMSCALE); if (m > 0 && m !== 1) v.meritko = m * v.naMm(); } if (Z.hlav.$LTSCALE) v.ltscale = cis(Z.hlav.$LTSCALE) || 1; // měřítko výkresu: $DIMSCALE = jednotek výkresu na 1 mm papíru; výchozí 1 nic neříká if (Z.hlav.$PSLTSCALE) v.psltscale = cis(Z.hlav.$PSLTSCALE);
   Z.seed = Z.hlav.$HANDSEED ? parseInt(hod(Z.hlav.$HANDSEED), 16) : 0x10000; { let m = 0; for (let k = 0; k < N - 1; k += 2) { const c = kod(k); if (c === 5 || c === 105) { const x = parseInt(hod(k), 16); if (x > m) m = x; } } if (!(Z.seed > m)) Z.seed = m + 1; } // starý $HANDSEED by dal duplicitní handly
   if (!(Z.seed < 2 ** 50)) Z.seed = 2 ** 50; // 64bitové handly: nad 2^53 by se číslo nezvýšilo a nové prvky by dostaly stejný handle
   
@@ -309,6 +309,7 @@ const zapis = (v) => {
   const cislaVyrezu = v.listy.flatMap(l => l.z ? [l.vlastni, ...l.prvky.filter(e => e.t === 'vyrez').map(e => e.z)] : []).filter(Boolean).map(q => { for (let k = q[0]; k < q[1]; k += 2) if (+R[k] === 69) return +R[k + 1]; }), prevod = cislaVyrezu.includes(0);
   if (prevod) for (const l of v.listy) if (l.z) { let id = 2; const z = [l.vlastni, ...l.prvky.filter(e => e.t === 'vyrez').map(e => e.z)]; z.forEach((q, i) => { if (!q) return; for (let k = q[0]; k < q[1]; k += 2) if (+R[k] === 69) { const n = i ? id++ : 1; upr.push([k, k + 2, [' 69', String(n)]]); for (let m = q[0]; m < q[1]; m += 2) if (+R[m] === 68 && +R[m + 1] === 0) upr.push([m, m + 2, [' 68', String(n)]]); } }); }
   if (Z.hlav.$ACADVER !== undefined && +(String(R[Z.hlav.$ACADVER + 1]).match(/AC(\d+)/) || [, 9999])[1] < 1021) upr.push([Z.hlav.$ACADVER, Z.hlav.$ACADVER + 2, ['  1', 'AC1021']]); // soubor se píše v UTF-8, a to je DXF až od verze 2007
+  if (v.meritko > 0) { const d = v.meritko / v.naMm(), i = Z.hlav.$DIMSCALE; if (i === undefined) pridej(Z.sekce.HEADER[1], ['  9', '$DIMSCALE', ' 40', f(d)]); else if (abs(+R[i + 1] - d) > 1e-9 * d) upr.push([i, i + 2, [' 40', f(d)]]); }
   if (v.ltZmena && Z.hlav.$LTSCALE) upr.push([Z.hlav.$LTSCALE, Z.hlav.$LTSCALE + 2, [' 40', f(v.ltscale)]]);
   if (Z.hlav.$HANDSEED !== undefined) upr.push([Z.hlav.$HANDSEED, Z.hlav.$HANDSEED + 2, ['  5', hex(seed + 16)]]); else pridej(Z.sekce.HEADER[1], ['  9', '$HANDSEED', '  5', hex(seed + 16)]);
   upr.forEach((u, i) => u.push(i)); upr.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[3] - b[3]);
