@@ -238,10 +238,16 @@ t('schody do L a U: měří se od vnější hrany, osy nebo vnitřní hrany, dé
   const osa = OS.pocatekSchodu(v, { ...o, od: 'osa' }, [0, 0], 0); a(Math.abs(osa[0]) < 1e-9 && Math.abs(osa[1] + 500 * U) < 1e-9, 'bod leží na ose');
   const vn = OS.pocatekSchodu(v, { ...o, strana: 'P', od: 'vnitrni' }, [0, 0], 0); a(Math.abs(vn[1]) < 1e-9, 'u ramene zatáčejícího doprava je vnitřní hrana v počátku bloku');
   const ot = OS.pocatekSchodu(v, { ...o, od: 'vnitrni' }, [0, 0], Math.PI / 2); a(Math.abs(ot[0] - 1000 * U) < 1e-9 && Math.abs(ot[1]) < 1e-9, 'posun se otočí s ramenem');
-  a.deepEqual(OS.pocatekSchodu(v, { ...o, tvar: 'I', od: 'osa' }, [0, 0], 0), [0, 0], 'přímé schodiště se nevolí');
+  a.deepEqual(OS.pocatekSchodu(v, { ...o, tvar: 'I', od: 'vnejsi' }, [0, 0], 0), [0, 0], 'přímé: bod na pravé hraně'); const io = OS.pocatekSchodu(v, { ...o, tvar: 'I', od: 'osa' }, [0, 0], 0); a(Math.abs(io[1] + 500 * U) < 1e-9, 'přímé: bod na ose (#39)');
   a.equal(OS.zatacka({ ...o, od: 'vnejsi' }).delka, 8 * 270 + 1000); a.equal(OS.zatacka({ ...o, od: 'osa' }).delka, 8 * 270 + 500); a.equal(OS.zatacka({ ...o, od: 'vnitrni' }).delka, 8 * 270);
   a.equal(OS.zatacka({ ...o, od: 'osa' }).zN1(2000), 7, 'délka 2000 po ose: 1500 mm stupňů ≈ 6 šířek, tedy 7 výšek');
   const e = OS.vytvorSchody(v, { ...o, n1: OS.zatacka({ ...o, od: 'osa' }).zN1(2000) }, [0, 0], 0, 'Schody', 50, 'Standard'); a.equal(OS.schody(e).n1, 7, 'počet výšek v 1. rameni je v názvu bloku');
+});
+t('schody z konstrukční výšky a délek ramen: 2h + b = 630, ramena sedí na délky (#39)', () => { const o = { s: 1000, od: 'vnejsi' };
+  const I = OS.navrhSchodu({ ...o, kv: 3150, tvar: 'I' }, [17 * 280]); a.deepEqual(I, { n: 18, v: 175, b: 280 });
+  for (const tvar of ['L', 'U']) for (const od of ['vnejsi', 'osa', 'vnitrni']) for (const n1 of [6, 9, 12]) { const d = OS.delkySchodu({ ...o, od, tvar, n: 18, v: 3000 / 18, b: 297, n1 }), n = OS.navrhSchodu({ ...o, od, kv: 3000, tvar }, d), q = { ...o, od, tvar, ...n };
+    a(Math.abs(2 * n.v + n.b - 630) <= 1, '2h + b'); a(Math.abs(n.n * n.v - 3000) < n.n * .05 + 1e-9, 'výška sedí'); const D = OS.delkySchodu(q); a(Math.abs(D[0] - d[0]) <= n.b + 1 && Math.abs(D[1] - d[1]) <= n.b + 1, `${tvar} ${od}: ramena ${D} proti ${d}`); }
+  const v = OS.prazdny(), e = OS.vytvorSchody(v, { n: 17, v: 176.5, b: 277, s: 1000 }, [0, 0], 0, 'Schody', 50, 'S'); a.equal(OS.schody(e).v, 176.5, 'výška stupně s desetinou projde názvem bloku'); a.equal(e.at[0].s, '17 × 176,5 × 277');
 });
 t('schody nad rovinou řezu: tlustá čerchovaná, průsečnice jedna tenká čára pod 30°', () => { const v = OS.prazdny(), vse = z => v.bloky.get(OS.vytvorSchody(v, { n: 16, b: 270, v: 175, s: 1000, rez: true, ...z }, [0, 0], 0, 'Schody', 50, 'Standard').nazev).prvky.filter(q => q.t === 'cara'), sch = z => vse(z).filter(q => q.tl === .3), T = Math.tan(Math.PI / 6), f = (w, zl) => w[0] - zl - (w[1] - 500) * T;
   const zl = 15 * 270 * .55, I = sch({}); a(!I.some(q => q.typ === 'Čárkovaná')); const nadI = I.filter(q => q.typ === 'Čerchovaná'), podI = I.filter(q => !q.typ); a(nadI.length && podI.length); for (const q of nadI) a.equal(q.mt, undefined, 'čerchovaná na schodech má měřítko typu čáry 1, délku čárky určí jen měřítko popisů (hlášení #31)');
