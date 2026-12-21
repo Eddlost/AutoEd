@@ -345,6 +345,7 @@ t('vlnovka izolace dá obrys pásu pro šrafu a vzor EPS je včelí plástev', (
   const v = OS.prazdny(); v.typy.set('IZOLACE', { nazev: 'IZOLACE', popis: '', vzor: [{ d: .00254, f: 0 }, { d: -2.54, f: 4, tvar: 134, s: 2.54, x: -2.54 }, { d: -5.08, f: 4, tvar: 134, s: 2.54, r: 180, x: 2.54 }, { d: -2.54, f: 0 }] });
   const e = { t: 'cara', hl: '0', typ: 'IZOLACE', mt: 140 / 25.4, b: [[0, 0], [1000, 0]], uz: false }, p = v.pasIzolace(e); a(p && p.length === 4); a.deepEqual(p.map(q => q.map(Math.round)).sort((x, y) => x[0] - y[0] || x[1] - y[1]), [[0, -70], [0, 70], [1000, -70], [1000, 70]]);
   a.equal(v.pasIzolace({ ...e, typ: 'Continuous' }), null); a.equal(v.pasIzolace({ ...e, uz: true }), null);
-  const r = OS.VZORY.EPS; a.equal(r.length, 3); a.deepEqual(r.map(q => q[0]).sort((x, y) => x - y), [0, 60, 120]); for (const q of r) { a.deepEqual(q.slice(3, 5), [3, 1.7321]); a.deepEqual(q[5], [2, -4]); } // strana šestiúhelníku 2 mm
+  const r = OS.VZORY.EPS; a.equal(r.length, 3); a.deepEqual(r.map(q => q[0]).sort((x, y) => x - y), [0, 60, 120]); for (const q of r) { a.equal(q[3], 3); a(Math.abs(q[4] - Math.sqrt(3)) < 1e-9, 'rozteč řad musí být přesná, jinak se plástev daleko od počátku rozpadne'); a.deepEqual(q[5], [2, -4]); } // strana šestiúhelníku 2 mm
+  const u = OS.srafuj([[[173000, 100600], [173200, 100600], [173200, 100800], [173000, 100800]]], OS.radyVzoru('EPS', 10)), kon = u.flatMap(q => [q[0], q[1]]).filter(p => p[0] > 173050 && p[0] < 173150 && p[1] > 100650 && p[1] < 100750); a(kon.length > 20); for (const p of kon) a(kon.filter(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .01).length === 3, 'v každém vrcholu plástve se mají sejít tři čáry');
 });
 console.log(`\n${n} testů v pořádku`);

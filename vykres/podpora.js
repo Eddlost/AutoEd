@@ -158,16 +158,16 @@ const PAT = `;; AutoEd – šrafy materiálů pro stavební výkresy
 0, 0, 0, 0.8, 0.8, 0, -1.6
 ;; ── izolace ──
 *IZOLACE_MEKKA, Tepelná izolace měkká, minerální vlna: cikcak
-60, 0, 0, -2, 3.4641, 4, -4
-120, 4, 0, 2, 3.4641, 4, -4
+60, 0, 0, -2, 3.4641016151, 4, -4
+120, 4, 0, 2, 3.4641016151, 4, -4
 *EPS, Pěnový polystyren EPS: včelí plástev
-0, 0, 0, 3, 1.7321, 2, -4
-120, 0, 0, 3, 1.7321, 2, -4
-60, 2, 0, 3, 1.7321, 2, -4
+0, 0, 0, 3, 1.7320508076, 2, -4
+120, 0, 0, 3, 1.7320508076, 2, -4
+60, 2, 0, 3, 1.7320508076, 2, -4
 *XPS, Extrudovaný polystyren XPS: kosá mříž s vodorovnou čárou
 60, 0, 0, 0, 3
 120, 0, 0, 0, 3
-0, 0, 0, 0, 3.4641
+0, 0, 0, 0, 3.4641016151
 *PLASTY, Plasty, pryž, fólie: mříž plná a čárkovaná
 45, 0, 0, 0, 2
 135, 0, 0, 1, 2, 2, -2
