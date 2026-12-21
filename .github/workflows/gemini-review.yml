@@ -81,6 +81,7 @@ jobs:
           Pravidla:
           - Piš česky.
           - Nejvýš 5 nálezů, seřazených od nejzávažnějšího. Méně je lépe: hlas jen to, za čím si stojíš.
+          - Hlas jen nálezy, které jde ověřit přímo z diffu. Nehlas nic, co závisí na kódu nebo nastavení mimo diff (oprávnění, secrety, jiné soubory). Když si nejsi jistý, nehlas to.
           - Každý nález na jeden řádek: `N. **závažnost** soubor:řádek – problém. Oprava: …` Závažnost je vysoká, střední nebo nízká.
           - Když nenajdeš nic podstatného, odpověz přesně: Bez nálezů
           - Žádný úvod, žádné shrnutí, žádná pochvala.
