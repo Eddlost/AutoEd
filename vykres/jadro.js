@@ -120,6 +120,13 @@ const srafuj = (hr, rady, strop = 40000) => {
   }
   return v;
 };
+// Pás: čára typu Hydroizolace nebo izolace vlnovkou (tvar 134) se kreslí do šířky. Vrací polovinu šířky, 0 = čára není pás.
+// lts = ltscale × měřítko popisů v místě prvku (stejně jako při kreslení), mt = měřítko typu čáry u prvku
+const HYDRO = /^hydroizolace$/i;
+const pulPasu = (T, lts, mt = 1) => { if (!T) return 0; const q = T.vzor.find(x => x.tvar === 134); if (q) return (q.s || 2.54) * 5 * lts * mt; return HYDRO.test(T.nazev) ? .5 * lts * mt : 0; };
+// Rovnoběžná lomená čára ve vzdálenosti d vlevo (d < 0 vpravo), rohy na pokos
+const odsad = (b, uz, d) => { const n = b.length, N = []; for (let i = 0; i < n - (uz ? 0 : 1); i++) { const a = b[i], c = b[(i + 1) % n], l = hypot(c[0] - a[0], c[1] - a[1]) || 1; N.push([-(c[1] - a[1]) / l, (c[0] - a[0]) / l]); } if (!N.length) return b;
+  return b.map((p, i) => { const u = N[uz ? (i + N.length - 1) % N.length : max(0, i - 1)], w = N[uz ? i % N.length : min(N.length - 1, i)], m = [u[0] + w[0], u[1] + w[1]], q = m[0] * u[0] + m[1] * u[1]; return q < .2 ? [p[0] + w[0] * d, p[1] + w[1] * d] : [p[0] + m[0] * d / q, p[1] + m[1] * d / q]; }); };
 // Najdi uzavřenou oblast kolem bodu: projde síť úseček po levé ruce. usecky = [[a,b]]
 const oblast = (p, usecky) => {
   const body = [], klic = new Map(), o = ram(usecky.flat()), tol = max(o[2] - o[0], o[3] - o[1], 1e-6) * 1e-7, id = q => {
@@ -228,9 +235,9 @@ class Vykres {
   zahod() { for (const l of this.listy) for (const e of l.prvky) delete e._; for (const b of this.bloky.values()) for (const e of b.prvky) delete e._; }
 
   // ── vzhled ──
-  pasIzolace(e) { // obrys pásu, který kreslí čára tepelné izolace (vlnovka): z něj jde udělat šrafa. Jinak null.
+  pasIzolace(e, k = 1) { // obrys pásu, který kreslí čára tepelné izolace (vlnovka): z něj jde udělat šrafa. Jinak null. k = měřítko popisů u prvku
     const T = this.typy.get(this.vzhled(e).typ), q = T && T.vzor.find(x => x.tvar === 134); if (!q || e.t !== 'cara' || e.uz || e.b.length < 2) return null;
-    const d = (q.s || 2.54) * 5 * this.ltscale * (e.mt || 1), [A, B] = e.b, l = vzd(A, B); if (!(l > EPS) || !(d > EPS)) return null;
+    const d = pulPasu(T, this.ltscale * k, e.mt || 1), [A, B] = e.b, l = vzd(A, B); if (!(l > EPS) || !(d > EPS)) return null;
     const n = [-(B[1] - A[1]) / l * d, (B[0] - A[0]) / l * d], L = rovnobezka(e, d, [A[0] + n[0], A[1] + n[1]]), P = rovnobezka(e, d, [A[0] - n[0], A[1] - n[1]]); return L && P ? [...L.b, ...P.b.reverse()] : null; }
   vzhled(e, rodic) { // → {barva, aci, tl, typ}
     const h0 = e.hl === '0' && rodic ? rodic.h : this.hladina(e.hl), h = rodic && e.hl === '0' ? rodic.h : h0;
@@ -320,9 +327,21 @@ class Vykres {
     const o = [1 / 0, 1 / 0, -1 / 0, -1 / 0]; for (const r of B) if (r[0] > j[0] - 3 * m && r[2] < j[2] + 3 * m && r[1] > j[1] - 3 * m && r[3] < j[3] + 3 * m) ram([[r[0], r[1]], [r[2], r[3]]], o); return o[0] < o[2] ? o : cely;
   }
     rozsah(list, jenVidet = true) { const o = [1 / 0, 1 / 0, -1 / 0, -1 / 0]; for (const e of list.prvky) { if (jenVidet && !this.hladina(e.hl).vid) continue; const r = this.rozloz(e).o; if (r[0] <= r[2]) ram([[r[0], r[1]], [r[2], r[3]]], o); } return o[0] <= o[2] ? o : null; }
-  rovne(list, o) { // rovné i obloukové úseky v okně, pro průsečíky, ořez a hledání oblasti
-    const v = []; for (const e of list.prvky) { const h = this.hladina(e.hl); if (!h.vid || /srafa|kota|text|vyrez/.test(e.t) || jePodklad(e)) continue; const r = this.rozloz(e); if (o && (r.o[2] < o[0] || r.o[0] > o[2] || r.o[3] < o[1] || r.o[1] > o[3])) continue; for (const g of r.g) if (g.k === 'cara') for (let i = 0; i < g.b.length - (g.uz ? 0 : 1); i++) { const a = g.b[i], b = g.b[(i + 1) % g.b.length]; if (!o || !(max(a[0], b[0]) < o[0] || min(a[0], b[0]) > o[2] || max(a[1], b[1]) < o[1] || min(a[1], b[1]) > o[3])) v.push([a, b, e]); } }
+  rovne(list, o, pasK) { // rovné i obloukové úseky v okně, pro průsečíky, ořez a hledání oblasti. pasK(e) = měřítko popisů u prvku: pás pak dá místo osy své okraje
+    const v = []; for (const e of list.prvky) { const h = this.hladina(e.hl); if (!h.vid || /srafa|kota|text|vyrez/.test(e.t) || jePodklad(e)) continue; const r = this.rozloz(e), P = pasK ? this.okrajePasu(e, pasK(e)) : null, R = P ? P.o : r.o; if (o && (R[2] < o[0] || R[0] > o[2] || R[3] < o[1] || R[1] > o[3])) continue;
+      const usek = (g, uz) => { for (let i = 0; i < g.length - (uz ? 0 : 1); i++) { const a = g[i], b = g[(i + 1) % g.length]; if (!o || !(max(a[0], b[0]) < o[0] || min(a[0], b[0]) > o[2] || max(a[1], b[1]) < o[1] || min(a[1], b[1]) > o[3])) v.push([a, b, e]); } };
+      for (const g of r.g) if (g.k === 'cara' && !(P && P.osy.has(g))) usek(g.b, g.uz); if (P) for (const [b, uz] of P.cary) usek(b, uz); }
     return v;
+  }
+  // Okraje pásu (hydroizolace, vlnovka izolace): dvě rovnoběžky ±d od osy, u otevřené čáry i příčky na koncích. Jen se počítají, prvek dál ukládá osu.
+  // k = měřítko popisů u prvku (1, když se čáry neřídí měřítkem popisů). → { cary: [[b, uz]], osy: Set kreseb, o: rámeček } nebo null
+  okrajePasu(e, k = 1) {
+    if (e.t !== 'cara' && e.t !== 'blok') return null; const r = this.rozloz(e); if (r.pas && r.pas.k === k && r.pas.lts === this.ltscale) return r.pas.v;
+    const cary = [], osy = new Set(), o = [1 / 0, 1 / 0, -1 / 0, -1 / 0];
+    for (const g of r.g) { if (g.k !== 'cara' || g.b.length < 2) continue; const d = pulPasu(this.typy.get(g.vz.typ), this.ltscale * k, g.mt); if (!(d > EPS)) continue;
+      const L = odsad(g.b, g.uz, d), P = odsad(g.b, g.uz, -d); osy.add(g); cary.push([L, g.uz], [P, g.uz]); if (!g.uz) cary.push([[L[0], P[0]], false], [[L[L.length - 1], P[P.length - 1]], false]); ram(L, o); ram(P, o); }
+    const v = cary.length ? { cary, osy, o: [min(o[0], r.o[0]), min(o[1], r.o[1]), max(o[2], r.o[2]), max(o[3], r.o[3])] } : null;
+    Object.defineProperty(r, 'pas', { value: { k, lts: this.ltscale, v }, configurable: true, writable: true, enumerable: false }); return v;
   }
 }
 Vykres.sirka = (t, v) => t.length * v * .78; // prohlížeč nahradí skutečným měřením
@@ -481,6 +500,6 @@ const prevezmiVzhled = (z, c) => { // MA: vzhled prvku z dá prvku c; kóta dost
   if (z.t === c.t && z.t === 'srafa') { n.vzor = z.vzor; n.rady = hodnota(z.rady); } if (z.t === c.t && z.t === 'text') { n.v = z.v; n.styl = z.styl; }
   if (z.t === c.t && z.t === 'kota') { ['v', 'ks', 'kp', 'styl'].forEach(ber); delete n.g; } return n;
 };
-root.OS = { prevezmiVzhled, uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
+root.OS = { HYDRO, pulPasu, odsad, prevezmiVzhled, uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
 if (typeof module !== 'undefined') module.exports = root.OS;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -15,6 +15,8 @@ const mat = p => [p.k, 0, 0, -p.k, W / 2 - p.x * p.k, H / 2 + p.y * p.k], naPx =
 let drzPsani = null; // náhled, který zůstane vidět, když se píše text do výkresu (odkaz LE)
 let oblK = null, tuV = null; const JE_OBLAST = /^Měřítko 1_([\d.]+)$/, oblasti = () => { if (!oblK || oblK.v !== V || oblK.z !== V.verze) oblK = { v: V, z: V.verze, o: V.model.prvky.filter(e => e.t === 'cara' && e.uz && JE_OBLAST.test(e.hl)).map(e => { const x = e.b.map(b => b[0]), y = e.b.map(b => b[1]); return { r: [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)], m: parseFloat(JE_OBLAST.exec(e.hl)[1].replace(',', '.')) }; }).filter(q => q.m > 0).sort((a, b) => (a.r[2] - a.r[0]) * (a.r[3] - a.r[1]) - (b.r[2] - b.r[0]) * (b.r[3] - b.r[1])) }; return oblK.o; };
 const oblastV = p => { if (V && p) for (const q of oblasti()) if (p[0] >= q.r[0] && p[0] <= q.r[2] && p[1] >= q.r[1] && p[1] <= q.r[3]) return q.m; return 0; }, merT = () => L && L.model && oblastV(tuV) || MER; // měřítko v místě kurzoru
+// Měřítko popisů u prvku, jak s ním počítá kresba (šířka pásu hydroizolace a vlnovky). vr = výřez, přes který se na model díváš
+const ltsK = (e, vr = uvnitrVyrezu) => !V.psltscale ? 1 : vr ? vr.vm / vr.h : !L.model ? 1 : (() => { const q = V.rozloz(e).o; return (oblastV([(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]) || MER) / V.naMm(); })();
 const papir = () => L.k1 ? 1 : L.model ? merT() / V.naMm() : uvnitrVyrezu ? MER / V.naMm() : 1; // kolik jednotek je 1 mm na papíře
 const ukazVse = () => { const p = pohledy.get(L); let o = L.model ? V.rozsahPohledu(L) : [L.x, L.y, L.x + L.w, L.y + L.h]; if (!o) o = [0, 0, 297 * papir(), 210 * papir()]; p.k = min(W / max(1e-9, o[2] - o[0]), H / max(1e-9, o[3] - o[1])) * .9; p.x = (o[0] + o[2]) / 2; p.y = (o[1] + o[3]) / 2; kresli(); };
 const kresli = () => { prekresli = true; }, zmena = () => { if (lekce && V === cvicny && bezi) lekce.zmeny.add(bezi.n); neulozeno = true; kresli(); panely(); zalohuj(); };
@@ -100,11 +102,12 @@ const vOkne = (a, b) => { const A = naVykres(a), B = naVykres(b), o = ram([A, B]
 let chyceny = null, cil = null, nadPlatnem = false, ramecek = null;
 const NAZVY = { konec: 'Konec čáry', střed: 'Střed čáry', osa: 'Střed kružnice', kvadrant: 'Kvadrant kružnice', průsečík: 'Průsečík', kolmo: 'Kolmo na čáru', vložení: 'Vložení textu a bloku', nejbližší: 'Nejbližší bod na čáře' };
 // Úchopové body kolem p v jednom prostoru. r = dosah, vrací [x, y, druh, vzdálenost]
-const hledejUchop = (seznam, p, r, od, krome, dalsi, zmraz) => {
+const hledejUchop = (seznam, p, r, od, krome, dalsi, zmraz, vr) => {
   const b = jednou ? { [jednou]: true } : prep.body; let nej = r, n = null; const bl = [], zkus = (q, t, vaha = 1) => { if (!b[t === 'bod' ? 'konec' : t]) return; const d = hypot(q[0] - p[0], q[1] - p[1]) * vaha; if (d < nej) { nej = d; n = [q[0], q[1], t, d]; } };
   const usek = (A, B, e) => { if (bl.length < 150 && doUsecky(p, A, B) < r) bl.push([A, B, e]); };
   for (const e of seznam) {
-    if (e === krome || !viditelny(e) || zmraz && zmraz.has(e.hl)) continue; const q = V.rozloz(e), o = q.o, uvn = !(o[0] > p[0] + r || o[2] < p[0] - r || o[1] > p[1] + r || o[3] < p[1] - r); if (!uvn && e.t !== 'oblouk') continue;
+    if (e === krome || !viditelny(e) || zmraz && zmraz.has(e.hl)) continue; const q = V.rozloz(e), pas = V.okrajePasu(e, ltsK(e, vr)), o = pas ? pas.o : q.o, uvn = !(o[0] > p[0] + r || o[2] < p[0] - r || o[1] > p[1] + r || o[3] < p[1] - r); if (!uvn && e.t !== 'oblouk') continue;
+    if (pas) for (const [b, uz] of pas.cary) { if (!uz) { zkus(b[0], 'konec', .7); zkus(b[b.length - 1], 'konec', .7); } for (let i = 0; i < b.length - (uz ? 0 : 1); i++) usek(b[i], b[(i + 1) % b.length], e); } // okraje pásu hydroizolace a vlnovky
     for (const c of q.chyt) if (abs(c[0] - p[0]) < r && abs(c[1] - p[1]) < r) zkus(c, c[2], c[2] === 'konec' ? .7 : 1);
     if (uvn) for (const g of q.g) if (g.k === 'cara') for (let i = 0; i < g.b.length - (g.uz ? 0 : 1); i++) usek(g.b[i], g.b[(i + 1) % g.b.length], e);
   }
@@ -124,7 +127,7 @@ const uchopit = (od, krome, dalsi) => { // bod pod kurzorem: úchop, orto, polá
   if (prep.chyt || jednou) {
     chyceny = hledejUchop(prostor().prvky, p, r, od, krome, dalsi);
     if (!L.model && !uvnitrVyrezu) for (const v of L.prvky) if (v.t === 'vyrez' && uvnitr(p, [rohy(v)])) { // z listu se chytá i na výkres ve výřezu
-      const m = maticeVyrezu(v), d = m[0] * m[3] - m[1] * m[2], z = q => [(m[3] * (q[0] - m[4]) - m[2] * (q[1] - m[5])) / d, (-m[1] * (q[0] - m[4]) + m[0] * (q[1] - m[5])) / d], kv = v.h / v.vm, n = hledejUchop(V.model.prvky, z(p), r / kv, od && z(od), null, null, v.zmraz);
+      const m = maticeVyrezu(v), d = m[0] * m[3] - m[1] * m[2], z = q => [(m[3] * (q[0] - m[4]) - m[2] * (q[1] - m[5])) / d, (-m[1] * (q[0] - m[4]) + m[0] * (q[1] - m[5])) / d], kv = v.h / v.vm, n = hledejUchop(V.model.prvky, z(p), r / kv, od && z(od), null, null, v.zmraz, v);
       if (n && (!chyceny || n[3] * kv < chyceny[3])) chyceny = [...M.bod(m, n), n[2], n[3] * kv];
     }
   }
@@ -229,7 +232,7 @@ const PRIKAZY = {
     const h = await bod(`Poloměr (nejméně ${cislo(t, V.jednotka === 'm' ? 2 : 0)}): ukaž vyboulení, nebo napiš`, { od: a, cislo: true, hodnota: p => 'R ' + cislo(zMysi(p), V.jednotka === 'm' ? 2 : 0), nahled: p => [zR(zMysi(p), p)] }); if (h === null) return; const kde = cil || naVykres(mys); pridej(typeof h === 'number' ? zR(h, kde) : zR(zMysi(h), h)); } },
   srafa: { n: 'Šrafa', k: 'H', s: 'Kreslit', async f() {
     const uz = [...vyber].filter(e => e.t === 'cara' && e.uz || e.t === 'kruh'); if (uz.length) { vyber.clear(); const n = pridejSrafu(...uz.map(e => srafaZ([V.rozloz(e).g[0].b]))); vyber = new Set(n); return; }
-    const iz = [...vyber].map(e => [e, V.pasIzolace(e)]).filter(q => q[1]); if (iz.length) { vyber.clear(); const n = iz.map(q => ({ hl: 'Šrafy', ...srafaZ([q[1]]) })); hladinaSraf(); V.zmen(prostor(), iz.map(q => q[0]), n); zmena(); vyber = new Set(n); hlas(`Vlnovka izolace je teď šrafa (${n.length}). Vzor změníš vpravo.`); return; } // vlnovka → pás se šrafou
+    const iz = [...vyber].map(e => [e, V.pasIzolace(e, ltsK(e))]).filter(q => q[1]); if (iz.length) { vyber.clear(); const n = iz.map(q => ({ hl: 'Šrafy', ...srafaZ([q[1]]) })); hladinaSraf(); V.zmen(prostor(), iz.map(q => q[0]), n); zmena(); vyber = new Set(n); hlas(`Vlnovka izolace je teď šrafa (${n.length}). Vzor změníš vpravo.`); return; } // vlnovka → pás se šrafou
     const polozene = [], dej = n => { // klik do stejné plochy znovu (třeba po změně vzoru vpravo) šrafu vymění, nevrství
       const i = polozene.findIndex(q => prostor().prvky.includes(q) && JSON.stringify(q.hr) === JSON.stringify(n.hr)); if (i < 0) { polozene.push(...pridejSrafu(n)); return; } zamen([polozene[i]], [n]); polozene[i] = n; };
     for (;;) { vlastnosti(); const p = await bod('Klikni dovnitř plochy; vzor, měřítko a úhel jsou vpravo', { bezChytu: true, volby: { b: 'Obrys po bodech' }, nahled: q => { const hr = oblastU(q, 2500); return Array.isArray(hr) ? [srafaZ(hr)] : []; } }); if (!p) return;
@@ -587,8 +590,8 @@ const panelSraf = (vybr, mer, uhel, f) => { const ve = vzoryVykresu(), n = [...O
   return [hled, sez, nic, el('button', { className: 'cele', textContent: 'Načíst šrafy ze souboru (.pat)…', onclick: () => { $('#soubor').value = ''; $('#soubor').click(); } }), ...radek('Měřítko', el('div', { className: 'krokuj' }, el('button', { textContent: '−', 'aria-label': 'Hustší', onclick: () => f({ m: .8 }) }), el('input', { value: cislo(mer, 2).replace(/,?0+$/, ''), 'aria-label': 'Měřítko šrafy', onchange: x => { const h = parseFloat(x.target.value.replace(',', '.')); if (h > 0) f({ m: h / mer }); } }), el('button', { textContent: '+', 'aria-label': 'Řidší', onclick: () => f({ m: 1.25 }) }))), ...radek('Úhel (°)', el('input', { value: cislo(uhel, 1).replace(',0', '').replace('−', '-'), 'aria-label': 'Úhel šrafy', onchange: x => { const h = parseFloat(x.target.value.replace(',', '.').replace('−', '-')); if (!isNaN(h)) f({ u: h - uhel }); } }))]; };
 // Uzavřená oblast kolem bodu; hledá nejdřív v blízkém okolí, pak v celém pohledu
 let oblastN = null; const oblastU = (p, strop = 9000) => {
-  if (oblastN && oblastN.v === V.verze && oblastN.l === prostor() && uvnitr(p, oblastN.hr)) return oblastN.hr; const sir = max(W, H) / P().k;
-  for (const c of [.04, .12, .35, 1]) { const r = sir * c, o = [p[0] - r, p[1] - r, p[0] + r, p[1] + r], us = V.rovne(prostor(), o).filter(q => !q[2].typ || !/cerch|čerch|dash|center|osa/i.test(q[2].typ)); if (us.length > strop) return 'moc'; const hr = OS.oblast(p, us); if (hr) { const b = ram(hr[0]); if (c === 1 || b[0] > o[0] && b[1] > o[1] && b[2] < o[2] && b[3] < o[3]) { oblastN = { v: V.verze, l: prostor(), hr }; return hr; } } } return null;
+  if (oblastN && oblastN.v === V.verze && oblastN.l === prostor() && oblastN.m === MER && uvnitr(p, oblastN.hr)) return oblastN.hr; const sir = max(W, H) / P().k;
+  for (const c of [.04, .12, .35, 1]) { const r = sir * c, o = [p[0] - r, p[1] - r, p[0] + r, p[1] + r], us = V.rovne(prostor(), o, e => ltsK(e)).filter(q => !q[2].typ || !/cerch|čerch|dash|center|osa/i.test(q[2].typ)); if (us.length > strop) return 'moc'; const hr = OS.oblast(p, us); if (hr) { const b = ram(hr[0]); if (c === 1 || b[0] > o[0] && b[1] > o[1] && b[2] < o[2] && b[3] < o[3]) { oblastN = { v: V.verze, l: prostor(), m: MER, hr }; return hr; } } } return null;
 };
 const vzoryVykresu = () => { const m = new Map(); for (const e of prostor().prvky) if (e.t === 'srafa' && e.rady && e.rady.length && !e.maska) { const n = `${e.vzor} (z výkresu)`; if (!VZORY[e.vzor] && !m.has(n)) m.set(n, e); } return m; };
 const srafaZ = hr => ({ t: 'srafa', spod: true, hl: 'Šrafy', hr, ...vzorSrafy() }), hladinaSraf = () => { if (!V.hladiny.has('Šrafy')) V.zmenHladinu('Šrafy', { nazev: 'Šrafy', barva: 7, tl: .15, typ: 'Continuous', vid: true, zamek: false, tisk: true }); }, pridejSrafu = (...n) => { hladinaSraf(); return pridej(...n); }; // samostatný polygon, na čáry kolem se neváže

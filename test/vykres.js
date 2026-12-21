@@ -192,6 +192,17 @@ t('šablona: hladiny sítí, typy čar i vlnovka izolace přežijí uložení', 
   blizko(OS.sablona(OS.prazdny('m')).kotStyly.get('KS_50').txt * 1000, v.kotStyly.get('KS_50').txt);
 });
 t('hydroizolace: jedna čára s typem, přežije uložení', () => { const v = OS.sablona(OS.prazdny()); a.equal(v.hladiny.get('Hydroizolace').typ, 'Hydroizolace'); v.zmen(v.model, [], [{ t: 'cara', hl: 'Hydroizolace', b: [[0, 0], [3000, 0], [3000, 2000]], uz: false, mt: 2 }]); const w = OS.cti(OS.zapis(v)); a.equal(w.model.prvky.length, 1); a.equal(w.hladiny.get('Hydroizolace').typ, 'Hydroizolace'); a.equal(w.model.prvky[0].mt, 2); a.equal(w.typy.get('Hydroizolace').vzor[0].d, 5); a.equal(w.typy.get('Hydroizolace').vzor[1].d, -5); });
+t('šrafa u pásu hydroizolace končí na kraji pásu, ne na ose; okraje jen počítá, ukládá se osa', () => {
+  const v = OS.sablona(OS.prazdny()), k = 50, d = .5 * k; v.zmen(v.model, [], [obd(0, 0, 1000, 1000), { t: 'cara', hl: 'Hydroizolace', b: [[0, 500], [1000, 500]], uz: false }]);
+  blizko(OS.pulPasu(v.typy.get('Hydroizolace'), k), d); const ys = h => h[0].map(q => q[1]), u = v.rovne(v.model, null, () => k);
+  const dole = OS.oblast([500, 200], u), nahore = OS.oblast([500, 800], u); blizko(Math.max(...ys(dole)), 500 - d, 1e-6); blizko(Math.min(...ys(nahore)), 500 + d, 1e-6);
+  const pas = OS.oblast([500, 505], u); blizko(Math.min(...ys(pas)), 500 - d, 1e-6); blizko(Math.max(...ys(pas)), 500 + d, 1e-6);
+  blizko(Math.max(...ys(OS.oblast([500, 200], us(v)))), 500, 1e-6); // bez měřítka popisů zůstává osa (ořez a ostatní příkazy)
+  const o = v.okrajePasu(v.model.prvky[1], k); a.equal(o.cary.length, 4); a.deepEqual(o.cary[0][0], [[0, 500 + d], [1000, 500 + d]]); a.deepEqual(o.cary[1][0], [[0, 500 - d], [1000, 500 - d]]);
+  a.equal(v.okrajePasu(v.model.prvky[0], k), null); const w = OS.cti(OS.zapis(v)); a.deepEqual(w.model.prvky[1].b, [[0, 500], [1000, 500]]); a.equal(w.model.prvky.length, 2);
+  v.typy.set('IZOLACE', { nazev: 'IZOLACE', popis: '', vzor: [{ d: .00254, f: 0 }, { d: -2.54, f: 4, tvar: 134, s: 2.54, x: -2.54 }] }); const iz = { t: 'cara', hl: '0', typ: 'IZOLACE', b: [[0, 0], [100, 0]], uz: false };
+  blizko(v.okrajePasu(iz, 2).cary[0][0][0][1], 2.54 * 5 * 2); blizko(v.pasIzolace(iz, 2).map(q => q[1]).reduce((x, y) => Math.max(x, y)), 2.54 * 5 * 2); // vlnovka: stejná šířka jako kresba a převod na šrafu
+});
 t('šrafa: hustota se řídí měřítkem', () => { const krok = r => Math.hypot(r[0][3], r[0][4]), a5 = OS.radyVzoru('Zdivo', 5), a50 = OS.radyVzoru('Zdivo', 50); blizko(krok(a50) / krok(a5), 10); blizko(krok(OS.upravRady(a50, .1)), krok(a5)); });
 t('otvor projde i zateplením', () => { const v = OS.prazdny(); v.zmen(v.model, [], [cara([[0, 0], [6000, 0]]), cara([[0, 300], [6000, 300]]), cara([[0, -200], [6000, -200]])]); const w = OS.stena(v, v.model.prvky, [3000, 150], 10); a.equal(w.t, 300); a.equal(w.iz, 200); a.equal(w.izs, 'B');
   const e = OS.vytvorOtvor(v, { ...OS.VYCHOZI_OTVOR.OKNO, t: w.t, iz: w.iz, izs: w.izs }, w.o, w.u, H), o = OS.otvor(e); a.equal(o.iz, 200); a.equal(o.izs, 'B'); const m = v.bloky.get(e.nazev).prvky.find(q => q.maska), y = m.hr[0].map(q => q[1]); a(Math.min(...y) <= -350 && Math.max(...y) >= 150, 'maska musí zakrýt stěnu i zateplení');
