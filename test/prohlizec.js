@@ -30,6 +30,8 @@ const server = http.createServer((q, r) => { const f = path.join(K, decodeURICom
     await t('odkaz LE má na začátku plnou šipku podle měřítka popisů (hlášení #24)', async () => {
       const sipky = () => page.evaluate(() => OSapp.V.model.prvky.filter(e => e.t === 'srafa' && e.vzor === 'SOLID').map(e => Math.hypot(e.hr[0][1][0] - e.hr[0][0][0], e.hr[0][1][1] - e.hr[0][0][1])));
       const jeden = async () => { await esc(); await pis('LE'); await klik(500, 650); await klik(650, 560); await page.keyboard.type('Popis'); await page.keyboard.press('Enter'); await page.waitForTimeout(T); };
+      await esc(); await pis('LE'); await klik(500, 650); await page.mouse.move(c.x + 600, c.y + 600, { steps: 3 }); await page.waitForTimeout(T); a(await page.evaluate(() => OSapp.ceka && OSapp.ceka.nahled([0, 0]).some(e => e.t === 'srafa' && e.vzor === 'SOLID')), 'náhled odkazu nemá šipku (#37)');
+      await klik(650, 560); a(await page.evaluate(() => (OSapp.drzPsani || []).some(e => e.t === 'srafa')), 'při psaní textu není šipka vidět (#37)'); await esc(); await esc(); a.equal(await page.evaluate(() => OSapp.drzPsani), null, 'náhled po Esc zůstal');
       const kruhu = await page.evaluate(() => OSapp.V.model.prvky.filter(e => e.t === 'kruh').length); await jeden(); const s1 = await sipky(); a.equal(s1.length, 1, 'odkaz nemá šipku');
       a.equal(await page.evaluate(() => OSapp.V.model.prvky.filter(e => e.t === 'kruh').length), kruhu, 'odkaz pořád kreslí kolečko');
       const mer = await page.$eval('#meritko', x => x.value); await page.selectOption('#meritko', '100'); await jeden(); const s2 = await sipky(); await page.selectOption('#meritko', mer);
