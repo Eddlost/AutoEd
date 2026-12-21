@@ -691,7 +691,11 @@ const zadej = t => {
   const p = navrhy[navrh] && najdiPrikazy(t).some(q => q.n === navrhy[navrh].n) ? navrhy[navrh] : najdiPrikazy(t)[0]; navrhy = []; naseptej(); if (p) p.f(); else hlas(`Příkaz „${t}“ neznám.`);
 };
 const CESKE = '+ěščřžýáíé', ceskaCislice = e => { const m = /^Digit(\d)$/.exec(e.code || ''); return m && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && CESKE.includes(e.key) ? m[1] : null; }; // česká klávesnice: řada číslic bez Shiftu píše +ěščřžýáíé
-const vepis = t => document.execCommand('insertText', false, t); // jako psaní rukou, pole pak ohlásí změnu
+const vepis = t => { // jako psaní rukou, pole pak ohlásí změnu
+  const p = document.activeElement; let psano = false; const h = () => { psano = true; }; p.addEventListener('input', h);
+  try { document.execCommand('insertText', false, t); } catch (e) {} p.removeEventListener('input', h); if (psano || !p.setRangeText) return;
+  // prohlížeč někdy příkaz insertText odmítne a nic neohlásí; znak pak vložíme sami, jinak řádek vypadá jako zaseknutý
+  p.setRangeText(t, p.selectionStart, p.selectionEnd, 'end'); p.dispatchEvent(new InputEvent('input', { bubbles: true, data: t, inputType: 'insertText' })); };
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   if (e.target.closest?.('#lekce') && ['Tab','Enter',' '].includes(e.key)) return;
