@@ -1,7 +1,7 @@
 // Kreslení výkresu: jedna cesta pro obrazovku (canvas) i pro tisk (SVG).
 (function () {
 'use strict';
-const { M, ACI, srafuj, ram } = OS, { abs, max, min, cos, sin, hypot, atan2 } = Math;
+const { M, ACI, srafuj, ram, odsad, pulPasu, HYDRO } = OS, { abs, max, min, cos, sin, hypot, atan2 } = Math;
 
 // ── písmo ──
 const pismo = s => {
@@ -40,15 +40,11 @@ class Svg { // tisk, jednotka = mm na papíře
 }
 Svg.id = 1;
 
-// Vlnovka izolace: celá tloušťka T, rozteč .4 T
-// Rovnoběžná lomená čára ve vzdálenosti d vlevo (d < 0 vpravo), rohy na pokos
-const odsad = (b, uz, d) => { const n = b.length, N = []; for (let i = 0; i < n - (uz ? 0 : 1); i++) { const a = b[i], c = b[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; N.push([-(c[1] - a[1]) / l, (c[0] - a[0]) / l]); } if (!N.length) return b;
-  return b.map((p, i) => { const u = N[uz ? (i + N.length - 1) % N.length : Math.max(0, i - 1)], w = N[uz ? i % N.length : Math.min(N.length - 1, i)], m = [u[0] + w[0], u[1] + w[1]], q = m[0] * u[0] + m[1] * u[1]; return q < .2 ? [p[0] + w[0] * d, p[1] + w[1] * d] : [p[0] + m[0] * d / q, p[1] + m[1] * d / q]; }); };
 // Text vložený v typu čáry (PLYN, HV…): po každé periodě vzoru se napíše podél čáry. Na čáře vedené zprava doleva se otočí, ať není vzhůru nohama. S = jednotek výkresu na jednotku vzoru
 const textyCary = (b, uz, T, S) => { const o = [], per = T.vzor.reduce((a, q) => a + Math.abs(q.d), 0) * S, P = uz ? [...b, b[0]] : b; if (!(per > 0)) return o; let pred = 0; const kde = []; for (const q of T.vzor) { pred += Math.abs(q.d) * S; if (q.text || q.znak && (OS.TVARY || new Map()).has(q.znak)) kde.push([pred, q]); } let zac = 0;
   for (let i = 0; i < P.length - 1 && o.length < 4000; i++) { const a = P[i], c = P[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < 1e-9) continue; const u = [(c[0] - a[0]) / l, (c[1] - a[1]) / l];
     for (const [od, q] of kde) for (let n = Math.ceil((zac - od) / per); od + n * per < zac + l && o.length < 4000; n++) { const x = od + n * per - zac + (q.x || 0) * S, y = (q.y || 0) * S; if (q.znak) { const m = (q.s || 1) * S, co = Math.cos(q.r || 0), si = Math.sin(q.r || 0), P0 = [a[0] + u[0] * x - u[1] * y, a[1] + u[1] * x + u[0] * y]; o.push({ znak: OS.TVARY.get(q.znak).map(c => c.map(([X, Y]) => { const X1 = (X * co - Y * si) * m, Y1 = (X * si + Y * co) * m; return [P0[0] + u[0] * X1 - u[1] * Y1, P0[1] + u[1] * X1 + u[0] * Y1]; })), v: 90 * m }); continue; } const v = (q.s || 1) * S, p = [a[0] + u[0] * x - u[1] * y, a[1] + u[1] * x + u[0] * y], obr = u[0] < -1e-9 || Math.abs(u[0]) <= 1e-9 && u[1] < 0, w = obr ? OS.Vykres.sirka(q.text, v) : 0; o.push(obr ? { t: q.text, p: [p[0] + u[0] * w - u[1] * v, p[1] + u[1] * w + u[0] * v], u: [-u[0], -u[1]], v } : { t: q.text, p, u, v }); } zac += l; } return o; };
-const HYDRO = /^hydroizolace$/i; // typ čáry kreslený třemi čarami: tlustá čárkovaná mezi dvěma tenkými
+// Vlnovka izolace: celá tloušťka T, rozteč .4 T
 const vlna = (b, uz, T) => {
   const v = [], P = T * .4, r = P * .48;
   const bod = (x, y, a, q) => [a[0] + q[0] * x - q[1] * y, a[1] + q[1] * x + q[0] * y];
@@ -77,10 +73,10 @@ const kresli = (v, prvky, pero, m, o) => {
         const w = g.w ? max(nejt, g.w * k) : tl(g.vz.tl), T = v.typy.get(g.vz.typ); let c = '';
         if (T && T.vzor.length) {
           const s = lts * g.mt * k, z = T.vzor.reduce((a, q) => a + abs(q.d), 0) * s;
-          if (T.vzor.some(q => q.tvar === 134)) { const t = (T.vzor.find(q => q.tvar === 134).s || 2.54) * 10 * lts * g.mt; if (t * k > (tisk ? .8 : 3)) { for (const l of vlna(g.b, g.uz, t)) pero.cara(`${b}|${w}|`, l.map(f)); continue; } }
+          if (T.vzor.some(q => q.tvar === 134)) { const t = 2 * pulPasu(T, lts, g.mt); if (t * k > (tisk ? .8 : 3)) { for (const l of vlna(g.b, g.uz, t)) pero.cara(`${b}|${w}|`, l.map(f)); continue; } }
           else if (z > (tisk ? .3 : 3)) { const d = []; for (const q of T.vzor) { const l = abs(q.d) * s; (q.d >= 0) === !(d.length & 1) ? d.push(q.d === 0 ? max(w * .6, .01) : l) : d.length ? d[d.length - 1] += l : d.push(.001, l); } if (d.length & 1) d.push(.001); c = d.map(x => x.toFixed(2)).join(' '); }
         }
-        if (T && HYDRO.test(T.nazev)) { const d = .5 * lts * g.mt, D = abs((T.vzor[0] || { d: 5 }).d) * lts * g.mt, G = abs((T.vzor[1] || { d: -5 }).d) * lts * g.mt; // šířka 1 mm papíru, obdélník a mezera podle vzoru typu čáry
+        if (T && HYDRO.test(T.nazev)) { const d = pulPasu(T, lts, g.mt), D = abs((T.vzor[0] || { d: 5 }).d) * lts * g.mt, G = abs((T.vzor[1] || { d: -5 }).d) * lts * g.mt; // šířka 1 mm papíru, obdélník a mezera podle vzoru typu čáry
           if (d * k > (tisk ? .15 : 1.2) && D > 0) { const t = tl(Math.min(.13, g.vz.tl)), P = g.uz ? [...g.b, g.b[0]] : g.b, hr = []; for (const z of [d, -d]) pero.cara(`${b}|${t}|`, odsad(g.b, g.uz, z).map(f), g.uz);
             let poz = 0, kus = null; const konec = () => { if (kus && kus.length > 1) hr.push([...odsad(kus, false, d), ...odsad(kus, false, -d).reverse()].map(f)); kus = null; }; // jeden obdélník = jedna plocha, i když jde přes roh nebo po oblouku
             for (let i = 0; i < P.length - 1 && hr.length < 20000; i++) { const a = P[i], c = P[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < 1e-9) continue; const u = [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; let x = 0; while (x < l - 1e-9) { const m = poz % (D + G), plny = m < D - 1e-9, krok = Math.min(l - x, (plny ? D : D + G) - m); if (plny) { if (!kus) kus = [[a[0] + u[0] * x, a[1] + u[1] * x]]; kus.push([a[0] + u[0] * (x + krok), a[1] + u[1] * (x + krok)]); if (m + krok >= D - 1e-9) konec(); } else konec(); x += krok; poz += krok; } } konec();
