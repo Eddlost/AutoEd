@@ -68,6 +68,11 @@ const M = {
 };
 
 // ── šrafy: řady rovnoběžek [úhel°, x, y, dx, dy, [čárky]] v milimetrech na papíře, dx podél čáry ──
+// Oblázky: uzavřené mnohoúhelníky na čtvercové síti N × N polí o straně u (mm na papíře), opakují se po dlaždicích. Každá hrana je jedna řada čárek,
+// proto vzor drží tvar v každém měřítku a kameny se nerozpadnou. Vrcholy jsou celá čísla, směr hrany je tedy soudělný s dlaždicí.
+const oblazky = (u, N, kameny) => kameny.flatMap(k => k.map((A, i) => { const B = k[(i + 1) % k.length]; let a = B[0] - A[0], b = B[1] - A[1], g = 1; for (let d = max(abs(a), abs(b)); d > 1; d--) if (a % d === 0 && b % d === 0) { g = d; break; } a /= g; b /= g;
+  const h = hypot(a, b); let p = 0, q = 0; hledej: for (p = -9; p <= 9; p++) for (q = -9; q <= 9; q++) if (a * q - b * p === 1) break hledej; // sousední řada: nejbližší bod mříže vedle přímky
+  return [atan2(b, a) * 180 / PI, A[0] * u, A[1] * u, N * u * (a * p + b * q) / h, N * u / h, [g * h * u, -(N - g) * h * u]]; }));
 const K = 45, VZORY = {
   'Plná výplň': null,
   'Železobeton': [[K, 0, 0, 0, 2.5, []], [K, 1, 0, 0, 2.5, []], [K, 2.3, 0, 1.2, 2.5, [1.6, -.9, 0, -.9]]],
@@ -77,7 +82,7 @@ const K = 45, VZORY = {
   'Izolace tuhá': [[60, 0, 0, 0, 1.8, []], [120, 0, 0, 0, 1.8, []]],
   'Zemina původní': [[K, 0, 0, 0, 6, []], [K, 1.1, 0, 0, 6, []], [K, 2.2, 0, 0, 6, []]],
   'Násyp': [[K, 0, 0, 3, 3, [3, -3]], [135, 0, 0, 3, 3, [3, -3]]],
-  'Štěrk': [[20, 0, 0, 1.7, 1.9, [1.1, -2.1]], [80, 1, .4, 1.1, 2.1, [.9, -2.3]], [140, .4, 1.2, 1.3, 2.3, [1, -1.9]]],
+  'Štěrk': oblazky(.7, 12, [[[1, 1], [3, 0], [5, 1], [6, 3], [4, 4], [2, 4], [1, 3]], [[7, 1], [9, 0], [11, 2], [10, 4], [8, 4], [7, 3]], [[1, 6], [3, 5], [6, 6], [6, 8], [4, 9], [2, 8]], [[8, 6], [10, 5], [11, 6], [11, 8], [10, 9], [8, 8]], [[5, 10], [7, 10], [7, 11], [6, 12], [5, 11]], [[10, 10], [12, 10], [13, 11], [12, 12], [10, 11]]]),
   'Dřevo': [[0, 0, 0, 0, 1, []], [0, 0, .4, 2, 3, [5, -2]]],
   'Dlažba': [[0, 0, 0, 0, 2.5, []], [90, 0, 0, 0, 2.5, []]],
   'Tráva': [[90, 0, 0, 2.7, 2.1, [.9, -5]], [65, .3, 0, 2.7, 2.6, [.7, -5.4]], [115, -.3, 0, 2.7, 2.6, [.7, -5.4]]],
