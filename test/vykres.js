@@ -348,4 +348,8 @@ t('vlnovka izolace dá obrys pásu pro šrafu a vzor EPS je včelí plástev', (
   const r = OS.VZORY.EPS; a.equal(r.length, 3); a.deepEqual(r.map(q => q[0]).sort((x, y) => x - y), [0, 60, 120]); for (const q of r) { a.equal(q[3], 3); a(Math.abs(q[4] - Math.sqrt(3)) < 1e-9, 'rozteč řad musí být přesná, jinak se plástev daleko od počátku rozpadne'); a.deepEqual(q[5], [2, -4]); } // strana šestiúhelníku 2 mm
   const u = OS.srafuj([[[173000, 100600], [173200, 100600], [173200, 100800], [173000, 100800]]], OS.radyVzoru('EPS', 10)), kon = u.flatMap(q => [q[0], q[1]]).filter(p => p[0] > 173050 && p[0] < 173150 && p[1] > 100650 && p[1] < 100750); a(kon.length > 20); for (const p of kon) a(kon.filter(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .01).length === 3, 'v každém vrcholu plástve se mají sejít tři čáry');
 });
+t('šrafa Štěrk jsou uzavřené oblázky: každý konec čárky navazuje na další, i daleko od počátku a v jiném měřítku', () => {
+  for (const k of [1, 10, 50]) { const u = OS.srafuj([[[173000, 100600], [173000 + 40 * k, 100600], [173000 + 40 * k, 100600 + 40 * k], [173000, 100600 + 40 * k]]], OS.radyVzoru('Štěrk', k)), kon = u.flatMap(q => [q[0], q[1]]).filter(p => p[0] > 173000 + 10 * k && p[0] < 173000 + 30 * k && p[1] > 100600 + 10 * k && p[1] < 100600 + 30 * k);
+    a(kon.length > 100, 'málo čárek'); for (const p of kon) a.equal(kon.filter(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .001 * k).length, 2, 'v rohu kamene se mají sejít právě dvě čárky'); }
+});
 console.log(`\n${n} testů v pořádku`);
