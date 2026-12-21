@@ -1,6 +1,7 @@
-// DWG: čtení binárního výkresu (AC1018 = 2004, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018) a převod na text DXF, který přečte OS.cti.
+// DWG: čtení binárního výkresu (AC1015 = 2000, AC1018 = 2004, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018) a převod na text DXF, který přečte OS.cti.
 // Logika čtení vychází z knihovny ACadSharp (licence MIT, autor DomCR, github.com/DomCR/ACadSharp) a z veřejné specifikace ODA „Open Design Specification for .dwg“.
-// Stavba souboru: zašifrovaná hlavička → mapa stránek → mapa sekcí → sekce stlačené LZ77. Objekty jsou proud bitů; od verze 2007 mají texty a odkazy vlastní proudy na konci objektu.
+// Formát 2000 má jednodušší stavbu: tabulka sekcí hned za hlavičkou, nic není stlačené a entity bloku tvoří řetěz (první, poslední, další).
+// Stavba souboru od 2004: zašifrovaná hlavička → mapa stránek → mapa sekcí → sekce stlačené LZ77. Objekty jsou proud bitů; od verze 2007 mají texty a odkazy vlastní proudy na konci objektu.
 (function (root) {
 'use strict';
 const OS = typeof module !== 'undefined' ? require('./jadro.js') : root.OS;
@@ -59,8 +60,15 @@ const kontejner = b => {
   };
 };
 
+// Formát 2000: počet sekcí na 0x15, pak záznamy po 9 bajtech (číslo, začátek, délka). Objekty mají adresy v celém souboru.
+const kontejner2000 = b => {
+  const n = le32(b, 0x15), JM = ['AcDb:Header', 'AcDb:Classes', 'AcDb:Handles'], sekce = {}; if (!(n >= 3 && n <= 16) || 0x19 + n * 9 > b.length) throw new Error('tabulka sekcí nesedí');
+  for (let k = 0; k < n; k++) { const i = 0x19 + k * 9, od = le32(b, i + 1), vel = le32(b, i + 5); if (!JM[b[i]]) continue; if (!(od > 0) || od + vel > b.length) throw new Error('sekce leží mimo soubor'); sekce[JM[b[i]]] = b.subarray(od, od + vel); }
+  return jm => jm === 'AcDb:AcDbObjects' ? b : sekce[jm] || null;
+};
+
 // ── čtení bitů: B = data, P = místo v proudu objektu, T = místo v proudu textů, HP = místo v proudu odkazů (vše v bitech) ──
-let B, P, T, HP, KON, P0, V, r2007, r2010, r2013, r2018, dek, out;
+let B, P, T, HP, KON, P0, V, r2004, r2007, r2010, r2013, r2018, dek, out;
 const f64 = new Float64Array(1), u8 = new Uint8Array(f64.buffer);
 const bit = () => { const v = (B[P >> 3] >> (7 - (P & 7))) & 1; P++; return v; };
 const bb = () => { const i = P >> 3, s = P & 7; P += 2; return (((B[i] << 8) | B[i + 1]) >> (14 - s)) & 3; };
@@ -93,7 +101,7 @@ const proudTextu = konec => { // poslední bit před odkazy říká, jestli obje
 let cBarva, cRgb; const cmc = () => { const i = bs(); if (V < 1018) { cBarva = i; cRgb = -1; return; } const rgb = bl() >>> 0, f = rc(), m = rgb >>> 24; cRgb = -1; cBarva = m === 0xC3 ? rgb & 255 : m === 0xC2 ? (cRgb = rgb & 0xFFFFFF, 7) : m === 0xC1 ? 0 : m === 0xC0 ? 256 : i; if (f & 1) tv(); if (f & 2) tv(); };
 
 // ── společná data objektu ──
-let cH, cVl, cXd, cHl, cLtF, cLt, cLts, cInv, cLw, cEed, cRezim;
+let cH, cVl, cXd, cHl, cLtF, cLt, cLts, cInv, cLw, cEed, cRezim, cDalsi;
 const otevri = off => { // → číslo typu; nastaví proudy
   let i = off, vel = 0, sh = 0; for (;;) { const a = B[i], b = B[i + 1]; i += 2; vel |= (a | (b & 0x7F) << 8) << sh; sh += 15; if (!(b & 0x80)) break; }
   if (!(vel > 0) || i + vel > B.length) throw new Error('objekt přetéká');
@@ -102,9 +110,10 @@ const otevri = off => { // → číslo typu; nastaví proudy
 };
 const eed = () => { cEed = null; let n = bs(); while (n) { const a = oh(); if (n < 0 || n * 8 > KON - P) throw new Error('rozšířená data přetékají'); (cEed || (cEed = [])).push(a, P, P + n * 8); P += n * 8; n = bs(); } };
 const zaklad = () => { if (!r2010) HP = P0 + (rl() >>> 0); cH = oh(); eed(); };
-const reaktory = () => { let n = kolik(bl()); while (n-- > 0) hr(); cXd = bit() ? 0 : hr(); if (r2013) bit(); };
+const reaktory = () => { let n = kolik(bl()); while (n-- > 0) hr(); cXd = r2004 && bit() ? 0 : hr(); if (r2013) bit(); };
 const rezim = () => { // část společných dat entity od režimu dál (vícenásobný atribut ji má dvakrát)
   cRezim = bb(); cVl = cRezim === 0 ? hr(cH) : 0; reaktory();
+  cDalsi = 0; if (!r2004) { if (bit()) cDalsi = cH + 1; else { hr(cH); cDalsi = hr(cH); } } // formát 2000: další entita v řetězu bloku
   const c = bs(); cRgb = -1; cBarva = c & 0xFFF; if (c & 0x4000) { cBarva = 0; hr(); } else if (c & 0x8000) { const rgb = bl() >>> 0; if (rgb >>> 24 === 0xC3) cBarva = rgb & 255; else cRgb = rgb & 0xFFFFFF; } if (c & 0x2000) bl();
   cLts = bd(); cHl = hr(); cLtF = bb(); cLt = cLtF === 3 ? hr() : 0;
   if (r2007) { if (bb() === 3) hr(); rc(); } if (bb() === 3) hr(); if (r2010) { if (bit()) hr(); if (bit()) hr(); if (bit()) hr(); }
@@ -117,9 +126,9 @@ const zavisly = () => { if (r2007) return bs() & 0x100 ? 16 : 0; bit(); bs(); re
 // ── převod ──
 const preved = (buf, volby) => {
   const b = buf, jm = String.fromCharCode(...b.subarray(0, 6));
-  V = +jm.slice(2); r2007 = V >= 1021; r2010 = V >= 1024; r2013 = V >= 1027; r2018 = V >= 1032;
+  V = +jm.slice(2); r2004 = V >= 1018; r2007 = V >= 1021; r2010 = V >= 1024; r2013 = V >= 1027; r2018 = V >= 1032;
   const cp = STRANKY[b[0x13] | b[0x14] << 8] || 1252; dek = null; if (!r2007) { try { dek = new TextDecoder('windows-' + cp); } catch (e) { dek = new TextDecoder('latin1'); } }
-  const sekce = kontejner(b), dHlav = sekce('AcDb:Header'), dTridy = sekce('AcDb:Classes'), dMapa = sekce('AcDb:Handles'), dObj = sekce('AcDb:AcDbObjects');
+  const sekce = r2004 ? kontejner(b) : kontejner2000(b), dHlav = sekce('AcDb:Header'), dTridy = sekce('AcDb:Classes'), dMapa = sekce('AcDb:Handles'), dObj = sekce('AcDb:AcDbObjects');
   if (!dMapa || !dObj) throw new Error('chybí sekce s objekty');
   const preskoceno = {}, objekty = {}; let chyby = 0;
 
@@ -127,8 +136,8 @@ const preved = (buf, volby) => {
   const tridy = new Map();
   if (dTridy) try {
     B = dTridy; P = 128; KON = B.length * 8; const vel = rl(); let konec = (20 + vel) * 8; if (V >= 1032 || (r2010 && b[0x0B] > 3)) rl();
-    if (r2007) { const p0 = P, bity = rl(); konec = proudTextu(p0 + bity - 1); if (konec < 0) konec = p0 + bity - 1; bl(); bit(); } else { bs(); rc(); rc(); bit(); }
-    while (P < konec - 8) { const c = bs(), pr = bs(), app = tv(), cpp = tv(), dxf = tv(), zom = bit(), id = bs(), n = bl(); bl(); bl(); bl(); bl(); if (c < 500 || !dxf) break; tridy.set(c, { c, pr, app, cpp, dxf, zom, ent: id === 0x1F2, n }); }
+    if (r2007) { const p0 = P, bity = rl(); konec = proudTextu(p0 + bity - 1); if (konec < 0) konec = p0 + bity - 1; bl(); bit(); } else if (r2004) { bs(); rc(); rc(); bit(); }
+    while (P < konec - 8) { const c = bs(), pr = bs(), app = tv(), cpp = tv(), dxf = tv(), zom = bit(), id = bs(), n = r2004 ? bl() : 0; if (r2004) { bl(); bl(); bl(); bl(); } if (c < 500 || !dxf) break; tridy.set(c, { c, pr, app, cpp, dxf, zom, ent: id === 0x1F2, n }); }
   } catch (e) { /* bez tříd se obejdeme, neznámé typy se přeskočí */ }
 
   // mapa objektů: handle → místo v sekci objektů
@@ -150,7 +159,7 @@ const preved = (buf, volby) => {
     const jdi = s => { for (const q of s.split(' ')) { if (!q) continue; const [a, kam] = q.split(':'), [typ, n] = a.split('*'); for (let k = 0; k < (+n || 1); k++) { let x;
       switch (typ) { case 'B': x = bit(); break; case 'BS': x = bs(); break; case 'BL': x = bl(); break; case 'BLL': x = bll(); break; case 'BD': x = bd(); break; case 'TV': x = tv(); break; case '3BD': b3(); break; case '2RD': rd(); rd(); break; case 'CMC': cmc(); break; case 'MH': x = oh(); break; case 'H': x = r2007 ? hr() : oh(); break; }
       if (kam) hl[kam] = x; } } };
-    jdi((r2013 ? 'BLL ' : '') + 'BD*4 TV*4 BL*2 B*7 B:psltscale B*13 BS*8 BL*3 BS*19 BD:ltscale BD*20 TV BL*11 CMC MH:seed H*3 ' + (r2007 ? 'H ' : '') + 'H*2 BD 3BD*3 2RD*2 BD 3BD*3 H H BS H 3BD*6 3BD*3 2RD*2 BD 3BD*3 H H BS H 3BD*6 TV*2 BD*9 ' + (r2007 ? 'BD*2 BS CMC ' : '') + 'B*6 BS*3 ' + (r2007 ? 'BS ' : '') + 'BD*9 B BS B*4 CMC*3 BS*11 B*2 BS*4 B BS ' + (r2007 ? 'B ' : '') + (r2010 ? 'B BD TV BD TV ' : '') + 'H*5 ' + (r2007 ? 'H*3 ' : '') + 'BS*2 H*9 H*2 H:koren BS*2 TV*2 H*3 H*2 ' + (r2007 ? 'H ' : '') + (r2013 ? 'H ' : '') + 'BL BS:insunits');
+    jdi((r2013 ? 'BLL ' : '') + 'BD*4 TV*4 BL*2 ' + (r2004 ? '' : 'MH ') + 'B*7 B:psltscale ' + (r2004 ? 'B*13 BS*8 BL*3' : 'B*12 BS*8') + ' BS*19 BD:ltscale BD*20 TV ' + (r2004 ? 'BL*11' : 'BL*8') + ' CMC MH:seed H*3 ' + (r2007 ? 'H ' : '') + 'H*2 BD 3BD*3 2RD*2 BD 3BD*3 H H BS H 3BD*6 3BD*3 2RD*2 BD 3BD*3 H H BS H 3BD*6 TV*2 BD*9 ' + (r2007 ? 'BD*2 BS CMC ' : '') + 'B*6 BS*3 ' + (r2007 ? 'BS ' : '') + 'BD*9 B BS B*4 CMC*3 BS*11 B*2 BS*4 B BS ' + (r2007 ? 'B ' : '') + (r2010 ? 'B BD TV BD TV ' : '') + 'H*5 ' + (r2007 ? 'H*3 ' : '') + 'BS*2 H*9 H*2 H:koren BS*2 TV*2 H*3 ' + (r2004 ? 'H*2 ' : '') + (r2007 ? 'H ' : '') + (r2013 ? 'H ' : '') + 'BL BS:insunits');
     if (!(hl.ltscale > 0 && hl.ltscale < 1e9)) hl.ltscale = 1; if (!(hl.insunits >= 0 && hl.insunits <= 24)) hl.insunits = 4; if (!(hl.seed > 0) || mensi(hl.seed)) hl.seed = dalsi;
   } catch (e) { hl.ltscale = hl.ltscale > 0 ? hl.ltscale : 1; hl.insunits = 4; hl.seed = dalsi; }
 
@@ -165,8 +174,8 @@ const preved = (buf, volby) => {
     60: () => { ridici.pohled = tabulka(); }, 62: () => { ridici.ucs = tabulka(); }, 64: () => { ridici.vport = tabulka(); }, 66: () => { ridici.app = tabulka(); }, 68: () => { ridici.kota = tabulka(); },
     49: () => { // záznam bloku
       objekt(); const z = { h: cH, xd: cXd, eed: cEed, nazev: tv(), f: zavisly() }; if (bit()) z.f |= 1; if (bit()) z.f |= 2; if (bit()) z.f |= 4; if (bit()) z.f |= 8; bit();
-      const n = z.f & 12 ? 0 : kolik(bl()); b3(); z.baze = [X, Y, Z]; z.cesta = tv(); let vlozeni = 0; while (rc()) { vlozeni++; if (P > KON) throw new Error('záznam bloku přetéká'); } tv(); const nahled = kolik(bl() * 8); P += nahled;
-      if (r2007) { z.jed = bs(); z.rozl = bit(); z.mer = rc(); } hr(); z.zac = hr(); z.prvky = []; for (let k = 0; k < n; k++) z.prvky.push(hr()); z.kon = hr(); for (let k = 0; k < vlozeni; k++) hr(); z.list = hr(); zaznamy.set(cH, z);
+      const n = z.f & 12 || !r2004 ? 0 : kolik(bl()); b3(); z.baze = [X, Y, Z]; z.cesta = tv(); let vlozeni = 0; while (rc()) { vlozeni++; if (P > KON) throw new Error('záznam bloku přetéká'); } tv(); const nahled = kolik(bl() * 8); P += nahled;
+      if (r2007) { z.jed = bs(); z.rozl = bit(); z.mer = rc(); } hr(); z.zac = hr(); z.prvky = []; if (!r2004 && !(z.f & 12)) { z.prvni = hr(); z.posl = hr(); } for (let k = 0; k < n; k++) z.prvky.push(hr()); z.kon = hr(); for (let k = 0; k < vlozeni; k++) hr(); z.list = hr(); zaznamy.set(cH, z);
     },
     51: () => { // hladina
       objekt(); const l = { h: cH, eed: cEed, nazev: tv(), f: zavisly() }, v = bs(); if (v & 1) l.f |= 1; l.vyp = !!(v & 2); if (v & 4) l.f |= 2; if (v & 8) l.f |= 4; l.tisk = v & 16 ? 1 : 0; l.tl = TL[(v & 0x3E0) >> 5]; if (l.tl === undefined) l.tl = -3;
@@ -194,8 +203,8 @@ const preved = (buf, volby) => {
     80: () => { objekt(); drzaky.set(cH, cVl); },
     82: () => { // list (rozvržení) včetně nastavení tisku
       objekt(); const l = { h: cH, vl: cVl, t: [tv(), tv()], f: bs(), okr: [bd(), bd(), bd(), bd()], w: bd(), hh: bd() }; l.t.push(tv()); l.poc = [bd(), bd()]; l.jed = bs(); l.rot = bs(); l.druh = bs(); l.okno = [bd(), bd(), bd(), bd()]; if (V < 1018) l.t.push(tv()); l.mer = [bd(), bd()]; l.tabulka = tv(); l.fit = bs(); l.std = bd(); l.obr = [bd(), bd()];
-      l.stin = [bs(), bs(), bs()]; hr(); if (r2007) hr();
-      l.nazev = tv(); l.poradi = bl(); l.lf = bs(); b3(); l.ucs = [X, Y, Z]; l.lim = [rd(), rd(), rd(), rd()]; b3(); l.ins = [X, Y, Z]; b3(); l.osaX = [X, Y, Z]; b3(); l.osaY = [X, Y, Z]; l.el = bd(); l.orto = bs(); b3(); l.min = [X, Y, Z]; b3(); l.max = [X, Y, Z]; const n = kolik(bl());
+      l.stin = r2004 ? [bs(), bs(), bs()] : [0, 0, 0]; if (r2004) hr(); if (r2007) hr();
+      l.nazev = tv(); l.poradi = bl(); l.lf = bs(); b3(); l.ucs = [X, Y, Z]; l.lim = [rd(), rd(), rd(), rd()]; b3(); l.ins = [X, Y, Z]; b3(); l.osaX = [X, Y, Z]; b3(); l.osaY = [X, Y, Z]; l.el = bd(); l.orto = bs(); b3(); l.min = [X, Y, Z]; b3(); l.max = [X, Y, Z]; const n = r2004 ? kolik(bl()) : 0;
       l.blok = hr(); l.vyrez = hr(); hr(); hr(); l.vyrezy = []; for (let k = 0; k < n; k++) l.vyrezy.push(hr()); listy.push(l);
     },
   };
@@ -203,13 +212,16 @@ const preved = (buf, volby) => {
     ACDBDICTIONARYWDFLT: () => { const s = slovnik(); s.vychozi = hr(); slovniky.set(s.h, s); },
     SORTENTSTABLE: () => { objekt(); const s = { h: cH, vl: cVl, blok: hr(), p: [] }, n = kolik(bl()); for (let k = 0; k < n; k++) { const a = oh(); s.p.push(hr(), a); } poradi.push(s); },
   };
+  // formát 2000: entity bloku nejsou vyjmenované, jdou za sebou od první k poslední
+  const retez = (prvni, posl) => { const p = [], byl = new Set(); let h = prvni; while (h && !byl.has(h) && mapa.has(h)) { byl.add(h); try { otevri(mapa.get(h)); entita(); } catch (e) { break; } p.push(h); if (h === posl) break; h = cDalsi; } return p; };
   for (const [h, off] of mapa) {
     let typ; try { typ = otevri(off); } catch (e) { chyby++; continue; }
-    const f = A[typ] || (typ >= 500 && tridy.has(typ) && T2[tridy.get(typ).dxf]);
+    const f = A[typ] || (typ >= 500 && tridy.has(typ) && (T2[tridy.get(typ).dxf] || (!r2004 && tridy.get(typ).dxf === 'LAYOUT' && A[82]))); // ve formátu 2000 je list třída, ne pevné číslo typu
     if (f) { try { f(); } catch (e) { chyby++; } continue; }
     if (ENTITA.has(typ) || (typ >= 500 && tridy.has(typ) && tridy.get(typ).ent)) continue; // entity až ve 2. průchodu
     const n = JMENA[typ] || (tridy.has(typ) ? tridy.get(typ).dxf : 'TYP_' + typ); objekty[n] = (objekty[n] || 0) + 1;
   }
+  if (!r2004) for (const z of zaznamy.values()) if (z.prvni) z.prvky = retez(z.prvni, z.posl);
   if (!zaznamy.size) throw new Error('ve výkresu nejsou žádné bloky');
   // Bezejmenné bloky (*D, *U, *T…) a listy mají v souboru jméno bez čísla. Číslo je pořadí v tabulce bloků, stejně je číslují CAD programy.
   if (ridici.blok) { const r = ridici.blok.p, n = r.length - 2, aktivni = r[n + 1]; for (let k = 0; k < n; k++) { const z = zaznamy.get(r[k]); if (!z) continue; if (/^\*paper_space$/i.test(z.nazev) ? z.h !== aktivni : /^\*[^\d]*$/.test(z.nazev) && !/^\*model_space$/i.test(z.nazev)) z.nazev += k; } }
@@ -271,10 +283,10 @@ const preved = (buf, volby) => {
   };
   const vlozeni = (vl, pap, pole) => {
     hlava('INSERT', vl, pap); const h = cH, x = cEed; b3(); const px = X, py = Y, pz = Z; let sx = 1, sy = 1, sz = 1; switch (bb()) { case 0: sx = rd(); sy = dd(sx); sz = dd(sx); break; case 1: sy = dd(1); sz = dd(1); break; case 2: sx = sy = sz = rd(); break; }
-    const rot = bd(); b3(); const nx = X, ny = Y, nz = Z, at = bit(), n = at ? kolik(bl()) : 0; let m = null; if (pole) m = [bs(), bs(), bd(), bd()];
-    const bl0 = hr(), d = []; if (at) { for (let k = 0; k < n; k++) d.push(hr()); d.push(hr()); }
+    const rot = bd(); b3(); const nx = X, ny = Y, nz = Z, at = bit(), n = at && r2004 ? kolik(bl()) : 0; let m = null; if (pole) m = [bs(), bs(), bd(), bd()];
+    const bl0 = hr(), d = []; let a0 = 0, a1 = 0; if (at) { if (!r2004) { a0 = hr(); a1 = hr(); } for (let k = 0; k < n; k++) d.push(hr()); d.push(hr()); }
     o.push('100', 'AcDbBlockReference'); if (at) o.push('66', 1); o.push('2', jmBl.get(bl0) || '', '10', px, '20', py, '30', pz); if (sx !== 1) o.push('41', sx); if (sy !== 1) o.push('42', sy); if (sz !== 1) o.push('43', sz); if (rot) o.push('50', rot * ST);
-    if (m) o.push('70', m[0], '71', m[1], '44', m[2], '45', m[3]); X = nx; Y = ny; Z = nz; ex(); xdata(x); deti(d, hx(h), pap);
+    if (m) o.push('70', m[0], '71', m[1], '44', m[2], '45', m[3]); X = nx; Y = ny; Z = nz; ex(); xdata(x); if (a0) d.unshift(...retez(a0, a1)); deti(d, hx(h), pap);
   };
   const krivka = (vl, pap, druh) => { // POLYLINE a její vrcholy
     hlava('POLYLINE', vl, pap); const h = cH, x = cEed, d = [];
@@ -282,7 +294,7 @@ const preved = (buf, volby) => {
     else if (druh === 3) { const a = rc(), u = rc() & 1; o.push('100', 'AcDb3dPolyline', '66', 1, '10', 0, '20', 0, '30', 0, '70', 8 | u | (a & 3 ? 4 : 0)); if (a & 3) o.push('75', a & 1 ? 5 : 6); }
     else if (druh === 4) { const f = bs(), kr = bs(), m = bs(), n = bs(), md = bs(), nd = bs(); o.push('100', 'AcDbPolygonMesh', '66', 1, '10', 0, '20', 0, '30', 0, '70', f | 16, '71', m, '72', n, '73', md, '74', nd); if (kr) o.push('75', kr); }
     else { const nv = bs(), nf = bs(); o.push('100', 'AcDbPolyFaceMesh', '66', 1, '10', 0, '20', 0, '30', 0, '70', 64, '71', nv, '72', nf); }
-    const n = kolik(bl()); for (let k = 0; k < n; k++) d.push(hr()); d.push(hr()); xdata(x); deti(d, hx(h), pap);
+    const n = r2004 ? kolik(bl()) : 0; let v0 = 0, v1 = 0; if (!r2004) { v0 = hr(); v1 = hr(); } for (let k = 0; k < n; k++) d.push(hr()); d.push(hr()); xdata(x); if (v0) d.unshift(...retez(v0, v1)); deti(d, hx(h), pap);
   };
   const kota = (vl, pap, druh) => {
     hlava('DIMENSION', vl, pap); if (r2010) rc(); b3(); const nx = X, ny = Y, nz = Z, tx = rd(), ty = rd(), el = bd(), f = rc(), s = tv(), trot = bd(), hdir = bd(); b3(); bd(); const pr = bs(), rs1 = bs(), rf = bd(), mira = bd(); if (r2007) { bit(); bit(); bit(); } rd(); rd();
@@ -325,7 +337,7 @@ const preved = (buf, volby) => {
     31: (vl, pap) => teleso('SOLID', vl, pap), 32: (vl, pap) => teleso('TRACE', vl, pap),
     34: (vl, pap) => { // výřez
       hlava('VIEWPORT', vl, pap); b3(); const s = [X, Y, Z], w = bd(), h = bd(); b3(); const cil = [X, Y, Z]; b3(); const smer = [X, Y, Z], zkrut = bd(), vm = bd(), cocka = bd(), pred = bd(), zad = bd(), su = bd(), stred = [rd(), rd()], sb = [rd(), rd()], sr = [rd(), rd()], mr = [rd(), rd()], kruh = bs(); if (r2007) bs();
-      const nz = kolik(bl()), stav = bl(), tab = tv(), rend = rc(), ikona = bit(), ucsV = bit(); b3(); const uo = [X, Y, Z]; b3(); const ux = [X, Y, Z]; b3(); const uy = [X, Y, Z], uel = bd(), orto = bs(); bs(); const zm = []; for (let k = 0; k < nz; k++) zm.push(hr());
+      const nz = kolik(bl()), stav = bl(), tab = tv(), rend = rc(), ikona = bit(), ucsV = bit(); b3(); const uo = [X, Y, Z]; b3(); const ux = [X, Y, Z]; b3(); const uy = [X, Y, Z], uel = bd(), orto = bs(); if (r2004) bs(); const zm = []; for (let k = 0; k < nz; k++) zm.push(hr());
       o.push('100', 'AcDbViewport', '10', s[0], '20', s[1], '30', s[2], '40', w, '41', h, '68', cisloVyrezu.get(cH) || 0, '69', cisloVyrezu.get(cH) || 0, '12', stred[0], '22', stred[1], '13', sb[0], '23', sb[1], '14', sr[0], '24', sr[1], '15', mr[0], '25', mr[1], '16', smer[0], '26', smer[1], '36', smer[2], '17', cil[0], '27', cil[1], '37', cil[2], '42', cocka, '43', pred, '44', zad, '45', vm, '50', su * ST, '51', zkrut * ST, '72', kruh);
       for (const z of zm) if (z) o.push('331', hx(z)); o.push('90', stav, '1', tab, '281', rend, '71', ucsV, '74', ikona, '110', uo[0], '120', uo[1], '130', uo[2], '111', ux[0], '121', ux[1], '131', ux[2], '112', uy[0], '122', uy[1], '132', uy[2], '79', orto, '146', uel); xdata(cEed);
     },
@@ -444,14 +456,17 @@ const preved = (buf, volby) => {
   return volby && volby.info ? { dxf, verze: jm, preskoceno, objekty, chyby } : dxf;
 };
 
+// Hláška pro formát, který neumím: řekne rok formátu a přesný postup, jak soubor uložit jinak.
+const jakUlozit = jm => { const rok = VERZE[jm];
+  return 'Tenhle výkres je ve formátu DWG ' + (rok ? rok + ' (' + jm + ')' : jm + ' (neznámá verze)') + '. Ten AutoEd neumí otevřít. Otevři ho ve svém CADu, zvol Uložit jako, vyber formát „DWG 2018“ a ten soubor otevři tady. Jde i DXF. AutoEd čte DWG 2000, 2004, 2010, 2013 a 2018.'; };
+
 // Vstup: ArrayBuffer nebo Uint8Array s celým souborem DWG. Výstup: text DXF; s volbou { info: true } objekt { dxf, verze, preskoceno, objekty, chyby }.
 const dwgNaDxf = (buf, volby) => {
   if (!buf || (buf.byteLength === undefined && buf.length === undefined)) throw new Error('Soubor DWG se nepodařilo načíst.');
   const b = buf instanceof Uint8Array ? buf : ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf), jm = String.fromCharCode(...b.subarray(0, 6));
   if (!/^(AC\d[\d.]{3}|MC0\.0)/.test(jm)) throw new Error('Tohle není soubor DWG.');
-  const v = +jm.slice(2), nazev = VERZE[jm] ? 'verze ' + VERZE[jm] : 'neznámá verze';
-  if (v === 1021) throw new Error('Tohle DWG je ve formátu 2007 (AC1021). Ten neumím. Ulož ho ve svém CADu ve formátu 2010 nebo novějším, nebo jako DXF.');
-  if (!(v === 1018 || v === 1024 || v === 1027 || v === 1032)) throw new Error('Tohle DWG je ve formátu ' + jm + ' (' + nazev + '). Umím formáty 2004 a 2010 až 2018. Ulož ho ve svém CADu v novějším formátu, nebo jako DXF.');
+  const v = +jm.slice(2);
+  if (!(v === 1015 || v === 1018 || v === 1024 || v === 1027 || v === 1032)) throw new Error(jakUlozit(jm));
   if (b.length < 0x100) throw new Error('Soubor DWG je poškozený: je moc krátký.');
   try { return preved(b, volby); } catch (e) { out = null; B = null; throw new Error('Soubor DWG je poškozený nebo má stavbu, kterou neumím přečíst (' + (e && e.message || e) + ').'); }
 };

@@ -7,9 +7,9 @@ const hazi = (buf, vzor) => { let e = null; try { OS.dwgNaDxf(buf); } catch (x) 
 const hlava = (jm, vel = 4096) => { const b = new Uint8Array(vel); for (let i = 0; i < 6; i++) b[i] = jm.charCodeAt(i); return b; };
 
 t('co není DWG, vyhodí srozumitelnou chybu', () => { hazi(new TextEncoder().encode('  0\nSECTION\n  2\nHEADER\n'), /není soubor DWG/); hazi(new Uint8Array(0), /není soubor DWG/); hazi(null, /nepodařilo načíst/); });
-t('staré a nepodporované verze vyhodí chybu se jménem verze', () => { hazi(hlava('AC1009'), /AC1009.*R11\/R12/); hazi(hlava('AC1015'), /AC1015.*2000/); hazi(hlava('AC1021'), /2007/); });
+t('staré a nepodporované verze vyhodí chybu se jménem verze', () => { hazi(hlava('AC1009'), /R11\/R12 \(AC1009\)/); hazi(hlava('AC1014'), /R14 \(AC1014\)/); hazi(hlava('AC1021'), /DWG 2007 \(AC1021\).*DWG 2018/); hazi(hlava('AC1099'), /AC1099 \(neznámá verze\).*DWG 2018/); });
 t('nesmyslná data vyhodí chybu česky', () => {
-  hazi(hlava('AC1032'), /poškozený/); hazi(hlava('AC1032', 64), /poškozený/);
+  hazi(hlava('AC1032'), /poškozený/); hazi(hlava('AC1032', 64), /poškozený/); hazi(hlava('AC1015'), /poškozený/); // formát 2000 se čte, prázdná hlavička je jen poškozený soubor
   let s = 12345; const b = hlava('AC1032', 200000); for (let i = 6; i < b.length; i++) { s = (s * 1103515245 + 12345) >>> 0; b[i] = s >>> 16; } hazi(b, /poškozený/);
 });
 
