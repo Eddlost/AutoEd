@@ -46,7 +46,7 @@ const tabulka = (sloupce, data, p, k, styl, nadpis) => {
 const tabulkaMistnosti = (v, es, k, styl) => { const d = es.map(e => ({ ...hodnoty(e), m: mistnost(e).w * mistnost(e).h / 1e6 })).sort((a, b) => (a.CISLO || '').localeCompare(b.CISLO || '', 'cs', { numeric: true })); return tabulka([{ n: 'Č.', w: 14 }, { n: 'Místnost', w: 46 }, { n: 'Plocha (m²)', w: 22, zar: 2 }], [...d.map(q => [q.CISLO || '', q.NAZEV || '', OS.cislo(q.m, 2)]), ['', 'Celkem', OS.cislo(d.reduce((s, q) => s + round(q.m * 100) / 100, 0), 2)]], [0, 0], k, styl, 'TABULKA MÍSTNOSTÍ'); };
 
 // ── schody: výstup začíná v počátku a jde ve směru +x. tvar: I přímé, P přímé s podestou, L a U s podestou, S a V do L a do U s kosými stupni místo podesty, K zakřivené ──
-const SCH = /^OS-SCHODY-(\d+)-(\d+)x(\d+)-(\d+)(-R)?(?:-T([PLUKSV])([LP])(\d+))?$/, schody = e => { const m = e && e.t === 'blok' && SCH.exec(e.nazev); return m ? { n: +m[1], b: +m[2], v: +m[3], s: +m[4], rez: !!m[5], tvar: m[6] || 'I', strana: m[7] || 'L', ...(m[6] === 'K' ? { r: +m[8] } : m[6] ? { n1: +m[8] } : {}) } : null; };
+const SCH = /^OS-SCHODY-(\d+)-(\d+)x(\d+(?:\.\d+)?)-(\d+)(-R)?(?:-T([PLUKSV])([LP])(\d+))?$/, schody = e => { const m = e && e.t === 'blok' && SCH.exec(e.nazev); return m ? { n: +m[1], b: +m[2], v: +m[3], s: +m[4], rez: !!m[5], tvar: m[6] || 'I', strana: m[7] || 'L', ...(m[6] === 'K' ? { r: +m[8] } : m[6] ? { n1: +m[8] } : {}) } : null; };
 const KOSY_MIN = 130; // nejmenší šířka kosého stupně na vnitřní straně (mm)
 const KOSE = { S: 2, V: 5 }; // kolik výšek přidají kosé stupně proti podestě: do L tři stupně, do U šest
 const ZRCADLO = 100; // mezera mezi rameny u schodiště do U
@@ -84,11 +84,19 @@ const kresbaSchodu = (o, U) => { // n = počet výšek, b = šířka stupně, v 
 };
 const ODSAZENI = { vnejsi: 1, osa: .5, vnitrni: 0 }; // kolik šířky ramene leží mezi čarou, od které se schodiště měří, a vnitřní hranou
 const zatacka = o => { const nk = KOSE[o.tvar] || 0, n1 = max(nk ? 2 : 1, min(o.n - 1 - nk, round(o.n1 || (o.n - nk) / 2))), x = (ODSAZENI[o.od] ?? 1) * o.s; return { n1, delka: (n1 - 1) * o.b + x, zN1: d => max(1, round((d - x) / o.b) + 1) }; }; // délka 1. ramene po zvolené čáře: od nástupní hrany k rohu zatáčky
-const pocatekSchodu = (v, o, p, u) => { if (!/[LUSVK]/.test(o.tvar || 'I')) return p; const vl = o.strana === 'P', y = (o.od === 'osa' ? .5 : (o.od === 'vnitrni') !== vl ? 1 : 0) * o.s / v.naMm(); return [p[0] + sin(u) * y, p[1] - cos(u) * y]; }; // bod p leží na zvolené čáře: vnější hrana, osa, nebo vnitřní hrana
+const pocatekSchodu = (v, o, p, u) => { if (!/[LUSVK]/.test(o.tvar || 'I')) { const y = (o.od === 'osa' ? .5 : o.od === 'vnitrni' ? 1 : 0) * o.s / v.naMm(); return [p[0] + sin(u) * y, p[1] - cos(u) * y]; } /* přímé: bod na pravé hraně, na ose, nebo na levé hraně */ const vl = o.strana === 'P', y = (o.od === 'osa' ? .5 : (o.od === 'vnitrni') !== vl ? 1 : 0) * o.s / v.naMm(); return [p[0] + sin(u) * y, p[1] - cos(u) * y]; }; // bod p leží na zvolené čáře: vnější hrana, osa, nebo vnitřní hrana
+const STUPEN = 630; // 2h + b = 630 mm (ČSN 73 4130)
+const delkySchodu = o => { const z = zatacka(o), n2 = o.n - z.n1 - (KOSE[o.tvar] || 0); return /[LU]/.test(o.tvar || 'I') ? [z.delka, (n2 - 1) * o.b + z.delka - (z.n1 - 1) * o.b] : [(o.n - 1) * o.b]; }; // délky ramen po referenční čáře
+const navrhSchodu = (o, delky) => { // z konstrukční výšky a délek ramen po referenční čáře: počet výšek, výška a šířka stupně, aby platilo 2h + b = 630
+  const kv = o.kv || o.n * o.v, lom = /[LU]/.test(o.tvar || 'I'), x = lom ? (ODSAZENI[o.od] ?? 1) * o.s : 0; let nej = null;
+  for (let n = max(3, Math.ceil(kv / 190)); n <= max(3, Math.floor(kv / 150)); n++) { /* výška stupně 150 až 190 mm */ const h = kv / n, b = STUPEN - 2 * h; let n1 = n, chyba;
+    if (lom) { const a1 = max(0, delky[0] - x), a2 = max(0, delky[1] - x); n1 = max(2, min(n - 2, round((n - 2) * a1 / (a1 + a2 || 1)) + 1)); /* stupně se rozdělí v poměru délek ramen */ chyba = abs((n1 - 1) * b + x - delky[0]) + abs((n - n1 - 1) * b + x - delky[1]); } else chyba = abs((n - 1) * b - delky[0]);
+    chyba += abs(h - 172) * 5; /* pohodlná výška má přednost před přesnou délkou */ if (!nej || chyba < nej.chyba) nej = { chyba, n, v: round(h * 10) / 10, b: round(b), ...(lom ? { n1 } : {}) }; }
+  if (!nej) return null; delete nej.chyba; return nej; };
 const vytvorSchody = (v, o, p, u, hl, k, styl) => {
   const tvar = o.tvar && o.tvar !== 'I' ? o.tvar : '', n = `OS-SCHODY-${o.n}-${o.b}x${o.v}-${o.s}${o.rez ? '-R' : ''}${tvar ? `-T${tvar}${o.strana === 'P' ? 'P' : 'L'}${tvar === 'K' ? max(100, round(o.r || 800)) : max(KOSE[tvar] ? 2 : 1, min(o.n - 1 - (KOSE[tvar] || 0), round(o.n1 || (o.n - (KOSE[tvar] || 0)) / 2)))}` : ''}`, U = 1 / v.naMm(), K = kresbaSchodu(schody({ t: 'blok', nazev: n }), U);
   if (!v.bloky.has(n)) v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: K.P });
-  const c0 = cos(u), s0 = sin(u), q = [K.popis[0] * U, K.popis[1] * U + 2 * k]; return { t: 'blok', nazev: n, hl, p, sx: 1, sy: 1, uhel: u, at: [{ ...text('POPIS', [p[0] + c0 * q[0] - s0 * q[1], p[1] + s0 * q[0] + c0 * q[1]], 2 * k, `${o.n} × ${o.v} × ${o.b}`, styl), uhel: u }] };
+  const c0 = cos(u), s0 = sin(u), q = [K.popis[0] * U, K.popis[1] * U + 2 * k]; return { t: 'blok', nazev: n, hl, p, sx: 1, sy: 1, uhel: u, at: [{ ...text('POPIS', [p[0] + c0 * q[0] - s0 * q[1], p[1] + s0 * q[0] + c0 * q[1]], 2 * k, `${o.n} × ${String(o.v).replace('.', ',')} × ${o.b}`, styl), uhel: u }] };
 };
 // ── značky z volných prvků (šipka odkazu LE, výšková kóta VK, značka osy) pro jiné měřítko: k = mm papíru ve starém měřítku, f = poměr nového a starého; každá část se zvětší kolem svého bodu ──
 const znackyNaMeritko = (prvky, k, f, ven = () => true) => {
@@ -172,6 +180,6 @@ const podklad = (v, z, nazev, k = 1, papir = 1) => {
   const o = z.rozsah(z.model), s = v.bloky.get(nazev), prvky = z.model.prvky.flatMap(jdi); if (!o || !prvky.length) return null; dej(nazev, s ? s.baze : [o[0], o[1]], prvky); return { o, prvku: prvky.length };
 };
 
-Object.assign(OS, { mistnost, vytvorMistnost, upravMistnost, posunPopis, ramMistnosti, srovnejMistnost, uchopyMistnosti, magnety, prichyt, hodnotyBloku: hodnoty, stenyZMistnosti, tabulka, tabulkaMistnosti, schody, vytvorSchody, znackyNaMeritko, pocatekSchodu, zatacka, KNIHOVNA, plugin, prvkyBloku, cistyBlok, zKnihovny, zarizeni, upravZarizeni, uchopyZarizeni, podklad, pomerCar });
+Object.assign(OS, { mistnost, vytvorMistnost, upravMistnost, posunPopis, ramMistnosti, srovnejMistnost, uchopyMistnosti, magnety, prichyt, hodnotyBloku: hodnoty, stenyZMistnosti, tabulka, tabulkaMistnosti, schody, vytvorSchody, navrhSchodu, delkySchodu, STUPEN, znackyNaMeritko, pocatekSchodu, zatacka, KNIHOVNA, plugin, prvkyBloku, cistyBlok, zKnihovny, zarizeni, upravZarizeni, uchopyZarizeni, podklad, pomerCar });
 if (typeof module !== 'undefined') module.exports = OS;
 })(typeof window !== 'undefined' ? window : globalThis);
