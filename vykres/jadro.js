@@ -223,6 +223,10 @@ class Vykres {
   zahod() { for (const l of this.listy) for (const e of l.prvky) delete e._; for (const b of this.bloky.values()) for (const e of b.prvky) delete e._; }
 
   // ── vzhled ──
+  pasIzolace(e) { // obrys pásu, který kreslí čára tepelné izolace (vlnovka): z něj jde udělat šrafa. Jinak null.
+    const T = this.typy.get(this.vzhled(e).typ), q = T && T.vzor.find(x => x.tvar === 134); if (!q || e.t !== 'cara' || e.uz || e.b.length < 2) return null;
+    const d = (q.s || 2.54) * 5 * this.ltscale * (e.mt || 1), [A, B] = e.b, l = vzd(A, B); if (!(l > EPS) || !(d > EPS)) return null;
+    const n = [-(B[1] - A[1]) / l * d, (B[0] - A[0]) / l * d], L = rovnobezka(e, d, [A[0] + n[0], A[1] + n[1]]), P = rovnobezka(e, d, [A[0] - n[0], A[1] - n[1]]); return L && P ? [...L.b, ...P.b.reverse()] : null; }
   vzhled(e, rodic) { // → {barva, aci, tl, typ}
     const h0 = e.hl === '0' && rodic ? rodic.h : this.hladina(e.hl), h = rodic && e.hl === '0' ? rodic.h : h0;
     let b = e.barva, tl = e.tl, typ = e.typ;
