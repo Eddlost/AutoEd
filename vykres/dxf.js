@@ -177,7 +177,7 @@ const cti0 = text => {
     }
     const L = OS.vzd(v.osaKoty(e).A, v.osaKoty(e).B); if (S && tt[0].s !== v.textKoty(e)[0]) for (let k = 0; k <= 4; k++) { e.dec = k; if (tt[0].s === v.textKoty(e)[0]) break; if (k === 4) delete e.dec; } }
   const un = Z.hlav.$INSUNITS ? cis(Z.hlav.$INSUNITS) : 4; v.jednotka = un === 6 ? 'm' : un === 5 ? 'cm' : 'mm';
-  if (Z.hlav.$DIMSCALE) { const m = cis(Z.hlav.$DIMSCALE); if (m > 0 && m !== 1) v.meritko = m * v.naMm(); } if (Z.hlav.$LTSCALE) v.ltscale = cis(Z.hlav.$LTSCALE) || 1; // měřítko výkresu: $DIMSCALE = jednotek výkresu na 1 mm papíru; výchozí 1 nic neříká if (Z.hlav.$PSLTSCALE) v.psltscale = cis(Z.hlav.$PSLTSCALE);
+  if (Z.hlav.$DIMSCALE) { const m = cis(Z.hlav.$DIMSCALE); if (m > 0 && m !== 1) v.meritko = m * v.naMm(); } if (Z.hlav.$LTSCALE) v.ltscale = cis(Z.hlav.$LTSCALE) || 1; if (Z.hlav.$PSLTSCALE) v.psltscale = cis(Z.hlav.$PSLTSCALE); // měřítko výkresu: $DIMSCALE = jednotek výkresu na 1 mm papíru; výchozí 1 nic neříká
   Z.seed = Z.hlav.$HANDSEED ? parseInt(hod(Z.hlav.$HANDSEED), 16) : 0x10000; { let m = 0; for (let k = 0; k < N - 1; k += 2) { const c = kod(k); if (c === 5 || c === 105) { const x = parseInt(hod(k), 16); if (x > m) m = x; } } if (!(Z.seed > m)) Z.seed = m + 1; } // starý $HANDSEED by dal duplicitní handly
   if (!(Z.seed < 2 ** 50)) Z.seed = 2 ** 50; // 64bitové handly: nad 2^53 by se číslo nezvýšilo a nové prvky by dostaly stejný handle
   
