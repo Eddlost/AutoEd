@@ -347,10 +347,11 @@ const POLE = [['STAVBA', 'Stavba', '', -178, 37.5, 4.5], ['MISTO', 'Místo', '',
 const rozpiska = (v, p, udaje) => {
   if (!v.styly.has('Arial tučný')) v.styly.set('Arial tučný', { nazev: 'Arial tučný', font: 'arialbd.ttf', sirka: 1, tucne: true });
   const st0 = [...v.styly.values()].find(s => s.nazev && /arial\.ttf/i.test(s.font)) || [...v.styly.values()][0], N = 'OS_ROZPISKA', z = { hl: '0', barva: 0, tl: -2 };
-  if (!v.bloky.has(N)) { const c = (a, b, tl) => ({ t: 'cara', b: [a, b], uz: false, ...z, tl }); v.bloky.set(N, { nazev: N, baze: [0, 0], prvky: [
+  const b0 = v.bloky.get(N); // chybí, nebo v ní nic není vidět (obsah smazaný přes Upravit blok): definice se postaví znovu
+  if (!b0 || !b0.prvky.some(q => !q.sablona)) { const c = (a, b, tl) => ({ t: 'cara', b: [a, b], uz: false, ...z, tl }); v.bloky.set(N, { nazev: N, baze: [0, 0], prvky: [
     { t: 'cara', b: [[-180, 0], [0, 0], [0, 50], [-180, 50]], uz: true, ...z, tl: .5 }, c([-180, 12], [0, 12], .3), ...[23, 34].map(y => c([-180, y], [0, y], .15)), c([-60, 0], [-60, 50], .3), c([-30, 12], [-30, 34], .15), c([-120, 12], [-120, 23], .15),
     ...POLE.map(([, n, , x, y, h]) => ({ t: 'text', p: [x, y > 35 ? 46 : y > 24 ? 31.2 : y > 12 ? 20.2 : 9.4], v: 1.5, s: n, uhel: 0, zar: 0, svis: 0, styl: st0.nazev, hl: '0', barva: 8 })),
-    ...POLE.map(([t, n, , x, y, h]) => ({ t: 'text', sablona: true, tag: t, vyzva: n, s: '', p: [x, y], v: h, uhel: 0, zar: 0, svis: 0, styl: h > 4 ? 'Arial tučný' : st0.nazev, ...z }))] }); }
+    ...POLE.map(([t, n, , x, y, h]) => ({ t: 'text', sablona: true, tag: t, vyzva: n, s: '', p: [x, y], v: h, uhel: 0, zar: 0, svis: 0, styl: h > 4 ? 'Arial tučný' : st0.nazev, ...z }))], ...(b0 ? { zm: true, puv: b0.puv || b0.prvky.map(e => e.z).filter(Boolean) } : {}) }); }
   return { t: 'blok', nazev: N, hl: v.hladiny.has('Rozpiska') ? 'Rozpiska' : '0', p, sx: 1, sy: 1, uhel: 0, at: POLE.map(([t, , , x, y, h]) => ({ t: 'text', tag: t, s: udaje[t] || '', p: [p[0] + x, p[1] + y], v: h, uhel: 0, zar: 0, svis: 0, styl: h > 4 ? 'Arial tučný' : st0.nazev, hl: '0', barva: 0, tl: -2 })) };
 };
 // Zapsaný text se zkusí načíst zpět. Když v něm chybí prvky, soubor se neuloží.
