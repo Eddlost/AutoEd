@@ -28,7 +28,7 @@ jobs:
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       # Bez toho Gemini CLI v CI skončí chybou FatalUntrustedWorkspaceError a nenačte nastavení níže.
       # Pracovní složka je prázdná (repozitář se nestahuje), důvěra v ni nic neotevírá.
@@ -194,6 +194,7 @@ jobs:
         id: gemini
         if: steps.zadani.outputs.je == 'ano'
         continue-on-error: true
+        timeout-minutes: 25 # velký PR (zadání kolem 120 kB) trvá přes 10 minut. Limit je kratší než u celé úlohy, aby se po vypršení stihl napsat komentář
         uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0.1.22
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
@@ -221,19 +222,22 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$VYSLEDEK" != "success" ] || [ -z "${ODPOVED//[[:space:]]/}" ]; then
-            echo "::warning title=Gemini review::Gemini neodpověděl (výsledek: $VYSLEDEK), komentář se nepíše"
-            exit 0
+            echo "::warning title=Gemini review::Gemini neodpověděl (výsledek: $VYSLEDEK)"
+            ODPOVED=""
           fi
           # Z odpovědi se vezme jen poslední celý blok <nalezy> a v něm jen řádky s nálezem. Model někdy vypíše i svoje úvahy, ty do PR nepatří.
           ODPOVED=$(python3 - <<'KONEC'
           import os, re
-          bloky = re.findall(r"<nalezy>((?:(?!<nalezy>).)*?)</nalezy>", os.environ["ODPOVED"], re.S)
+          odpoved = os.environ["ODPOVED"]
+          bloky = re.findall(r"<nalezy>((?:(?!<nalezy>).)*?)</nalezy>", odpoved, re.S)
           blok = bloky[-1] if bloky else ""
           nalezy = [r.strip() for r in blok.splitlines() if re.match(r"\s*\d+\. \*\*", r)][:5]
           if nalezy:
               print("\n".join(nalezy))
           elif re.fullmatch(r"\s*Bez nálezů\.?\s*", blok):
               print("Bez nálezů")
+          elif not odpoved.strip():
+              print("Gemini neodpověděl nebo nestihl časový limit. Tenhle commit není zkontrolovaný.")
           else:
               print("Gemini nevrátil výsledek v domluveném tvaru. Tenhle commit není zkontrolovaný.")
           KONEC
