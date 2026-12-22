@@ -46,11 +46,11 @@ const tabulka = (sloupce, data, p, k, styl, nadpis) => {
 const tabulkaMistnosti = (v, es, k, styl) => { const d = es.map(e => ({ ...hodnoty(e), m: mistnost(e).w * mistnost(e).h / 1e6 })).sort((a, b) => (a.CISLO || '').localeCompare(b.CISLO || '', 'cs', { numeric: true })); return tabulka([{ n: 'Č.', w: 14 }, { n: 'Místnost', w: 46 }, { n: 'Plocha (m²)', w: 22, zar: 2 }], [...d.map(q => [q.CISLO || '', q.NAZEV || '', OS.cislo(q.m, 2)]), ['', 'Celkem', OS.cislo(d.reduce((s, q) => s + round(q.m * 100) / 100, 0), 2)]], [0, 0], k, styl, 'TABULKA MÍSTNOSTÍ'); };
 
 // ── schody: výstup začíná v počátku a jde ve směru +x. tvar: I přímé, P přímé s podestou, L a U s podestou, S a V do L a do U s kosými stupni místo podesty, K zakřivené ──
-// název bloku nese všechny rozměry: -R2 = zlom řezu (starší kresba má -R), -J = jalový stupeň u podesty (P půl, C celý; H v horním rameni, D v dolním, O v obou), -K = počet kosých stupňů (starší kresba ho nemá)
-const SCH = /^OS-SCHODY-(\d+)-(\d+)x(\d+(?:\.\d+)?)-(\d+)(-R2?)?(?:-T([PLUKSV])([LP])(\d+)(?:-J([PC])([HDO]))?(?:-K\d+)?)?$/, schody = e => { const m = e && e.t === 'blok' && SCH.exec(e.nazev); return m ? { n: +m[1], b: +m[2], v: +m[3], s: +m[4], rez: !!m[5], tvar: m[6] || 'I', strana: m[7] || 'L', ...(m[6] === 'K' ? { r: +m[8] } : m[6] ? { n1: +m[8] } : {}), ...(m[9] ? { jal: m[9], kde: m[10] } : {}) } : null; };
+// název bloku nese všechny rozměry: -R3 = zlom řezu (starší kresba má -R nebo -R2), -J = jalový stupeň u podesty (P půl, C celý; H v horním rameni, D v dolním, O v obou), -K = počet kosých stupňů (starší kresba ho nemá)
+const SCH = /^OS-SCHODY-(\d+)-(\d+)x(\d+(?:\.\d+)?)-(\d+)(-R[23]?)?(?:-T([PLUKSV])([LP])(\d+)(?:-J([PC])([HDO]))?(?:-K\d+)?)?$/, schody = e => { const m = e && e.t === 'blok' && SCH.exec(e.nazev); return m ? { n: +m[1], b: +m[2], v: +m[3], s: +m[4], rez: !!m[5], tvar: m[6] || 'I', strana: m[7] || 'L', ...(m[6] === 'K' ? { r: +m[8] } : m[6] ? { n1: +m[8] } : {}), ...(m[9] ? { jal: m[9], kde: m[10] } : {}) } : null; };
 const KOSY_MIN = 130; // nejmenší šířka kosého stupně na vnitřní straně (mm)
 const ZRCADLO = 100; // mezera mezi rameny u schodiště do U
-const CARA_NAD = { typ: 'DASHDOTX2', mt: .2 }, VZOR_NAD = [25.4, -12.7, 0, -12.7]; // čára nad rovinou řezu: typ a měřítko typu čáry
+const CARA_NAD = { typ: 'DASHDOTX2', mt: .12 }, VZOR_NAD = [25.4, -12.7, 0, -12.7]; // čára nad rovinou řezu: typ a měřítko typu čáry
 const rozvrhSchodu = o => { // rozdělení schodiště se zatáčkou: n1 a n2 = výšek v rovných ramenech, nk = výšek mezi nimi, d1 a d2 = délky stupňů v ramenech, e1 a e2 = kus od konce stupňů k vnitřnímu rohu
   const zatacek = { S: 1, V: 2 }[o.tvar] || 0; let nk = 0, e1 = 0, e2 = 0, kosych = 0, uvnitr = 0;
   if (zatacek) { // kosé stupně: na výstupní čáře mají všechny šířku b. Vnitřní hrana je kratší než výstupní čára, proto se zatáčka roztáhne na tolik stupňů, aby u vnitřní hrany zbylo aspoň KOSY_MIN
@@ -105,7 +105,7 @@ const navrhSchodu = (o, delky) => { // z konstrukční výšky a délek ramen po
     chyba += abs(h - 172) * 5; /* pohodlná výška má přednost před přesnou délkou */ if (!nej || chyba < nej.chyba) nej = { chyba, n, v: round(h * 10) / 10, b: round(b), ...(lom ? { n1 } : {}) }; }
   if (!nej) return null; delete nej.chyba; return nej; };
 const vytvorSchody = (v, o, p, u, hl, k, styl) => {
-  const tvar = o.tvar && o.tvar !== 'I' ? o.tvar : '', R = rozvrhSchodu(o), n = `OS-SCHODY-${o.n}-${o.b}x${o.v}-${o.s}${o.rez ? '-R2' : ''}${tvar ? `-T${tvar}${o.strana === 'P' ? 'P' : 'L'}${tvar === 'K' ? max(100, round(o.r || 800)) : R.n1}` : ''}${/[LU]/.test(tvar) && o.jal ? `-J${o.jal}${o.kde || 'H'}` : ''}${R.kosych ? `-K${R.kosych}` : ''}`, U = 1 / v.naMm(), K = kresbaSchodu(schody({ t: 'blok', nazev: n }), U);
+  const tvar = o.tvar && o.tvar !== 'I' ? o.tvar : '', R = rozvrhSchodu(o), n = `OS-SCHODY-${o.n}-${o.b}x${o.v}-${o.s}${o.rez ? '-R3' : ''}${tvar ? `-T${tvar}${o.strana === 'P' ? 'P' : 'L'}${tvar === 'K' ? max(100, round(o.r || 800)) : R.n1}` : ''}${/[LU]/.test(tvar) && o.jal ? `-J${o.jal}${o.kde || 'H'}` : ''}${R.kosych ? `-K${R.kosych}` : ''}`, U = 1 / v.naMm(), K = kresbaSchodu(schody({ t: 'blok', nazev: n }), U);
   if (o.rez && !v.typy.has(CARA_NAD.typ)) v.typy.set(CARA_NAD.typ, { nazev: CARA_NAD.typ, popis: 'čerchovaná (2×)', vzor: VZOR_NAD.map(d => ({ d })) });
   if (!v.bloky.has(n)) v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: K.P });
   const c0 = cos(u), s0 = sin(u), q = [K.popis[0] * U, K.popis[1] * U + 2 * k]; return { t: 'blok', nazev: n, hl, p, sx: 1, sy: 1, uhel: u, at: [{ ...text('POPIS', [p[0] + c0 * q[0] - s0 * q[1], p[1] + s0 * q[0] + c0 * q[1]], 2 * k, `${o.n} × ${String(o.v).replace('.', ',')} × ${o.b}`, styl), uhel: u }] };
