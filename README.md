@@ -18,7 +18,7 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 - **Na webu:** https://eddlost.github.io/AutoEd/
 - **U sebe:** stáhni repozitář a otevři `index.html` v Chrome.
 
-**DWG otevřeš rovnou** (formáty 2000, 2004 a 2010 až 2018), čtečka je vlastní a je součástí repozitáře. Uložení vytvoří DXF, původní DWG zůstane beze změny. Formát 2007 program neumí: řekne ti to a poradí uložit výkres ve formátu „DWG 2018“.
+**DWG otevřeš rovnou** (formáty 2000 až 2018), čtečka je vlastní a je součástí repozitáře. Uložení vytvoří DXF, původní DWG zůstane beze změny. Starší formát program odmítne a poradí uložit výkres jako „DWG 2018“.
 
 ## Poprvé v AutoEd?
 
