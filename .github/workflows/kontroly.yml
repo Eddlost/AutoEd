@@ -54,3 +54,5 @@ jobs:
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps ${{ matrix.jadro }}
       - name: Zkouška v prohlížeči
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node test/prohlizec.js ${{ matrix.jadro }}
+      - name: Průvodce krok za krokem
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node test/pruvodce.js ${{ matrix.jadro }}
