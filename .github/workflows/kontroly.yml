@@ -30,6 +30,8 @@ jobs:
         run: node test/vykres.js
       - name: Testy čtení DWG
         run: node test/dwg.js
+      - name: Testy čtení PDF
+        run: node test/pdf.js
       - name: Testy hlášení chyb
         run: node test/hlaseni.js
 

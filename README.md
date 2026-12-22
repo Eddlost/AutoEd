@@ -20,6 +20,8 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 
 **DWG otevřeš rovnou** (formáty 2000 až 2018), čtečka je vlastní a je součástí repozitáře. Uložení vytvoří DXF, původní DWG zůstane beze změny. Starší formát program odmítne a poradí uložit výkres jako „DWG 2018“.
 
+**PDF a obrázek dáš pod výkres** příkazem PK. Z vektorového PDF jsou čáry, texty a plochy, takže se na ně dá chytat a jdou rozložit na běžné prvky. Sken a obrázek se uloží přímo do DXF. Měřítko vybereš, nebo ho program spočítá ze dvou bodů a známé délky.
+
 ## Poprvé v AutoEd?
 
 V úvodním okně nebo přes **Průvodce** v horní liště si vyber jednu z pěti kapitol. Začít můžeš základy kreslení, půdorysem a bloky, nastavením výkresu, automatizací nebo kreslením s agentem. Každá kapitola má vlastní cvičnou záložku. Předání agentovi v ní probíhá jen jako místní simulace.
@@ -89,6 +91,7 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | Cesta | Obsah |
 |---|---|
 | `vykres/jadro.js` | prvky, geometrie, šrafy, kóty, úpravy, zpět/vpřed |
+| `vykres/pdf.js` | čtení PDF, podklad z PDF a z obrázku, kalibrace, rozložení na čáry |
 | `vykres/dwg.js` | čtení DWG a převod na DXF; logika podle ACadSharp (MIT) |
 | `vykres/dxf.js` | čtení a zápis DXF, prázdný výkres, rozpiska |
 | `vykres/otvory.js` | dveře, okna a hledání stěny |
@@ -114,7 +117,7 @@ Prohlídka domu ve 3D a studie pozemku s terénem z ČÚZK jsou v repozitáři [
 U každého pull requestu běží automaticky:
 
 - `node test/repo.js`: žádné cizí balíčky, nic se nestahuje z cizí adresy, všechny skripty jdou přeložit.
-- `node test/vykres.js` a `node test/dwg.js`: testy jádra, čtení a zápisu.
+- `node test/vykres.js`, `node test/dwg.js` a `node test/pdf.js`: testy jádra, čtení a zápisu.
 - `node test/hlaseni.js`: text hlášení chyby a služba, která z něj založí issue.
 - `node test/prohlizec.js chromium` a `webkit`: program se v prohlížeči načte bez chyb a jde v něm kreslit. WebKit je jádro prohlížeče Safari.
 
