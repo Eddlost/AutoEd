@@ -84,7 +84,7 @@ jobs:
               sys.exit(0)
 
           # 1. Změněné soubory po jednom (GitHub API, nejvýš 3000 souborů).
-          raw = gh("api", f"repos/{REPO}/pulls/{PR}/files", "--paginate", "--jq", ".[] | {filename, status, patch}")
+          raw = gh("api", f"repos/{REPO}/pulls/{PR}/files", "--paginate", "--jq", ".[] | {filename, status, patch} | tojson")  # tojson = jeden JSON na řádek
           if raw is None:
               konec("seznam změněných souborů se nepodařilo stáhnout")
           soubory = [json.loads(r) for r in raw.splitlines() if r.strip()]
