@@ -64,6 +64,17 @@ const vlna = (b, uz, T) => {
   return v;
 };
 
+// Vzor čáry se přizpůsobí délce, aby čára začínala i končila celou čárkou a rohy byly plné. d = [čárka, mezera, čárka, mezera…] v cíli, tecka = délka tečky, ta se nemění.
+// Vrátí kusy [body, vzor]: lomená čára se dělí v ostrých rozích, oblouk rozložený na úsečky zůstane celý. null = nejde (hladká uzavřená čára).
+const srovnejVzor = (b, uz, d, tecka) => {
+  const P = uz ? [...b, b[0]] : b, per = d.reduce((a, x) => a + x, 0), D = d[0], teckou = d.reduce((a, x, i) => a + (!(i & 1) && x === tecka ? x : 0), 0), delka = q => { let l = 0; for (let i = 1; i < q.length; i++) l += hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); return l; };
+  const roh = (a, p, c) => { const x = p[0] - a[0], y = p[1] - a[1], u = c[0] - p[0], w = c[1] - p[1]; return x * u + y * w < .94 * hypot(x, y) * hypot(u, w); }; // zlom o víc než 20°
+  let kusy = [[P[0]]]; for (let i = 1; i < P.length; i++) { kusy[kusy.length - 1].push(P[i]); if (i < P.length - 1 && roh(P[i - 1], P[i], P[i + 1])) kusy.push([P[i]]); }
+  if (kusy.length > 1 && kusy.some(q => delka(q) < D + per / 2)) { if (uz) return null; kusy = [P]; } // drobně lomená čára (vrstevnice): vzor jde přes rohy, jinak by byla skoro plná
+  if (uz && kusy.length === 1) return null;
+  return kusy.map(q => { const l = delka(q), n = Math.round((l - D) / per); if (n < 1) return [q, null]; const s = (l - n * teckou) / (n * (per - teckou) + D); return [q, d.map((x, i) => !(i & 1) && x === tecka ? x : x * s)]; }); // kratší než čárka a půl vzoru = plná
+};
+
 // Nakresli prvky. m = matice do cíle (px nebo mm), tlk = kolik cílových jednotek je 1 mm čáry, okno = [x0,y0,x1,y1] v cíli
 const kresli = (v, prvky, pero, m, o) => {
   const k = hypot(m[0], m[1]), tisk = !!o.tisk, f = p => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]], nejt = tisk ? .05 : .7, W = o.okno, lts0 = v.ltscale * (o.lts || 1);
@@ -80,9 +91,10 @@ const kresli = (v, prvky, pero, m, o) => {
         if (e.t === 'vyrez' && tisk) continue;
         const w = g.w ? max(nejt, g.w * k) : tl(g.vz.tl), T = v.typy.get(g.vz.typ); let c = '';
         if (T && T.vzor.length) {
-          const s = lts * g.mt * k, z = T.vzor.reduce((a, q) => a + abs(q.d), 0) * s;
+          const s = lts * g.mt * k, tecka = max(w * .6, .01), z = T.vzor.reduce((a, q) => a + abs(q.d), 0) * s;
           if (T.vzor.some(q => q.tvar === 134)) { const t = 2 * pulPasu(T, lts, g.mt); if (t * k > (tisk ? .8 : 3)) { for (const l of vlna(g.b, g.uz, t)) pero.cara(`${b}|${w}|`, l.map(f)); continue; } }
-          else if (z > (tisk ? .3 : 3)) { const d = []; for (const q of T.vzor) { const l = abs(q.d) * s; (q.d >= 0) === !(d.length & 1) ? d.push(q.d === 0 ? max(w * .6, .01) : l) : d.length ? d[d.length - 1] += l : d.push(.001, l); } if (d.length & 1) d.push(.001); c = d.map(x => x.toFixed(2)).join(' '); }
+          else if (z > (tisk ? .3 : 3)) { const d = []; for (const q of T.vzor) { const l = abs(q.d) * s; (q.d >= 0) === !(d.length & 1) ? d.push(q.d === 0 ? tecka : l) : d.length ? d[d.length - 1] += l : d.push(.001, l); } if (d.length & 1) d.push(.001); c = d.map(x => x.toFixed(2)).join(' ');
+            if (T.vzor[0].d > 0 && d.length > 1 && !T.vzor.some(q => q.text || q.znak || q.tvar) && !HYDRO.test(T.nazev) && !(!tisk && max(q[2] - q[0], q[3] - q[1]) > rez)) { const S = srovnejVzor(g.b.map(f), g.uz, d, tecka); if (S) { for (const [b1, d1] of S) pero.cara(`${b}|${w}|${d1 ? d1.map(x => x.toFixed(3)).join(' ') : ''}`, b1); continue; } } }
         }
         if (T && HYDRO.test(T.nazev)) { const d = pulPasu(T, lts, g.mt), D = abs((T.vzor[0] || { d: 5 }).d) * lts * g.mt, G = abs((T.vzor[1] || { d: -5 }).d) * lts * g.mt; // šířka 1 mm papíru, obdélník a mezera podle vzoru typu čáry
           if (d * k > (tisk ? .15 : 1.2) && D > 0) { const t = tl(Math.min(.13, g.vz.tl)), P = g.uz ? [...g.b, g.b[0]] : g.b, hr = []; for (const z of [d, -d]) pero.cara(`${b}|${t}|`, odsad(g.b, g.uz, z).map(f), g.uz);
