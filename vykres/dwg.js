@@ -1,7 +1,8 @@
-// DWG: čtení binárního výkresu (AC1015 = 2000, AC1018 = 2004, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018) a převod na text DXF, který přečte OS.cti.
+// DWG: čtení binárního výkresu (AC1015 = 2000, AC1018 = 2004, AC1021 = 2007, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018) a převod na text DXF, který přečte OS.cti.
 // Logika čtení vychází z knihovny ACadSharp (licence MIT, autor DomCR, github.com/DomCR/ACadSharp) a z veřejné specifikace ODA „Open Design Specification for .dwg“.
 // Formát 2000 má jednodušší stavbu: tabulka sekcí hned za hlavičkou, nic není stlačené a entity bloku tvoří řetěz (první, poslední, další).
 // Stavba souboru od 2004: zašifrovaná hlavička → mapa stránek → mapa sekcí → sekce stlačené LZ77. Objekty jsou proud bitů; od verze 2007 mají texty a odkazy vlastní proudy na konci objektu.
+// Formát 2007 má vlastní stavbu: hlavička a stránky jsou proložené kódem Reed-Solomon, jiná varianta LZ77, mapy z 64bitových čísel. Kontrolní bajty se jen přeskočí, poškozená data se z nich neopravují.
 (function (root) {
 'use strict';
 const OS = typeof module !== 'undefined' ? require('./jadro.js') : root.OS;
@@ -39,6 +40,31 @@ const lz = (s, i, d, o, ko) => {
   return o;
 };
 
+// ── LZ77 (varianta AC1021) ── doslovné bajty jsou přeházené po blocích; [odkud, kolik] pro zbytek 1 až 31 bajtů, délka 2 a 3 je pozpátku
+const BLOK = [[], [0, 1], [0, 2], [0, 3], [0, 4], [4, 1, 0, 4], [5, 1, 1, 4, 0, 1], [5, 2, 1, 4, 0, 1], [0, 8], [8, 1, 0, 8], [9, 1, 1, 8, 0, 1], [9, 2, 1, 8, 0, 1], [8, 4, 0, 8], [12, 1, 8, 4, 0, 8], [13, 1, 9, 4, 1, 8, 0, 1], [13, 2, 9, 4, 1, 8, 0, 1],
+  [8, 8, 0, 8], [9, 8, 8, 1, 0, 8], [17, 1, 9, 8, 1, 8, 0, 1], [16, 3, 8, 8, 0, 8], [16, 4, 8, 8, 0, 8], [20, 1, 16, 4, 8, 8, 0, 8], [20, 2, 16, 4, 8, 8, 0, 8], [20, 3, 16, 4, 8, 8, 0, 8], [16, 8, 8, 8, 0, 8], [17, 8, 16, 1, 8, 8, 0, 8], [25, 1, 17, 8, 16, 1, 8, 8, 0, 8], [25, 2, 17, 8, 16, 1, 8, 8, 0, 8],
+  [24, 4, 16, 8, 8, 8, 0, 8], [28, 1, 24, 4, 16, 8, 8, 8, 0, 8], [28, 2, 24, 4, 16, 8, 8, 8, 0, 8], [30, 1, 26, 4, 18, 8, 10, 8, 2, 8, 0, 2]];
+const lz21 = (s, i, delka, n) => {
+  const d = new Uint8Array(n), kon = i + delka; if (kon > s.length) throw new Error('LZ77: konec dat'); let o = 0, l = 0, zpet = 0, op = s[i++];
+  const usek = (z, k) => { if (k === 2 || k === 3) for (let q = k - 1; q >= 0; q--) d[o++] = s[z + q]; else for (let q = 0; q < k; q++) d[o++] = s[z + q]; };
+  const pokyn = () => { const t = op >> 4;
+    if (t === 0) { l = (op & 15) + 0x13; zpet = s[i++]; op = s[i++]; l += op >> 3 & 16; zpet += ((op & 0x78) << 5) + 1; }
+    else if (t === 1) { l = (op & 15) + 3; zpet = s[i++]; op = s[i++]; zpet += ((op & 0xF8) << 5) + 1; }
+    else if (t === 2) { zpet = s[i] | s[i + 1] << 8; i += 2; l = op & 7; if (op & 8) { zpet++; l += s[i++] << 3; op = s[i++]; l += ((op & 0xF8) << 8) + 0x100; } else { op = s[i++]; l += op & 0xF8; } }
+    else { l = t; zpet = op & 15; op = s[i++]; zpet += ((op & 0xF8) << 1) + 1; } };
+  if (i < kon && (op & 0xF0) === 0x20) { i += 3; l = s[i - 1] & 7; }
+  while (i < kon) {
+    if (!l) { l = op + 8; if (l === 0x17) { let k = s[i++]; l += k; if (k === 255) do { k = s[i] | s[i + 1] << 8; i += 2; l += k; } while (k === 0xFFFF && i < kon); } }
+    if (i + l > kon || o + l > n) throw new Error('LZ77: data přetékají');
+    for (; l >= 32; l -= 32, i += 32) { usek(i + 24, 8); usek(i + 16, 8); usek(i + 8, 8); usek(i, 8); }
+    for (let q = 0, B1 = BLOK[l]; q < B1.length; q += 2) usek(i + B1[q], B1[q + 1]); i += l; l = 0; if (i >= kon) break;
+    op = s[i++]; pokyn();
+    for (;;) { if (zpet > o || o + l > n) throw new Error('LZ77: odkaz mimo data'); for (let z = o - zpet; l > 0; l--) d[o++] = d[z++];
+      l = op & 7; if (l || i >= kon) break; op = s[i++]; if (op >> 4 === 0) break; if (op >> 4 === 15) op &= 15; pokyn(); }
+  }
+  return d;
+};
+
 // ── kontejner: hlavička, mapa stránek, mapa sekcí ──
 const kontejner = b => {
   const h = new Uint8Array(0x6C); let seme = 1; for (let i = 0; i < 0x6C; i++) { seme = (Math.imul(seme, 0x343FD) + 0x269EC3) | 0; h[i] = b[0x80 + i] ^ (seme >>> 16 & 255); }
@@ -56,6 +82,28 @@ const kontejner = b => {
     const d = new Uint8Array(konec);
     for (const [cislo, , od] of s.str) { const a = stranky.get(cislo); if (a === undefined || a + 32 > b.length) throw new Error('chybí stránka sekce'); const m = (0x4164536B ^ a) >>> 0; if (((le32(b, a) ^ m) >>> 0) !== 0x4163043B) throw new Error('stránka sekce nesedí'); const kn = (le32(b, a + 8) ^ m) >>> 0;
       if (s.komp === 2) lz(b, a + 32, d, od, Math.min(konec, od + s.max)); else d.set(b.subarray(a + 32, a + 32 + Math.min(kn, s.max)), od); }
+    return d;
+  };
+};
+
+// Formát 2007: hlavička na 0x80, data od 0x480. Bajty jsou proložené po blocích Reed-Solomon (255, k): blok j má svoje bajty na místech j, j + počet, j + 2 × počet…
+const kontejner2007 = b => {
+  const MEZ = b.length * 300 + 1e6, proloz = (od, pocet, k) => { if (!(od >= 0 && pocet > 0 && od + pocet * k <= b.length)) throw new Error('stránka leží mimo soubor'); const d = new Uint8Array(pocet * k); for (let j = 0, o = 0; j < pocet; j++) for (let q = 0, z = od + j; q < k; q++, z += pocet) d[o++] = b[z]; return d; };
+  const h0 = proloz(0x80, 3, 239), dh = le32(h0, 24) | 0; if (Math.abs(dh) > h0.length - 32) throw new Error('hlavička souboru nesedí'); const h = dh < 0 ? h0.slice(32, 32 + 0x110) : lz21(h0, 32, dh, 0x110), H = i => le64(h, i);
+  if (H(0) < 0x70 || H(0) > 0x110) throw new Error('hlavička souboru nesedí');
+  const mapa = (od, komp, vel, opak) => { if (!(komp > 0 && vel > 0 && vel < MEZ && opak > 0 && od >= 0)) throw new Error('mapa souboru nesedí'); const d = proloz(0x480 + od, Math.ceil(Math.ceil(komp / 8) * 8 * opak / 239), 239); return komp < vel ? lz21(d, 0, komp, vel) : d.subarray(0, vel); };
+  const pm = mapa(H(0x38), H(0x50), H(0x58), H(0x18)), stranky = new Map(); let adr = 0;
+  for (let i = 0; i + 16 <= pm.length; i += 16) { const vel = le64(pm, i); if (!(le32(pm, i + 12) & 0x80000000)) stranky.set(le64(pm, i + 8), [adr, vel]); adr += vel; } // záporné číslo = volné místo
+  const s0 = stranky.get(H(0xC0)); if (!s0) throw new Error('chybí mapa sekcí'); const sm = mapa(s0[0], H(0xB0), H(0xC8), H(0xD8)), sekce = {};
+  for (let i = 0; i + 64 <= sm.length;) {
+    const vel = le64(sm, i), dj = le64(sm, i + 32), kod = le64(sm, i + 48), n = le64(sm, i + 56); i += 64; if (i + dj + n * 56 > sm.length) throw new Error('mapa sekcí nesedí');
+    let jm = ''; for (let q = 0; q + 1 < dj; q += 2) { const c = sm[i + q] | sm[i + q + 1] << 8; if (c) jm += String.fromCharCode(c); } i += dj; const str = [];
+    for (let k = 0; k < n; k++, i += 56) str.push({ od: le64(sm, i), cislo: le64(sm, i + 16), vel: le64(sm, i + 24), komp: le64(sm, i + 32) }); if (jm) sekce[jm] = { vel, kod, str };
+  }
+  return jm => {
+    const s = sekce[jm]; if (!s) return null; let konec = s.vel; for (const q of s.str) konec = Math.max(konec, q.od + q.vel); if (!(konec < 1e9 && konec <= MEZ)) throw new Error('sekce je moc velká'); const d = new Uint8Array(konec);
+    for (const q of s.str) { const a = stranky.get(q.cislo); if (!a) throw new Error('chybí stránka sekce'); const z = 0x480 + a[0], k = Math.ceil(q.komp / 8) * 8; if (z + q.komp > b.length) throw new Error('stránka leží mimo soubor');
+      const p = s.kod === 4 ? proloz(z, Math.ceil(k / 251), 251) : b.subarray(z, z + a[1]); d.set(q.komp === q.vel ? p.subarray(0, q.vel) : lz21(p, 0, q.komp, q.vel), q.od); }
     return d;
   };
 };
@@ -109,7 +157,7 @@ const otevri = off => { // → číslo typu; nastaví proudy
   P = P0 = i * 8; KON = P + vel * 8; HP = KON; T = -1; return bs();
 };
 const eed = () => { cEed = null; let n = bs(); while (n) { const a = oh(); if (n < 0 || n * 8 > KON - P) throw new Error('rozšířená data přetékají'); (cEed || (cEed = [])).push(a, P, P + n * 8); P += n * 8; n = bs(); } };
-const zaklad = () => { if (!r2010) HP = P0 + (rl() >>> 0); cH = oh(); eed(); };
+const zaklad = () => { if (!r2010) { HP = P0 + (rl() >>> 0); if (r2007) { if (HP > KON) throw new Error('proud odkazů nesedí'); proudTextu(HP - 1); } } cH = oh(); eed(); };
 const reaktory = () => { let n = kolik(bl()); while (n-- > 0) hr(); cXd = r2004 && bit() ? 0 : hr(); if (r2013) bit(); };
 const rezim = () => { // část společných dat entity od režimu dál (vícenásobný atribut ji má dvakrát)
   cRezim = bb(); cVl = cRezim === 0 ? hr(cH) : 0; reaktory();
@@ -128,7 +176,7 @@ const preved = (buf, volby) => {
   const b = buf, jm = String.fromCharCode(...b.subarray(0, 6));
   V = +jm.slice(2); r2004 = V >= 1018; r2007 = V >= 1021; r2010 = V >= 1024; r2013 = V >= 1027; r2018 = V >= 1032;
   const cp = STRANKY[b[0x13] | b[0x14] << 8] || 1252; dek = null; if (!r2007) { try { dek = new TextDecoder('windows-' + cp); } catch (e) { dek = new TextDecoder('latin1'); } }
-  const sekce = r2004 ? kontejner(b) : kontejner2000(b), dHlav = sekce('AcDb:Header'), dTridy = sekce('AcDb:Classes'), dMapa = sekce('AcDb:Handles'), dObj = sekce('AcDb:AcDbObjects');
+  const sekce = V === 1021 ? kontejner2007(b) : r2004 ? kontejner(b) : kontejner2000(b), dHlav = sekce('AcDb:Header'), dTridy = sekce('AcDb:Classes'), dMapa = sekce('AcDb:Handles'), dObj = sekce('AcDb:AcDbObjects');
   if (!dMapa || !dObj) throw new Error('chybí sekce s objekty');
   const preskoceno = {}, objekty = {}; let chyby = 0;
 
@@ -500,7 +548,7 @@ const preved = (buf, volby) => {
 
 // Hláška pro formát, který neumím: řekne rok formátu a přesný postup, jak soubor uložit jinak.
 const jakUlozit = jm => { const rok = VERZE[jm];
-  return 'Tenhle výkres je ve formátu DWG ' + (rok ? rok + ' (' + jm + ')' : jm + ' (neznámá verze)') + '. Ten AutoEd neumí otevřít. Otevři ho ve svém CADu, zvol Uložit jako, vyber formát „DWG 2018“ a ten soubor otevři tady. Jde i DXF. AutoEd čte DWG 2000, 2004, 2010, 2013 a 2018.'; };
+  return 'Tenhle výkres je ve formátu DWG ' + (rok ? rok + ' (' + jm + ')' : jm + ' (neznámá verze)') + '. Ten AutoEd neumí otevřít. Otevři ho ve svém CADu, zvol Uložit jako, vyber formát „DWG 2018“ a ten soubor otevři tady. Jde i DXF. AutoEd čte DWG 2000 až 2018.'; };
 
 // Vstup: ArrayBuffer nebo Uint8Array s celým souborem DWG. Výstup: text DXF; s volbou { info: true } objekt { dxf, verze, preskoceno, objekty, chyby }.
 const dwgNaDxf = (buf, volby) => {
@@ -508,7 +556,7 @@ const dwgNaDxf = (buf, volby) => {
   const b = buf instanceof Uint8Array ? buf : ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf), jm = String.fromCharCode(...b.subarray(0, 6));
   if (!/^(AC\d[\d.]{3}|MC0\.0)/.test(jm)) throw new Error('Tohle není soubor DWG.');
   const v = +jm.slice(2);
-  if (!(v === 1015 || v === 1018 || v === 1024 || v === 1027 || v === 1032)) throw new Error(jakUlozit(jm));
+  if (!(v === 1015 || v === 1018 || v === 1021 || v === 1024 || v === 1027 || v === 1032)) throw new Error(jakUlozit(jm));
   if (b.length < 0x100) throw new Error('Soubor DWG je poškozený: je moc krátký.');
   try { return preved(b, volby); } catch (e) { out = null; B = null; throw new Error('Soubor DWG je poškozený nebo má stavbu, kterou neumím přečíst (' + (e && e.message || e) + ').'); }
 };
