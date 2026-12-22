@@ -2,11 +2,21 @@
 (function (root) {
 'use strict';
 const OS = typeof module !== 'undefined' ? require('./jadro.js') : root.OS, { abs, max, min, hypot, atan2, cos, sin, PI } = Math;
-const TYPY = { DVERE: { J: 'jednokřídlé', D: 'dvoukřídlé', P: 'posuvné', O: 'jen otvor' }, OKNO: { 1: 'jedno křídlo', 2: 'dvě křídla', 3: 'tři křídla', 4: 'čtyři křídla' } };
+const TYPY = { DVERE: { J: 'jednokřídlé', D: 'dvoukřídlé', A: 'dvoukřídlé asymetrické', P: 'posuvné', O: 'jen otvor' }, OKNO: { 1: 'jedno křídlo', 2: 'dvě křídla', 3: 'tři křídla', 4: 'čtyři křídla' } };
 const VYCHOZI = { DVERE: { druh: 'DVERE', typ: 'J', s: 800, v: 1970, t: 115, zaves: 'L', smer: 'V' }, OKNO: { druh: 'OKNO', typ: '1', s: 1500, v: 1500, t: 300, zaves: 'L', smer: 'S', par: 900 } };
 // smer: V/N = na jednu a druhou stranu, S = střed stěny, P/Q = okno předsazené před líc na straně +y / −y (na kotvách, v zateplení); zub = ostění dveří se zubem, šířka zubu v mm; par = parapet; značka: m = měřítko výkresu, d = poloha bubliny od osy stěny, ot = natočení dělicí čáry ve stupních
-const nazev = o => `OS-${o.druh}-${o.typ}-${o.s}x${o.v}${o.par ? 'p' + o.par : ''}-${o.t}-${o.zaves}${o.smer}${o.m ? `-M${o.m}D${o.d}U${o.ot || 0}` : ''}${o.iz ? `-I${o.iz}${o.izs === 'B' ? 'B' : 'A'}` : ''}${+o.zub > 0 && o.druh === 'DVERE' ? `-Z${Math.round(+o.zub)}` : ''}`; // I = zateplení v mm, A = na straně +y bloku, B = na straně −y
-const otvor = e => { const m = e && e.t === 'blok' && /^OS-(DVERE|OKNO)-(\w)-(\d+)x(\d+)(?:p(\d+))?-(\d+)-([LP])([VNSPQ])(?:-M([\d.]+)D(-?\d+)U(\d+))?(?:-I(\d+)([AB]))?(?:-Z(\d+))?$/.exec(e.nazev); return m ? { druh: m[1], typ: m[2], s: +m[3], v: +m[4], ...(m[5] ? { par: +m[5] } : {}), t: +m[6], zaves: m[7], smer: m[8], ...(m[9] ? { m: +m[9], d: +m[10], ot: +m[11] } : {}), ...(m[12] ? { iz: +m[12], izs: m[13] } : {}), ...(m[14] ? { zub: +m[14] } : {}) } : null; };
+// Členění dveří: hk = šířka hlavního křídla (typ A), bl/bp = pevný díl vlevo/vpravo i se sloupkem, nv = výška nadsvětlíku. s je vždy celá šířka mezi ostěními (zárubněmi), průchod = s − pevné díly; v je výška průchodu.
+const nazev = o => `OS-${o.druh}-${o.typ}-${o.s}x${o.v}${o.par ? 'p' + o.par : ''}-${o.t}-${o.zaves}${o.smer}${o.m ? `-M${o.m}D${o.d}U${o.ot || 0}` : ''}${o.iz ? `-I${o.iz}${o.izs === 'B' ? 'B' : 'A'}` : ''}${+o.zub > 0 && o.druh === 'DVERE' ? `-Z${Math.round(+o.zub)}` : ''}${o.hk ? `-K${o.hk}` : ''}${boky(o) ? `-F${o.bl || 0}x${o.bp || 0}` : ''}${o.nv ? `-N${o.nv}` : ''}`; // I = zateplení v mm, A = na straně +y bloku, B = na straně −y
+const otvor = e => { const m = e && e.t === 'blok' && /^OS-(DVERE|OKNO)-(\w)-(\d+)x(\d+)(?:p(\d+))?-(\d+)-([LP])([VNSPQ])(?:-M([\d.]+)D(-?\d+)U(\d+))?(?:-I(\d+)([AB]))?(?:-Z(\d+))?(?:-K(\d+))?(?:-F(\d+)x(\d+))?(?:-N(\d+))?$/.exec(e.nazev); return m ? { druh: m[1], typ: m[2], s: +m[3], v: +m[4], ...(m[5] ? { par: +m[5] } : {}), t: +m[6], zaves: m[7], smer: m[8], ...(m[9] ? { m: +m[9], d: +m[10], ot: +m[11] } : {}), ...(m[12] ? { iz: +m[12], izs: m[13] } : {}), ...(m[14] ? { zub: +m[14] } : {}), ...(m[15] ? { hk: +m[15] } : {}), ...(m[16] ? { bl: +m[16], bp: +m[17] } : {}), ...(m[18] ? { nv: +m[18] } : {}) } : null; };
+const PEVNY = 150, KRIDLO = 100, boky = o => (o.bl || 0) + (o.bp || 0), pruchod = o => o.s - boky(o), minPruchod = o => o.typ === 'A' ? 2 * KRIDLO : KRIDLO, stredPruchodu = o => ((o.bl || 0) - (o.bp || 0)) / 2; // nejmenší pevný díl a křídlo v mm
+// Opraví nesmyslné členění a zahodí, co k typu nepatří. Dveře bez členění a okna vrátí beze změny.
+const cleneni = o => {
+  if (o.druh !== 'DVERE' || o.typ !== 'A' && !o.hk && !o.bl && !o.bp && !o.nv) return o;
+  const n = { ...o }, cele = (h, od) => h > 0 ? max(od, Math.round(h)) : 0; for (const k of ['bl', 'bp']) n[k] = /[JDA]/.test(o.typ) ? cele(o[k], PEVNY) : 0; n.nv = o.typ === 'O' ? 0 : cele(o.nv, 100);
+  n.s = max(Math.round(o.s), boky(n) + minPruchod(n)); const c = pruchod(n); n.hk = o.typ === 'A' ? min(c - KRIDLO, max(Math.ceil(c / 2), Math.round(o.hk || Math.round(c / 75) * 50))) : 0; return n; // hlavní křídlo bez zadání = 2/3 průchodu
+};
+// Stejný klíč = stejný výrobek. Strana závěsu ho nemění, proto se pevné díly berou od závěsu.
+const vyrobek = o => { o = cleneni(o); const b = [o.bl || 0, o.bp || 0]; if (o.typ === 'D') b.sort((x, y) => x - y); else if (o.zaves === 'P') b.reverse(); return [o.druh, o.typ, o.s, o.v, o.par || 0, o.hk || 0, ...b, o.nv || 0].join(); };
 
 // Kresba: osa x podél stěny, y napříč, počátek uprostřed otvoru
 const ZARUBEN = 50; // šířka i hloubka zárubně v ostění se zubem (mm)
@@ -24,7 +34,9 @@ const kresba = (v, o) => {
     const kridlo = (x, k, d) => { // závěs v x, k = směr do otvoru, d = šířka křídla
       obd(x, yk, x + k * 40, yk + S * d, .3); const a = k * S > 0 ? [0, PI / 2] : [PI / 2, PI], q = S > 0 ? a : k > 0 ? [-PI / 2, 0] : [PI, PI * 1.5]; p.push({ t: 'oblouk', s: [x * U, yk * U], r: d * U, a0: S > 0 ? (k > 0 ? 0 : PI / 2) : q[0], a1: S > 0 ? (k > 0 ? PI / 2 : PI) : q[1], ...z, tl: .15 });
     };
-    if (o.typ === 'J') kridlo(L * w, -L, o.s); else if (o.typ === 'D') { kridlo(-w, 1, w); kridlo(w, -1, w); }
+    const pl = -w + (o.bl || 0), pp = w - (o.bp || 0), c = pp - pl, zavesX = L < 0 ? pl : pp; // průchod od pl do pp
+    const hr = min(50, o.t); for (const [x, k, d] of [[-w, 1, o.bl], [w, -1, o.bp]]) if (d) { const x1 = x + k * d, x0 = zub ? x : x + k * 50, ys = yk - S * hr / 2; if (!zub) obd(x, yk - S * hr, x0, yk, .3); obd(x1 - k * 50, yk - S * hr, x1, yk, .3); for (const q of [-10, 10]) cara([[x0, ys + q], [x1 - k * 50, ys + q]], .15); } // pevný díl: sloupek u průchodu, rám u rovného ostění a mezi nimi dvě čáry výplně, bez oblouku
+    if (o.typ === 'J') kridlo(zavesX, -L, c); else if (o.typ === 'D') { kridlo(pl, 1, c / 2); kridlo(pp, -1, c / 2); } else if (o.typ === 'A') { kridlo(zavesX, -L, o.hk); kridlo(L < 0 ? pp : pl, L, c - o.hk); }
     else if (o.typ === 'P') { const x = L * o.s * .9; obd(-w + x, y0 + S * 25, w + x, y0 + S * 65, .3); const y = y0 + S * 130, a = -L * 70; cara([[w * .5 * L, y], [-w * .5 * L, y]], .15); cara([[-w * .5 * L - a, y - 35], [-w * .5 * L, y], [-w * .5 * L - a, y + 35]], .15); }
   } else {
     cara([[-w, -t], [w, -t]], .3); cara([[-w, t], [w, t]], .3); const r = ram, y = pred ? pred * (t + r / 2) : o.smer === 'S' ? 0 : S * (t - r / 2), n = +o.typ, d = o.s / n;
@@ -46,21 +58,22 @@ const VYZVY = { TYP: 'Druh', CISLO: 'Číslo', OZN: 'Označení', SIRKA: 'Šíř
 const znacka = (v, o, p, u, h, styl) => {
   const U = 1 / v.naMm(), k = o.m, n = [-sin(u), cos(u)], B = [p[0] + n[0] * o.d * U, p[1] + n[1] * o.d * U], z1 = o.d < 0 ? -1 : 1, st = z1 * (o.t / 2 + (Math.abs(o.d) - 4 * k - o.t / 2) / 2) * U, S = [p[0] + n[0] * st, p[1] + n[1] * st], a = uhelCteni(u + PI / 2), q = [-sin(a) * 2.2 * k * U, cos(a) * 2.2 * k * U];
   const t = (tag, x, vyska, s, uhel) => ({ t: 'text', tag, s: String(s), p: x, v: vyska * k * U, uhel, zar: 1, svis: 2, styl, hl: '0', barva: 0, tl: -2 });
-  return [...(o.druh === 'DVERE' ? [t('TYP', [B[0], B[1] + 1.9 * k * U], 1.9, h.TYP ?? 'D', 0), t('CISLO', [B[0], B[1] - 1.9 * k * U], 1.9, h.CISLO ?? '01', 0)] : [t('OZN', B, 1.9, h.OZN ?? 'O01', 0)]), ...(o.druh === 'DVERE' ? [t('SIRKA', [S[0] + q[0], S[1] + q[1]], 2, h.SIRKA ?? o.s, a), t('VYSKA', [S[0] - q[0], S[1] - q[1]], 2, h.VYSKA ?? vyskaText(o), a)] : [])]; // okno nese jen bublinu, rozměry jsou ve Vlastnostech
+  return [...(o.druh === 'DVERE' ? [t('TYP', [B[0], B[1] + 1.9 * k * U], 1.9, h.TYP ?? 'D', 0), t('CISLO', [B[0], B[1] - 1.9 * k * U], 1.9, h.CISLO ?? '01', 0)] : [t('OZN', B, 1.9, h.OZN ?? 'O01', 0)]), ...(o.druh === 'DVERE' ? [t('SIRKA', [S[0] + q[0], S[1] + q[1]], 2, h.SIRKA ?? sirkaText(o), a), t('VYSKA', [S[0] - q[0], S[1] - q[1]], 2, h.VYSKA ?? vyskaText(o), a)] : [])]; // okno nese jen bublinu, rozměry jsou ve Vlastnostech
 };
-const vyskaText = o => o.par ? `${o.v}(${o.par})` : String(o.v);
+const vyskaText = o => o.par ? `${o.v}(${o.par})` : o.nv ? `${o.v}+${o.nv}` : String(o.v), sirkaText = o => boky(o) ? `${pruchod(o)}+${boky(o)}` : String(o.s); // první číslo je průchod, za + nadsvětlík nebo pevné díly
 const presZ = (o, z) => o.iz && (o.izs !== 'B') === (z > 0) ? o.iz : 0, minD = o => o.t / 2 + presZ(o, o.d) + (o.par ? 19 : 13) * o.m, vychoziD = (o, z) => z * Math.round((o.t / 2 + presZ(o, z) + (o.par ? 21 : 16) * o.m) / 10) * 10; // značka až za zateplením
 // Nový prvek z rozměrů. zn = {hodnoty: {CISLO…}, styl} nebo nic; natočení dělicí čáry se dopočítá, aby byla vodorovná
-const vytvor = (v, o, p, u, hl, zn) => { if (o.m) o = { ...o, ot: (Math.round(-u * 180 / PI) % 180 + 180) % 180 }; return { t: 'blok', nazev: zaloz(v, o), hl, p, sx: 1, sy: 1, uhel: u, at: o.m ? znacka(v, o, p, u, (zn || {}).hodnoty || {}, (zn || {}).styl) : [] }; };
+const vytvor = (v, o, p, u, hl, zn) => { o = cleneni(o); if (o.m) o = { ...o, ot: (Math.round(-u * 180 / PI) % 180 + 180) % 180 }; return { t: 'blok', nazev: zaloz(v, o), hl, p, sx: 1, sy: 1, uhel: u, at: o.m ? znacka(v, o, p, u, (zn || {}).hodnoty || {}, (zn || {}).styl) : [] }; };
 const uprav = (v, e, zm) => {
-  const puv = otvor(e), o = { ...puv, ...zm }, zn = { hodnoty: {}, styl: undefined }; delete o.p; delete o.hodnoty; for (const a of e.at || []) { zn.hodnoty[a.tag] = a.s; zn.styl = a.styl; } if (zn.hodnoty.SIRKA === String(puv.s)) delete zn.hodnoty.SIRKA; if (zn.hodnoty.VYSKA === vyskaText(puv)) delete zn.hodnoty.VYSKA; Object.assign(zn.hodnoty, zm.hodnoty);
+  const puv = otvor(e), o = cleneni({ ...puv, ...zm }), zn = { hodnoty: {}, styl: undefined }; delete o.p; delete o.hodnoty; for (const a of e.at || []) { zn.hodnoty[a.tag] = a.s; zn.styl = a.styl; } if (zn.hodnoty.SIRKA === sirkaText(puv)) delete zn.hodnoty.SIRKA; if (zn.hodnoty.VYSKA === vyskaText(puv)) delete zn.hodnoty.VYSKA; Object.assign(zn.hodnoty, zm.hodnoty);
   if (o.m && zm.smer && zm.smer !== puv.smer && o.druh === 'DVERE' && zm.d === undefined) o.d = -o.d; if (o.m && Math.abs(o.d) < minD(o)) o.d = vychoziD(o, o.d < 0 ? -1 : 1); // bublina zůstává na druhé straně než křídlo
-  const n = vytvor(v, o, zm.p || e.p, e.uhel, e.hl, zn); for (const k of ['barva', 'tl', 'typ', 'mt']) if (e[k] !== undefined) n[k] = e[k]; return n;
+  const px = (stredPruchodu(puv) - stredPruchodu(o)) / v.naMm(), p = zm.p || (px ? [e.p[0] + cos(e.uhel) * px, e.p[1] + sin(e.uhel) * px] : e.p); // přidaný pevný díl nesmí posunout průchod
+  const n = vytvor(v, o, p, e.uhel, e.hl, zn); for (const k of ['barva', 'tl', 'typ', 'mt']) if (e[k] !== undefined) n[k] = e[k]; return n;
 };
 // Po otočení nebo zrcadlení: popis zase vodorovně, zrcadlený blok jako obyčejný s přehozenou stranou
 const srovnej = (v, e) => { const o = otvor(e); if (!o || abs(abs(e.sx) - 1) > 1e-9) return e; if (e.sy < 0) { const z = { smer: { V: 'N', N: 'V', S: 'S', P: 'Q', Q: 'P' }[o.smer], ...(o.m ? { d: -o.d } : {}), ...(o.iz ? { izs: o.izs === 'B' ? 'A' : 'B' } : {}) }; return uprav(v, { ...e, sy: 1 }, z); } return o.m ? uprav(v, e, {}) : e; };
 const uchopy = (v, e) => { // ostění mění šířku a protější strana stojí; bublina jede po ose
-  const o = otvor(e), U = 1 / v.naMm(), c = [cos(e.uhel), sin(e.uhel)], bub = o.m ? [[[e.p[0] - c[1] * o.d * U, e.p[1] + c[0] * o.d * U], q => { let d = (-(q[0] - e.p[0]) * c[1] + (q[1] - e.p[1]) * c[0]) / U; d = (d < 0 ? -1 : 1) * max(minD(o), Math.round(abs(d) / 10) * 10); return uprav(v, e, { d: Math.round(d) }); }, 'značka']] : []; return [...bub, ...[-1, 1].map(k => [[e.p[0] + c[0] * k * o.s / 2 * U, e.p[1] + c[1] * k * o.s / 2 * U], q => { const pev = [e.p[0] - c[0] * k * o.s / 2 * U, e.p[1] - c[1] * k * o.s / 2 * U], s = max(100, Math.round(((q[0] - pev[0]) * c[0] + (q[1] - pev[1]) * c[1]) * k / U / 10) * 10); return uprav(v, e, { s, p: [pev[0] + c[0] * k * s / 2 * U, pev[1] + c[1] * k * s / 2 * U] }); }, 'ostění'])];
+  const o = otvor(e), U = 1 / v.naMm(), c = [cos(e.uhel), sin(e.uhel)], bub = o.m ? [[[e.p[0] - c[1] * o.d * U, e.p[1] + c[0] * o.d * U], q => { let d = (-(q[0] - e.p[0]) * c[1] + (q[1] - e.p[1]) * c[0]) / U; d = (d < 0 ? -1 : 1) * max(minD(o), Math.round(abs(d) / 10) * 10); return uprav(v, e, { d: Math.round(d) }); }, 'značka']] : []; return [...bub, ...[-1, 1].map(k => [[e.p[0] + c[0] * k * o.s / 2 * U, e.p[1] + c[1] * k * o.s / 2 * U], q => { const pev = [e.p[0] - c[0] * k * o.s / 2 * U, e.p[1] - c[1] * k * o.s / 2 * U], s = max(boky(o) + minPruchod(o), Math.round(((q[0] - pev[0]) * c[0] + (q[1] - pev[1]) * c[1]) * k / U / 10) * 10); return uprav(v, e, { s, p: [pev[0] + c[0] * k * s / 2 * U, pev[1] + c[1] * k * s / 2 * U] }); }, 'ostění'])];
 };
 // Najde stěnu pod bodem: dvě rovnoběžné hrany. Vrací osu, tloušťku v mm a rozsah úseku.
 const NENI = /^(osy?|axis|guidelines?|kóty|koty|texty?|výřezy|defpoints|rozpiska)$/i, CARA_NENI = /cerch|čerch|dash|center|izol|batt/i;
@@ -79,6 +92,6 @@ const stena = (v, seznam, p, dosah) => {
 // Osa se značkou: čára od a do b s přesahem 8 mm papíru a kroužek s označením před bodem a. k = jednotek výkresu na 1 mm papíru
 const osa = (v, a, b, ozn, k, hl, styl) => { const l = hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], p = 8 * k, r = 4 * k, A = [a[0] - d[0] * p, a[1] - d[1] * p], B = [b[0] + d[0] * p, b[1] + d[1] * p], S = [A[0] - d[0] * r, A[1] - d[1] * r]; return [{ t: 'cara', hl, b: [A, B], uz: false }, { t: 'kruh', hl, s: S, r, typ: 'Continuous' }, { t: 'text', hl, s: String(ozn), p: S, v: 3.5 * k, uhel: 0, zar: 1, svis: 2, styl }]; };
 const dalsiOsa = (znacky, svisla) => { if (svisla) return String(znacky.reduce((m, s) => /^\d+$/.test(s) ? max(m, +s) : m, 0) + 1); const m = znacky.reduce((m, s) => /^[A-Z]$/.test(s) ? max(m, s.charCodeAt(0)) : m, 64); return String.fromCharCode(min(90, m + 1)); }; // svislé osy číslem, vodorovné písmenem
-Object.assign(OS, { osa, dalsiOsa, TYPY_OTVORU: TYPY, VYCHOZI_OTVOR: VYCHOZI, otvor, vytvorOtvor: vytvor, upravOtvor: uprav, srovnejOtvor: srovnej, vychoziZnacka: vychoziD, uchopyOtvoru: uchopy, stena });
+Object.assign(OS, { osa, dalsiOsa, TYPY_OTVORU: TYPY, VYCHOZI_OTVOR: VYCHOZI, otvor, vytvorOtvor: vytvor, upravOtvor: uprav, srovnejOtvor: srovnej, vychoziZnacka: vychoziD, uchopyOtvoru: uchopy, stena, cleneniOtvoru: cleneni, pruchodOtvoru: pruchod, stredPruchodu, vyrobekOtvoru: vyrobek, MIN_PEVNY: PEVNY, MIN_KRIDLO: KRIDLO });
 if (typeof module !== 'undefined') module.exports = OS;
 })(typeof window !== 'undefined' ? window : globalThis);
