@@ -13,7 +13,7 @@ t('žádné cizí balíčky: bez package.json, zámků a složky node_modules', 
 });
 
 t('žádné cizí balíčky: program načítá jen své soubory a moduly Node', () => {
-  const vestavene = new Set(require('module').builtinModules), smi = { 'test/prohlizec.js': new Set(['playwright']) }; // zkouška v prohlížeči běží jen v CI, balíček se do repozitáře neukládá
+  const vestavene = new Set(require('module').builtinModules), smi = { 'test/prohlizec.js': new Set(['playwright']), 'test/pruvodce.js': new Set(['playwright']) }; // zkouška v prohlížeči běží jen v CI, balíček se do repozitáře neukládá
   for (const f of js) for (const m of cti(f).matchAll(/\brequire\(\s*(['"`])([^'"`]+)\1\s*\)/g)) { const q = m[2].replace(/^node:/, ''); if (q.startsWith('.') || q.startsWith('/') || q.includes('${')) continue; a(vestavene.has(q) || (smi[f] || new Set()).has(q), `${f} načítá cizí balíček „${q}“`); }
   for (const f of js.filter(q => /^(vykres|pluginy)\//.test(q))) { const s = cti(f); a(!/\bimport\s*\(|^\s*import\s.+from\s/m.test(s), f + ' používá import'); a(!/\bfetch\s*\(\s*['"`]https?:/.test(s) && !/importScripts\s*\(/.test(s), f + ' stahuje z internetu'); }
 });

@@ -24,7 +24,7 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 
 ## Poprvé v AutoEd?
 
-V úvodním okně nebo přes **Průvodce** v horní liště si vyber jednu z pěti kapitol. Začít můžeš základy kreslení, půdorysem a bloky, nastavením výkresu, automatizací nebo kreslením s agentem. Každá kapitola má vlastní cvičnou záložku. Předání agentovi v ní probíhá jen jako místní simulace.
+V úvodním okně nebo přes **Průvodce** v horní liště si vyber jednu ze šesti kapitol. Začít můžeš základy kreslení, půdorysem a bloky, nastavením výkresu, automatizací, podkladem z PDF nebo kreslením s agentem. Každá kapitola má vlastní cvičnou záložku. Předání agentovi v ní probíhá jen jako místní simulace.
 
 **Ukaž mi** přehraje pohyb myši, kliknutí i zadání kláves bez kreslení. Pak si krok vyzkoušej sám. Například u místnosti klikni na první roh, posuň myš doprava nahoru a zadej `4000` → `Tab` → `3000` → `Enter`. Po splnění se objeví další krok. Můžeš také krok přeskočit, vrátit se nebo průvodce ukončit. K rozpracované kapitole se vrátíš ve stejném prohlížeči přes **Průvodce**.
 
@@ -120,6 +120,7 @@ U každého pull requestu běží automaticky:
 - `node test/vykres.js`, `node test/dwg.js` a `node test/pdf.js`: testy jádra, čtení a zápisu.
 - `node test/hlaseni.js`: text hlášení chyby a služba, která z něj založí issue.
 - `node test/prohlizec.js chromium` a `webkit`: program se v prohlížeči načte bez chyb a jde v něm kreslit. WebKit je jádro prohlížeče Safari.
+- `node test/pruvodce.js chromium` a `webkit`: každý krok průvodce jde splnit přesně podle své ukázky.
 
 První tři příkazy pustíš i u sebe, nepotřebují nic kromě Node. Zkouška v prohlížeči potřebuje Playwright, postup je na začátku souboru `test/prohlizec.js`.
 

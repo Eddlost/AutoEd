@@ -1,5 +1,5 @@
 // node test/vykres.js
-const OS = require('../vykres/dxf.js'); require('../vykres/podpora.js'); require('../vykres/otvory.js'); require('../vykres/skica.js'); require('../vykres/znacky.js'); require('../vykres/teren.js'); require('../vykres/sablona.js'); globalThis.OS = OS; require('../pluginy/architektura.js'); const a = require('assert'), fs = require('fs'), path = require('path');
+const OS = require('../vykres/dxf.js'); require('../vykres/podpora.js'); require('../vykres/otvory.js'); require('../vykres/skica.js'); require('../vykres/pdf.js'); require('../vykres/znacky.js'); require('../vykres/teren.js'); require('../vykres/sablona.js'); globalThis.OS = OS; require('../pluginy/architektura.js'); const a = require('assert'), fs = require('fs'), path = require('path');
 let n = 0; const t = (jm, f) => { f(); n++; console.log('OK  ' + jm); }, H = 'Konstrukce v řezu', blizko = (x, y, e = 1e-6) => a(Math.abs(x - y) < e, `${x} ≠ ${y}`);
 const cara = (b, uz = false) => ({ t: 'cara', hl: H, b, uz }), obd = (x, y, w, h) => cara([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true);
 const us = v => v.rovne(v.model);
@@ -378,8 +378,8 @@ t('šikmá kóta ukáže skutečnou délku, úhlová kóta úhel ve stupních', 
   const g = OS.uhlovaKota([0, 0], [1000, 0], [0, 0], [0, 1000], [3000, 3000], o), ob = g.find(e => e.t === 'oblouk'); blizko(ob.a1 - ob.a0, Math.PI / 2); a.equal(g.filter(e => e.t === 'cara').length, 4); // krátké úsečky: vynášecí čáry k oblouku a dvě čárky
 });
 const kurz = require('../vykres/pruvodce.js');
-t('průvodce má pět samostatných kapitol a u každého kroku pokyn, ukázku a kontrolu', () => {
-  a.deepEqual(kurz.kapitoly.map(k => k.id), ['zaklady','pudorys','nastaveni','automatizace','agent']);
+t('průvodce má šest samostatných kapitol a u každého kroku pokyn, ukázku a kontrolu', () => {
+  a.deepEqual(kurz.kapitoly.map(k => k.id), ['zaklady','pudorys','nastaveni','automatizace','podklad','agent']);
   for (const k of kurz.kapitoly) {
     a(k.nazev.trim() && k.kroky.length);
     for (const krok of k.kroky) {
@@ -387,7 +387,7 @@ t('průvodce má pět samostatných kapitol a u každého kroku pokyn, ukázku a
       a.equal(typeof krok.hotovo, 'function');
       a(krok.ukazka.length);
       for (const cil of krok.ukazka) {
-        a(cil.na || cil.model || cil.mistnost || cil.zarizeni || cil.kota || cil.vyrez || cil.klavesy?.length, krok.nadpis);
+        a(cil.na || cil.model || cil.mistnost || cil.zarizeni || cil.kota || cil.vyrez || cil.okrajVyrezu || cil.dvere || cil.schody || cil.podklad || cil.klavesy?.length, krok.nadpis);
       }
     }
   }
