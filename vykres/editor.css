@@ -64,6 +64,9 @@ input::placeholder,#prikaz::placeholder {color:var(--s)}
 .filtr {display:flex;gap:8px;margin:0 12px 10px}
 .filtr input {padding:7px 10px}
 #hladiny {border-color:var(--linka);min-height:56px}
+/* v nízkém okně se zmenší Vlastnosti (posouvají se samy) a pak se posouvá celý panel; seznam hladin se nesmí smrsknout pod svůj obsah */
+#zHl:not([hidden]),#zRef:not([hidden]) {min-height:210px}
+#vlast {min-height:110px}
 .hl1 {grid-template-columns:21px 20px 17px minmax(0,1fr) 32px 47px;min-height:28px}
 .hl1 span {font-size:12px;cursor:pointer}
 .hl1 .prazdna {color:#acbdcf}

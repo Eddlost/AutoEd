@@ -127,18 +127,31 @@ const pulPasu = (T, lts, mt = 1) => { if (!T) return 0; const q = T.vzor.find(x 
 // Rovnoběžná lomená čára ve vzdálenosti d vlevo (d < 0 vpravo), rohy na pokos
 const odsad = (b, uz, d) => { const n = b.length, N = []; for (let i = 0; i < n - (uz ? 0 : 1); i++) { const a = b[i], c = b[(i + 1) % n], l = hypot(c[0] - a[0], c[1] - a[1]) || 1; N.push([-(c[1] - a[1]) / l, (c[0] - a[0]) / l]); } if (!N.length) return b;
   return b.map((p, i) => { const u = N[uz ? (i + N.length - 1) % N.length : max(0, i - 1)], w = N[uz ? i % N.length : min(N.length - 1, i)], m = [u[0] + w[0], u[1] + w[1]], q = m[0] * u[0] + m[1] * u[1]; return q < .2 ? [p[0] + w[0] * d, p[1] + w[1] * d] : [p[0] + m[0] * d / q, p[1] + m[1] * d / q]; }); };
+// Úsečky v mřížce: blizke(i) vrátí čísla úseček, které mohou úsečku i protnout, vzestupně. Bez ní by se porovnávala každá s každou.
+const mrizka = (usecky, R, o, tol) => {
+  const n = max(1, min(256, Math.ceil(Math.sqrt(usecky.length)))), dx = (o[2] - o[0]) / n || 1, dy = (o[3] - o[1]) / n || 1, X = x => max(0, min(n - 1, Math.floor((x - o[0]) / dx))), Y = y => max(0, min(n - 1, Math.floor((y - o[1]) / dy)));
+  const pole = new Map(), bunky = usecky.map((u, i) => { // šikmá úsečka zabere jen buňky, kterými prochází, ne celý svůj rám
+    const [a, b] = u[0][0] <= u[1][0] ? u : [u[1], u[0]], sikmo = b[0] - a[0] > tol, k = sikmo ? (b[1] - a[1]) / (b[0] - a[0]) : 0, B = [], x0 = X(R[i][0] - tol), x1 = X(R[i][2] + tol);
+    for (let x = x0; x <= x1; x++) {
+      let d = R[i][1], h = R[i][3]; if (sikmo && x1 > x0) { const p = a[1] + k * (max(a[0], o[0] + x * dx - tol) - a[0]), q = a[1] + k * (min(b[0], o[0] + (x + 1) * dx + tol) - a[0]); d = max(d, min(p, q)); h = min(h, max(p, q)); }
+      for (let y = Y(d - tol), y1 = Y(h + tol); y <= y1; y++) { const c = x * n + y; B.push(c); const v = pole.get(c); if (v) v.push(i); else pole.set(c, [i]); }
+    }
+    return B; });
+  const videt = new Int32Array(usecky.length).fill(-1);
+  return i => { const v = []; for (const c of bunky[i]) for (const j of pole.get(c)) if (videt[j] !== i) { videt[j] = i; v.push(j); } return v.sort((a, b) => a - b); };
+};
 // Najdi uzavřenou oblast kolem bodu: projde síť úseček po levé ruce. usecky = [[a,b]]
 const oblast = (p, usecky) => {
   const body = [], klic = new Map(), o = ram(usecky.flat()), tol = max(o[2] - o[0], o[3] - o[1], 1e-6) * 1e-7, id = q => {
-    const gx = round(q[0] / tol / 4), gy = round(q[1] / tol / 4);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const n = klic.get((gx + i) + ',' + (gy + j)); if (n !== undefined && vzd(body[n], q) < tol * 4) return n; }
-    klic.set(gx + ',' + gy, body.push([q[0], q[1]]) - 1); return body.length - 1;
+    const g = round((q[0] - o[0]) / tol / 4) * 2 ** 26 + round((q[1] - o[1]) / tol / 4); // klíč je číslo, text by při šrafování brzdil
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const n = klic.get(g + i * 2 ** 26 + j); if (n !== undefined && vzd(body[n], q) < tol * 4) return n; }
+    klic.set(g, body.push([q[0], q[1]]) - 1); return body.length - 1;
   };
   const sousedi = [], hrana = (a, b) => { if (a === b) return; (sousedi[a] = sousedi[a] || new Set()).add(b); (sousedi[b] = sousedi[b] || new Set()).add(a); };
-  const R = usecky.map(u => ram(u));
+  const R = usecky.map(u => ram(u)), blizke = mrizka(usecky, R, o, tol);
   usecky.forEach((u, i) => {
     const rez = [[0, u[0]], [1, u[1]]], d = vzd(u[0], u[1]); if (d < tol) return;
-    usecky.forEach((w, j) => {
+    blizke(i).forEach(j => { const w = usecky[j];
       if (i === j || R[i][0] > R[j][2] + tol || R[j][0] > R[i][2] + tol || R[i][1] > R[j][3] + tol || R[j][1] > R[i][3] + tol) return;
       const q = prusecik(u[0], u[1], w[0], w[1], false), dw = vzd(w[0], w[1]);
       if (q) { if (q.t > -tol / d && q.t < 1 + tol / d && q.s > -tol / dw && q.s < 1 + tol / dw) rez.push([q.t, q]); }
@@ -146,10 +159,10 @@ const oblast = (p, usecky) => {
     });
     rez.sort((a, b) => a[0] - b[0]); for (let k = 1; k < rez.length; k++) hrana(id(rez[k - 1][1]), id(rez[k][1]));
   });
-  const smycka = (a, b) => { // projdi stěnu vlevo od hrany a→b
+  const smycka = (a, b, prosle) => { // projdi stěnu vlevo od hrany a→b
     const v = [a]; let x = a, y = b, n = 0;
     do {
-      v.push(y); const z = atan2(body[x][1] - body[y][1], body[x][0] - body[y][0]); let nej = -1, uh = 1 / 0;
+      if (prosle) prosle.add(x * body.length + y); v.push(y); const z = atan2(body[x][1] - body[y][1], body[x][0] - body[y][0]); let nej = -1, uh = 1 / 0;
       for (const s of sousedi[y]) { let d = z - atan2(body[s][1] - body[y][1], body[s][0] - body[y][0]); while (d <= EPS) d += TAU; if (s === x) d = TAU; if (d < uh) { uh = d; nej = s; } }
       x = y; y = nej; if (++n > 20000) return null;
     } while (x !== a || y !== b);
@@ -157,8 +170,9 @@ const oblast = (p, usecky) => {
   };
   const hrany = []; sousedi.forEach((s, a) => s && s.forEach(b => { if (a < b) hrany.push([a, b]); }));
   const pres = hrany.map(([a, b]) => { const A = body[a], B = body[b]; if ((A[1] > p[1]) === (B[1] > p[1])) return null; const x = A[0] + (B[0] - A[0]) * (p[1] - A[1]) / (B[1] - A[1]); return x > p[0] ? { x, a, b } : null; }).filter(Boolean).sort((a, b) => a.x - b.x);
+  const prosle = new Set(); // hrany stěn, které bod neobsahují: další hrana téže stěny se už neprochází
   for (const h of pres) {
-    const [a, b] = body[h.a][1] < body[h.b][1] ? [h.a, h.b] : [h.b, h.a], s = smycka(a, b);
+    const [a, b] = body[h.a][1] < body[h.b][1] ? [h.a, h.b] : [h.b, h.a]; if (prosle.has(a * body.length + b)) continue; const s = smycka(a, b, prosle);
     if (s && plocha(s) > 0 && uvnitr(p, [s])) { // vnitřní díry: zbylé obrysy uvnitř oblasti
       const diry = [], hotovo = new Set(), vnejsi = new Set(s.map(q => id(q)));
       for (const [c, d] of hrany) for (const [e, f] of [[c, d], [d, c]]) {
