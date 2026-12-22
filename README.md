@@ -92,6 +92,7 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `vykres/dwg.js` | čtení DWG a převod na DXF; logika podle ACadSharp (MIT) |
 | `vykres/dxf.js` | čtení a zápis DXF, prázdný výkres, rozpiska |
 | `vykres/otvory.js` | dveře, okna a hledání stěny |
+| `vykres/znacky.js` | výšková kóta a osa jako blok s atributem |
 | `vykres/skica.js` | místnosti, stěny z místností, tabulky, schody, knihovna |
 | `pluginy/architektura.js` | bloky pro architekturu; vzor, jak napsat vlastní plugin |
 | `vykres/teren.js` | připojené výkresy, síť z vrstevnic, roviny, kubatury |
