@@ -2,7 +2,8 @@
 (function (root) {
 'use strict';
 const na = (na, popis) => ({ na, popis, klik:true });
-const nastroj = k => na('#nastroje [data-n="' + k + '"]');
+// Nástroj, který je právě schovaný v nabídce, ukáže její šipka.
+const nastroj = k => na('#nastroje [data-n="' + k + '"],#nastroje [data-dalsi~="' + k + '"]');
 const bod = (x,y) => ({ model:[x,y], klik:true });
 const psat = (...klavesy) => ({ klavesy });
 const rozmery = psat('4000','Tab','3000','Enter');
@@ -46,14 +47,14 @@ const kapitoly = [
       [nastroj('dvere'),roh(.35,0),roh(.22,.3)],prikaz('dvere',e => root.OS.otvor(e)?.druh === 'DVERE')),
     krok('Okno · OK', 'Klikni na horní stěnu a ukaž, na které straně má být bublina okna. Polohu rámu nastavíš vpravo v poli Rám: uprostřed, u líce nebo předsazené před stěnu.',
       [nastroj('okno'),roh(.5,1),roh(.5,1.3)],prikaz('okno',e => root.OS.otvor(e)?.druh === 'OKNO')),
-    krok('Schody · SCH', 'Spusť Schody a zvol „Jiný tvar, jedním klikem“. Vpravo ve Vlastnostech zvol Tvar „do L s kosými stupni“ a klikni do volného místa vpravo od místnosti. Rovné, do L a do U umístíš body na referenční čáře.',
-      [nastroj('schody'),na('#volby button:last-child','Jiný tvar, jedním klikem'),na('#vlast select[aria-label="Tvar"]','Tvar: do L s kosými stupni'),bod(2900,-1500)],prikaz('schody',e => !!root.OS.schody(e) && root.OS.schody(e).tvar !== 'I')),
+    krok('Schody · SCH', 'Šipkou u Schodů otevři nabídku a zvol „Jiný tvar, jedním klikem“. Vpravo ve Vlastnostech zvol Tvar „do L s kosými stupni“ a klikni do volného místa vpravo od místnosti. Rovné, do L a do U umístíš body na referenční čáře.',
+      [na('#nastroje [data-dalsi~="schody"]','Šipka: tvary schodiště'),na('#varianty [data-v="j"]','Jiný tvar, jedním klikem'),na('#vlast select[aria-label="Tvar"]','Tvar: do L s kosými stupni'),bod(2900,-1500)],prikaz('schody',e => !!root.OS.schody(e) && root.OS.schody(e).tvar !== 'I')),
     krok('Knihovna bloků · KN', 'Otevři knihovnu. Do vyhledávání napiš WC a stiskni Enter pro výběr prvního výsledku.',
       [na('#katalog'),psat('WC','Enter')],s => !!s.vkladany?.rez,{vyberBloku:true}),
     krok('Otočení a řez', 'Při vkládání přepni ve Vlastnostech na Řez a zpět na Půdorys. Mezerníkem otoč předmět o 90° a klikni do místnosti.',
       [na('#vlast .pohled button:last-child','Řez'),na('#vlast .pohled button:first-child','Půdorys'),psat('Mezerník'),roh(.78,.7)],
       s => s.prepnuto && s.nove.some(e => root.OS.zarizeni(e)?.b.rez && Math.abs(e.uhel) > .001),{vybaveni:true}),
-    krok('Vlastní blok · B', 'Vyber vložený předmět a spusť Vytvořit. Klikni na bod vložení, zadej název a potvrď Vytvořit.',
+    krok('Vlastní blok · B', 'Vyber vložený předmět a spusť Nový blok. Klikni na bod vložení, zadej název a potvrď Vytvořit.',
       [{zarizeni:true,klik:true},nastroj('novyBlok'),{zarizeni:true,klik:true},psat('Sestava','Vytvořit')],prikaz('novyBlok'))
   ]},
   { id:'nastaveni', nazev:'Nastavení výkresu', kroky:[
@@ -202,7 +203,7 @@ function prehravac(duch) {
       }
       document.querySelectorAll('.cilLekce').forEach(e => e.classList.remove('cilLekce'));
       const c = cil(k);
-      bublina.textContent = k.popis || '';
+      bublina.textContent = k.popis || (k.na && document.querySelector(k.na)?.classList.contains('vice') ? 'Šipkou otevři nabídku a vyber nástroj' : '');
       if (!c) {
         bublina.textContent = k.popis || 'Cíl není vidět. Zkontroluj předchozí krok a pohled.';
         umisti();
