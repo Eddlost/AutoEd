@@ -106,7 +106,7 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `hlaseni/` | tlačítko Nahlásit chybu a služba, která z hlášení založí issue ([návod](hlaseni/README.md)) |
 | `test/vykres.js` | `node test/vykres.js` |
 
-**Neumí zatím:** zobrazit odkazy MULTILEADER, obrázky, upravovat úhlové a poloměrové kóty, kreslit stěnu jako jeden prvek.
+**Neumí zatím:** zobrazit odkazy MULTILEADER v souboru DXF (z DWG se převedou na čáru, šipku a text), obrázky, upravovat úhlové a poloměrové kóty, kreslit stěnu jako jeden prvek.
 
 ## Sourozenec ve 3D
 
