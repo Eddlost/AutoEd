@@ -1515,7 +1515,7 @@ let samaUkazka = 0;
 function ukazSam() {
   clearTimeout(samaUkazka);
   const s = lekce;
-  samaUkazka = setTimeout(() => { if (lekce === s && s?.krok && !s.hotovo && !uvod.open && V === cvicny && !bezi && !ceka) ukazKrok(); },900);
+  samaUkazka = setTimeout(() => { if (lekce === s && s?.krok && !s.hotovo && !uvod.open && V === cvicny && !bezi && !ceka && !vyber.size && !document.activeElement.closest('#vlast')) ukazKrok(); },900); // kdo už něco vybral nebo píše do Vlastností, tomu ukázka nesmí vzít kurzor
 }
 $('#dalsi').onclick = () => {
   if (!lekce.krok) return nabidkaKurzu();

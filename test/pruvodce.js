@@ -46,10 +46,10 @@ async function kapitola(prohlizec, adresa, id) {
       if (c.popis === 'Otoč kolečkem') await page.mouse.wheel(0, -200);
       else if (c.popis === 'Drž kolečko a táhni') { await page.mouse.down({ button: 'middle' }); await page.mouse.move(cil[0] + 50, cil[1] + 20, { steps: 3 }); await page.mouse.up({ button: 'middle' }); }
       else if (c.vyrez) await page.mouse.dblclick(...cil); else if (c.klik) await page.mouse.click(...cil);
-      await cekej(140);
+      await cekej(140); if ((c.na || '').startsWith('#vlast')) await cekej(1000); // pomalejší člověk: ukázka, která se spouští sama, mu nesmí vzít kurzor z pole
     }
     for (let i = 0; i < 80 && await nadpis() === k.nadpis; i++) await cekej(100);
-    a.notEqual(await nadpis(), k.nadpis, `${id}: krok „${k.nadpis}“ se podle ukázky nesplnil`);
+    if (await nadpis() === k.nadpis) a.fail(`${id}: krok „${k.nadpis}“ se podle ukázky nesplnil. Stav: ` + await page.evaluate(() => JSON.stringify({ prikaz: document.querySelector('#prikaz').value, kurzor: document.activeElement.outerHTML.slice(0, 90), vlastnosti: document.querySelector('#vlast').innerText.slice(0, 250) })));
   }
   a.deepEqual(chyby, []); console.log(`OK  ${id}: ${kroky.length} kroků jde splnit podle ukázky`); return kroky.length;
 }
