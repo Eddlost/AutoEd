@@ -280,7 +280,9 @@ function prehravac(duch) {
         ring.hidden = true;
       } else await cekej(650);
     }
-    if (!signal.aborted) stop();
+    if (signal.aborted) return;
+    stop();
+    return true; // přehrála se celá
   }
   return {ukaz,stop,cil};
 }

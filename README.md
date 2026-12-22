@@ -26,7 +26,7 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 
 V úvodním okně nebo přes **Průvodce** v horní liště si vyber jednu ze šesti kapitol. Začít můžeš základy kreslení, půdorysem a bloky, nastavením výkresu, automatizací, podkladem z PDF nebo kreslením s agentem. Každá kapitola má vlastní cvičnou záložku. Předání agentovi v ní probíhá jen jako místní simulace.
 
-**Ukaž mi** přehraje pohyb myši, kliknutí i zadání kláves bez kreslení. Pak si krok vyzkoušej sám. Například u místnosti klikni na první roh, posuň myš doprava nahoru a zadej `4000` → `Tab` → `3000` → `Enter`. Po splnění se objeví další krok. Můžeš také krok přeskočit, vrátit se nebo průvodce ukončit. K rozpracované kapitole se vrátíš ve stejném prohlížeči přes **Průvodce**.
+**Ukaž mi** přehraje pohyb myši, kliknutí i zadání kláves bez kreslení. Když začneš něco dělat, ukázka zmizí. Po dvou sekundách bez činnosti začne znovu. Pak si krok vyzkoušej sám. Například u místnosti klikni na první roh, posuň myš doprava nahoru a zadej `4000` → `Tab` → `3000` → `Enter`. Po splnění se objeví další krok. Můžeš také krok přeskočit, vrátit se nebo průvodce ukončit. K rozpracované kapitole se vrátíš ve stejném prohlížeči přes **Průvodce**.
 
 Tlačítko **Nástroje** přepíná mezi popisky a kompaktními ikonami. Šipka v rohu nástroje otevře další možnosti, například tvary schodiště. Klik na nástroj pak spustí tu, kterou jsi použil naposledy. Vpravo můžeš hledat hladiny i bez diakritiky.
 

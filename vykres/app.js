@@ -1504,22 +1504,30 @@ uvod.onclose = () => {
 };
 $('#ukoncit').onclick = () => { ukonciLekci(); uklidKrok(); };
 function ukazKrok() {
-  if (!lekce?.krok) return;
+  const s = lekce;
+  if (!s?.krok) return;
+  clearTimeout(samaUkazka);
   $('#dalsi').textContent = 'Ukaž znovu';
-  prikaz.focus();
-  const ukazka = lekce.krok.ukazka;
-  prehravac.ukaz(lekce.krok.vybaveni && !bezi?.b ? lekce.kap.kroky[lekce.i-1].ukazka : ukazka);
+  prehravac.ukaz(s.krok.vybaveni && !bezi?.b ? s.kap.kroky[s.i-1].ukazka : s.krok.ukazka)
+    .then(cela => { if (cela && lekce === s) ukazSam(NECINNOST); });
 }
-// Ukázka kroku se spustí sama chvíli po jeho zobrazení. Tlačítko ji jen zopakuje.
-let samaUkazka = 0;
-function ukazSam() {
+// Ukázka se spustí sama chvíli po zobrazení kroku. Činnost ji zastaví, po dvou sekundách klidu začne znovu.
+// Kurzor nechává, kde je: člověk může mít rozepsané pole nebo příkaz.
+const NECINNOST = 2000;
+let samaUkazka = 0, drziMys = false;
+function ukazSam(za = 900) {
   clearTimeout(samaUkazka);
   const s = lekce;
-  samaUkazka = setTimeout(() => { if (lekce === s && s?.krok && !s.hotovo && !uvod.open && V === cvicny && !bezi && !ceka && !vyber.size && !document.activeElement.closest('#vlast')) ukazKrok(); },900); // kdo už něco vybral nebo píše do Vlastností, tomu ukázka nesmí vzít kurzor
+  if (!s?.krok || s.hotovo || s.krok.odpoved) return;
+  samaUkazka = setTimeout(() => {
+    if (lekce !== s || s.hotovo || V !== cvicny) return;
+    if (drziMys || document.hidden || document.querySelector('dialog[open]')) ukazSam(NECINNOST);
+    else ukazKrok();
+  },za);
 }
 $('#dalsi').onclick = () => {
   if (!lekce.krok) return nabidkaKurzu();
-  clearTimeout(samaUkazka);
+  prikaz.focus();
   ukazKrok();
 };
 for (const [id,d] of [['#zpetLekce',-1],['#preskocKrok',1]]) $(id).onclick = () => {
@@ -1528,8 +1536,13 @@ for (const [id,d] of [['#zpetLekce',-1],['#preskocKrok',1]]) $(id).onclick = () 
   nastavKrok(i);
   zaloha();
 };
-for (const udalost of ['pointerdown','keydown','resize','wheel']) addEventListener(udalost,() => {
-  if (!$('#duch').hidden) prehravac.stop();
+for (const udalost of ['pointerdown','pointerup','pointercancel','pointermove','keydown','resize','wheel']) addEventListener(udalost,e => {
+  if (udalost.startsWith('pointer')) drziMys = e.buttons > 0;
+  if (!lekce) return;
+  const hraje = !$('#duch').hidden;
+  if (hraje && /^pointer(move|up|cancel)$/.test(udalost)) return; // pohyb myši běžící ukázku neruší
+  if (hraje) prehravac.stop();
+  ukazSam(NECINNOST);
 },true);
 // Ukázka používá stejné křivky jako knihovna.
 for (const [jmenoBloku,x,y,velikost,uhel] of [
