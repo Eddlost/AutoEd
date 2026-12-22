@@ -155,6 +155,22 @@ input::placeholder,#prikaz::placeholder {color:var(--s)}
 .kompakt #nastroje #katalog {padding:8px 3px;gap:5px}
 .kompakt #nastroje h2 {margin-top:5px;padding:6px 0 3px}
 #nastroje #katalog {position:sticky;top:0;z-index:1;box-shadow:0 -12px var(--b),0 4px var(--b)}
+/* Nástroj se šipkou a jeho nabídka */
+.deleny {position:relative;display:grid}
+#nastroje .vice {position:absolute;right:0;top:0;width:20px;height:27px;padding:0;color:var(--s)}
+#nastroje .vice::before {content:'▾';font-size:15px;line-height:1}
+#nastroje .vice:hover,#nastroje .vice[aria-expanded=true] {color:var(--aktivni);background:var(--l)}
+.kompakt #nastroje .deleny>button:first-child {padding-right:11px}
+.kompakt #nastroje .vice {width:13px;height:100%;padding:0}
+#varianty {position:fixed;z-index:8;min-width:210px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:5px;background:#2a313b;border:1px solid var(--l);border-radius:8px;box-shadow:0 8px 30px #0008}
+#varianty[hidden] {display:none}
+#varianty button {display:grid;grid-template-columns:20px 1fr auto;gap:10px;align-items:center;width:100%;padding:6px 10px;white-space:nowrap}
+#varianty button:hover {background:var(--c)}
+#varianty button:focus {background:var(--m);color:#fff;outline:0}
+#varianty svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+#varianty [aria-checked=true] span {font-weight:700}
+#varianty kbd {font:600 12px ui-monospace,monospace;color:var(--s)}
+#varianty button:focus kbd {color:#fff}
 .pohled {display:flex;gap:2px;background:var(--a);border-radius:7px;padding:3px}
 .pohled button {flex:1;text-align:center;padding:5px 3px}
 .pohled button[aria-pressed=true] {background:var(--aktivni);color:#082626}
