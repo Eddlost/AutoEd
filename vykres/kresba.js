@@ -72,7 +72,7 @@ const kresli = (v, prvky, pero, m, o) => {
   for (const e of prvky) {
     const h = v.hladina(e.hl); if (e.skryty || h.zmraz && !h.vid || !h.vid && e.t !== 'blok' || tisk && !h.tisk && e.t !== 'blok' || o.zmraz && o.zmraz.has(e.hl)) continue;
     if (o.vynech && o.vynech.has(e)) continue;
-    const r = v.rozloz(e), q = r.o, lts = o.ltsE ? v.ltscale * o.ltsE(q) : lts0; tf = o.ltsE && lts0 ? lts / lts0 : 1; if (q[2] < V[0] || q[0] > V[2] || q[3] < V[1] || q[1] > V[3]) continue;
+    const r = v.rozloz(e), q = r.o, lts = o.ltsE ? v.ltscale * o.ltsE(q, e) : lts0; tf = o.ltsE && lts0 ? lts / lts0 : 1; if (q[2] < V[0] || q[0] > V[2] || q[3] < V[1] || q[1] > V[3]) continue;
     if (!tisk && max(q[2] - q[0], q[3] - q[1]) * k < .6) continue;
     for (const g of r.g) {
       if (tisk && !g.vz.h.tisk || o.zmraz && o.zmraz.has(g.vz.h.nazev)) continue; const b = o.barva || barvaCss(g.vz.barva, o.cb, o.tma);

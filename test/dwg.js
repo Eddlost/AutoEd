@@ -7,7 +7,7 @@ const hazi = (buf, vzor) => { let e = null; try { OS.dwgNaDxf(buf); } catch (x) 
 const hlava = (jm, vel = 4096) => { const b = new Uint8Array(vel); for (let i = 0; i < 6; i++) b[i] = jm.charCodeAt(i); return b; };
 
 t('co není DWG, vyhodí srozumitelnou chybu', () => { hazi(new TextEncoder().encode('  0\nSECTION\n  2\nHEADER\n'), /není soubor DWG/); hazi(new Uint8Array(0), /není soubor DWG/); hazi(null, /nepodařilo načíst/); });
-t('staré a nepodporované verze vyhodí chybu se jménem verze', () => { hazi(hlava('AC1009'), /R11\/R12 \(AC1009\)/); hazi(hlava('AC1014'), /R14 \(AC1014\)/); hazi(hlava('AC1021'), /DWG 2007 \(AC1021\).*DWG 2018/); hazi(hlava('AC1099'), /AC1099 \(neznámá verze\).*DWG 2018/); });
+t('staré a nepodporované verze vyhodí chybu se jménem verze', () => { hazi(hlava('AC1009'), /R11\/R12 \(AC1009\)/); hazi(hlava('AC1014'), /R14 \(AC1014\)/); hazi(hlava('AC1099'), /AC1099 \(neznámá verze\).*DWG 2018/); });
 t('nesmyslná data vyhodí chybu česky', () => {
   hazi(hlava('AC1032'), /poškozený/); hazi(hlava('AC1032', 64), /poškozený/); hazi(hlava('AC1015'), /poškozený/); // formát 2000 se čte, prázdná hlavička je jen poškozený soubor
   let s = 12345; const b = hlava('AC1032', 200000); for (let i = 6; i < b.length; i++) { s = (s * 1103515245 + 12345) >>> 0; b[i] = s >>> 16; } hazi(b, /poškozený/);
@@ -30,6 +30,12 @@ t('převedený odkaz s popisem jde uložit, přečíst a přepočítat měřítk
   const { r, v } = nactiVz(VZ.v2018), zpet = OS.cti(OS.zapis(v)); a.deepStrictEqual(zpet.model.prvky.map(bezZ), v.model.prvky.map(bezZ));
   const L = r.dxf.split(/\r?\n/), cisla = new Set(); for (let i = L.indexOf('TABLES') + 1; i < L.length - 1; i += 2) if (L[i].trim() === '5') { a(!cisla.has(L[i + 1]), 'číslo prvku ' + L[i + 1] + ' je v souboru dvakrát'); cisla.add(L[i + 1]); }
   const m = OS.znackyNaMeritko(v.model.prvky.filter(e => e.hl === 'Texty'), 50, 2), sip = m.nove.find(e => e.t === 'srafa'); a.deepStrictEqual(m.nove.map(e => e.t).slice(0, 2), ['srafa', 'cara']); blB([sip.hr[0][0]], [[6000, 1000]]); bl(Math.hypot((sip.hr[0][1][0] + sip.hr[0][2][0]) / 2 - 6000, (sip.hr[0][1][1] + sip.hr[0][2][1]) / 2 - 1000), 300);
+});
+t('DWG 2007: poškozený nebo useknutý soubor skončí srozumitelnou chybou, nezasekne se', () => {
+  const b = VZ.v2007; for (const vel of [0x100, 0x480, 0x1000, b.length >> 1]) hazi(b.slice(0, vel), /poškozený/); hazi(hlava('AC1021', 60000), /poškozený/);
+  let s = 7; const nah = () => (s = (s * 1103515245 + 12345) >>> 0) >>> 8, zac = Date.now(); let chyb = 0;
+  for (let k = 0; k < 150; k++) { const c = b.slice(); for (let q = 0; q < 6; q++) c[0x80 + nah() % (c.length - 0x80)] = nah() & 255; try { OS.dwgNaDxf(c); } catch (e) { chyb++; a(/poškozený/.test(e.message), e.message); } }
+  a(chyb > 0, 'žádné poškození nevadilo'); a(Date.now() - zac < 20000, 'poškozený soubor se čte moc dlouho');
 });
 t('všechny formáty DWG dají stejný výkres', () => {
   const [prvni, ...dalsi] = Object.values(VZ).map(b => nactiVz(b).v.model.prvky.map(bezZ)); a(prvni.length > 310); for (const d of dalsi) a.deepStrictEqual(d, prvni);
