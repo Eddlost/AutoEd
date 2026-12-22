@@ -187,7 +187,7 @@ const kopie = e => { const n = { ...e }; delete n._; delete n.z; for (const k of
 const preved = (e, m) => { // prvek po transformaci, vždy nový
   const n = kopie(e), f = p => M.bod(m, p), k = hypot(m[0], m[1]), det = m[0] * m[3] - m[1] * m[2], zrc = det < 0, u = atan2(m[1], m[0]), uh = a => zrc ? u - a : u + a;
   switch (e.t) {
-    case 'krivka': n.b = e.b.map(f); break;
+    case 'krivka': case 'obraz': n.b = e.b.map(f); break;
     case 'cara': n.b = e.b.map(q => q[2] ? [...f(q), zrc ? -q[2] : q[2]] : f(q)); if (e.w) n.w = e.w * k; break;
     case 'kruh': n.s = f(e.s); n.r = e.r * k; break;
     case 'oblouk': n.s = f(e.s); n.r = e.r * k; n.a0 = uh(zrc ? e.a1 : e.a0); n.a1 = uh(zrc ? e.a0 : e.a1); break;
@@ -260,6 +260,7 @@ class Vykres {
       case 'krivka': cara(hladka(e.b, e.uz), e.uz); e.b.forEach(q => chyt.push([q[0], q[1], 'konec'])); break;
       case 'kruh': cara(oblouk(e.s, e.r, 0, TAU, PI / 36).slice(0, -1), true); chyt.push([...e.s, 'osa']); for (let i = 0; i < 4; i++) chyt.push([e.s[0] + e.r * cos(i * PI / 2), e.s[1] + e.r * sin(i * PI / 2), 'kvadrant']); break;
       case 'oblouk': { const b = oblouk(e.s, e.r, e.a0, e.a1); cara(b, false); chyt.push([...e.s, 'osa'], [...b[0], 'konec'], [...b[b.length - 1], 'konec'], [...b[b.length >> 1], 'střed']); break; }
+      case 'obraz': { const [a, b, c] = e.b, r = [a, b, [b[0] + c[0] - a[0], b[1] + c[1] - a[1]], c]; v.push({ k: 'obraz', hr: [r], b: e.b, data: e.data, vz }); for (const q of r) chyt.push([...q, 'konec']); break; } // rastr v podkladu: levý dolní, pravý dolní a levý horní roh
       case 'sit': e.b.forEach(h => cara(h, true)); break;
       case 'bod': cara([e.p, e.p]); chyt.push([...e.p, 'bod']); break;
       case 'text': if (!e.skryty) { v.push({ k: 'text', e: e.sablona && !e.s ? { ...e, s: e.tag } : e, vz }); chyt.push([...e.p, 'vložení']); } break;

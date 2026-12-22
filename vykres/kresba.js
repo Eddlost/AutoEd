@@ -19,6 +19,12 @@ OS.Vykres.prototype.radky = function (e) { return zalom(this, e); };
 // ── barvy ──
 const CITELNE = { 2: '#b39500', 3: '#0b9a2d', 4: '#008fa3', 9: '#9aa0a6' }, jas = h => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) / 255; }, NA_TMAVEM = { 0: '#f2f4f5', 7: '#f2f4f5', 5: '#5c7cff', 8: '#8d959c' }, cerno = h => { const n = parseInt(h.slice(1), 16), r = [n >> 16, n >> 8 & 255, n & 255]; if (Math.max(...r) - Math.min(...r) < 9) return h; const j = jas(h); return j < .44 ? '#000000' : '#' + Math.round(j * 255).toString(16).padStart(2, '0').repeat(3); }, barvaCss = (b, cb, tma) => tma ? typeof b === 'string' ? (b.length === 7 && jas(b) < .22 ? '#dfe4e8' : b) : NA_TMAVEM[b] || (jas(ACI[b] || '#ffffff') < .12 ? '#8d959c' : ACI[b] || '#f2f4f5') : typeof b === 'string' ? cb ? cerno(b) : b : cb ? { 8: '#808080', 9: '#a0a0a0' }[b] || '#000' : CITELNE[b] || ACI[b] || '#000';
 
+// Rastr v podkladu: adresa s daty se složí jednou, po načtení si obrazovka řekne o nové kreslení (OS.poObrazku)
+const adresa = d => { if (!d.url) { let s = ''; for (let i = 0; i < d.data.length; i += 32768) s += String.fromCharCode(...d.data.subarray(i, i + 32768)); Object.defineProperty(d, 'url', { value: `data:${d.typ};base64,${btoa(s)}`, enumerable: false }); } return d.url; };
+const obrazek = d => { if (!d.img) { const i = new Image(); Object.defineProperty(d, 'img', { value: i, enumerable: false }); i.onload = () => OS.poObrazku && OS.poObrazku(); i.src = adresa(d); } return d.img; };
+// Na tmavé ploše se sken obrátí: bílý papír zmizí a kresba je světlá, jinak by na něm nebyly vidět bílé čáry výkresu. Tisk a světlá plocha ukazují originál
+const negativ = (d, i) => { if (!d.neg) { const c = document.createElement('canvas'), k = min(1, 6000 / max(i.naturalWidth, i.naturalHeight)), x = c.getContext('2d'); c.width = max(1, i.naturalWidth * k); c.height = max(1, i.naturalHeight * k); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); x.globalCompositeOperation = 'difference'; x.fillRect(0, 0, c.width, c.height); Object.defineProperty(d, 'neg', { value: c, enumerable: false }); } return d.neg; };
+
 // ── pera ──
 class Platno { // canvas
   constructor(x) { this.x = x; this.d = new Map(); }
@@ -26,6 +32,7 @@ class Platno { // canvas
   ven() { const x = this.x; for (const [k, p] of this.d) { const [b, w, c] = k.split('|'); x.strokeStyle = b; x.lineWidth = +w; x.setLineDash(c ? c.split(' ').map(Number) : []); x.stroke(p); } this.d.clear(); x.setLineDash([]); }
   plocha(hr, b, a) { this.ven(); const x = this.x; x.beginPath(); for (const h of hr) { h.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); } x.globalAlpha = a || 1; x.fillStyle = b; x.fill('evenodd'); x.globalAlpha = 1; }
   text(t, p, v, u, sx, b, st) { const x = this.x, [a, r] = pismo(st); x.save(); x.translate(p[0], p[1]); x.rotate(-u); if (sx !== 1) x.scale(sx, 1); x.font = `${a}${v / VERZALKA}px ${r}`; x.fillStyle = b; x.fillText(t, 0, 0); x.restore(); }
+  obraz(d, [a, b, c], tma) { const i = obrazek(d), x = this.x; this.ven(); if (!i.complete || !i.naturalWidth) return; x.save(); if (tma) { x.globalAlpha = .75; x.globalCompositeOperation = 'screen'; } x.transform(b[0] - a[0], b[1] - a[1], a[0] - c[0], a[1] - c[1], c[0], c[1]); x.drawImage(tma ? negativ(d, i) : i, 0, 0, 1, 1); x.restore(); }
   orez(b) { this.ven(); const x = this.x; x.save(); x.beginPath(); b.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.clip(); } zrus() { this.ven(); this.x.restore(); }
 }
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'), c3 = n => +n.toFixed(3);
@@ -36,6 +43,7 @@ class Svg { // tisk, jednotka = mm na papíře
   ven() { for (const [k, p] of this.d) { const [b, w, c] = k.split('|'); this.o.push(`<path d="${p.join('')}" fill="none" stroke="${b}" stroke-width="${w}"${c ? ` stroke-dasharray="${c}"` : ''}/>`); } this.d.clear(); }
   plocha(hr, b, a) { this.ven(); this.o.push(`<path d="${hr.map(h => this.bod(h, true)).join('')}" fill="${b}" fill-rule="evenodd"${a && a < 1 ? ` fill-opacity="${a}"` : ''}/>`); }
   text(t, p, v, u, sx, b, st) { const [a, r] = pismo(st); this.o.push(`<text transform="translate(${c3(p[0])} ${c3(p[1])}) rotate(${c3(-u * 180 / Math.PI)})${sx !== 1 ? ` scale(${c3(sx)} 1)` : ''}" font-size="${c3(v / VERZALKA)}" font-family='${r}'${/700/.test(a) ? ' font-weight="700"' : ''}${/italic/.test(a) ? ' font-style="italic"' : ''} fill="${b}" xml:space="preserve">${esc(t)}</text>`); }
+  obraz(d, [a, b, c]) { this.ven(); this.o.push(`<image width="1" height="1" preserveAspectRatio="none" transform="matrix(${[b[0] - a[0], b[1] - a[1], a[0] - c[0], a[1] - c[1], c[0], c[1]].map(n => +n.toFixed(5)).join(' ')})" href="${adresa(d)}"/>`); }
   orez(b) { this.ven(); const id = 'o' + Svg.id++; this.o.push(`<clipPath id="${id}"><path d="${this.bod(b, true)}"/></clipPath><g clip-path="url(#${id})">`); } zrus() { this.ven(); this.o.push('</g>'); }
 }
 Svg.id = 1;
@@ -90,7 +98,8 @@ const kresli = (v, prvky, pero, m, o) => {
         if (g.zdroj._u === undefined || g.zdroj._ur !== g.rady) { Object.defineProperty(g.zdroj, '_u', { value: srafuj(g.hr, g.rady), writable: true, configurable: true, enumerable: false }); Object.defineProperty(g.zdroj, '_ur', { value: g.rady, writable: true, configurable: true, enumerable: false }); }
         if (!g.zdroj._u) { pero.plocha(g.hr.map(h => h.map(f)), b, .18); continue; } const w = tl(g.vz.tl), K = `${b}${pruh}|${w}|`;
         for (const l of g.zdroj._u) { const a = f(l[0]), c = f(l[1]); if (max(a[0], c[0]) < W[0] || min(a[0], c[0]) > W[2] || max(a[1], c[1]) < W[1] || min(a[1], c[1]) > W[3]) continue; if (abs(a[0] - c[0]) + abs(a[1] - c[1]) < w * .6) c[0] += w * .6; pero.cara(K, [a, c]); }
-      } else if (g.k === 'plocha') pero.plocha(g.hr.map(h => h.map(f)), b);
+      } else if (g.k === 'obraz') { if (!o.pridej) pero.obraz(g.data, g.b.map(f), o.tma); }
+      else if (g.k === 'plocha') pero.plocha(g.hr.map(h => h.map(f)), b);
       else if (g.k === 'maska') { if (!o.pridej) pero.plocha(g.hr.map(h => h.map(f)), o.podklad || '#fff'); }
       else if (g.k === 'text') {
         const t = g.e, px = t.v * k; if (!tisk && px < 1.6) { if (px > .7) { const a = v.ramTextu(t).map(f); pero.cara(`${b}55|${max(.7, px * .5)}|`, [[(a[0][0] + a[3][0]) / 2, (a[0][1] + a[3][1]) / 2], [(a[1][0] + a[2][0]) / 2, (a[1][1] + a[2][1]) / 2]]); } continue; }

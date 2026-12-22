@@ -45,7 +45,7 @@ const cti0 = text => {
   text = bezNahledu(text);
   const R = text.replace(/^﻿/, '').split(/\r\n|\n|\r/); while (R.length && !R[R.length - 1].trim()) R.pop();
   const N = R.length, v = new Vykres(), kod = i => +R[i], hod = i => R[i + 1] ?? '', cis = i => +R[i + 1];
-  const Z = { R, sekce: {}, tab: {}, zaznamy: {}, bloky: {}, objekty: {}, seed: 0, seedR: -1, hlav: {} }; v.zaklad = Z; v.preskoceno = {};
+  const Z = { R, sekce: {}, tab: {}, zaznamy: {}, bloky: {}, objekty: {}, obrazy: [], seed: 0, seedR: -1, hlav: {} }; v.zaklad = Z; v.preskoceno = {};
   const dal = i => { if (i >= N) throw Object.assign(new Error('neúplný'), { neuplny: true }); return true; }; // sekce bez konce
   const konec = i => { let j = i + 2; while (j < N && kod(j) !== 0) j += 2; return j; }; // začátek dalšího záznamu
   const tagy = (i, j) => { const t = []; for (let k = i + 2; k < j; k += 2) t.push([kod(k), hod(k)]); return t; };
@@ -156,6 +156,8 @@ const cti0 = text => {
       const j = konec(i), typ = hod(i).trim();
       if (typ === 'LAYOUT') { const t = tagy(i, j), k = t.findIndex(q => q[0] === 100 && q[1].trim() === 'AcDbLayout'), a = t.slice(k), p = t.slice(0, k), H = prvni(t, 5), jed = num(p, 72, 1) === 0 ? 25.4 : 1, ot = num(p, 73, 0), w = num(p, 44, 0), h = num(p, 45, 0), l = num(p, 40, 0), d = num(p, 41, 0), r = num(p, 42, 0), u = num(p, 43, 0); papirove.set(jmenoZaznamu[prvni(a.slice().reverse(), 330)], { nazev: znaky(prvni(a, 1, '')), poradi: num(a, 71, 0), w: ot & 1 ? h : w, h: ot & 1 ? w : h, x: -(ot & 1 ? d : l), y: -(ot & 1 ? r : d), z: [i, j], hLayout: H, jed }); }
       else if (typ === 'DICTIONARY') { const t = tagy(i, j); Z.objekty[prvni(t, 5)] = { z: [i, j], t }; if (!Z.koren) Z.koren = prvni(t, 5); }
+      else if (typ === 'XRECORD' && (() => { for (let k = i + 2; k < j; k += 2) if (kod(k) === 1) return hod(k).trim() === 'AUTOED_OBRAZ'; })()) { // rastr z podkladu
+        const t = tagy(i, j), c = k => num(t, k, 0), h = t.filter(q => q[0] === 310).map(q => q[1].trim()), d = new Uint8Array(h.reduce((a, q) => a + (q.length >> 1), 0)); let n = 0; for (const s of h) for (let q = 0; q + 1 < s.length; q += 2) d[n++] = parseInt(s.substr(q, 2), 16); Z.obrazy.push({ z: [i, j], blok: znaky(prvni(t, 2, '')), e: { t: 'obraz', hl: '0', b: [[c(10), c(20)], [c(11), c(21)], [c(12), c(22)]], data: { typ: /^image\/(png|jpeg|webp|gif)$/.test(prvni(t, 3, '')) ? prvni(t, 3) : 'image/png', data: d } } }); }
       else if (typ === 'SORTENTSTABLE') { let a = null; for (let k = i + 2; k < j; k += 2) { if (kod(k) === 331) a = hod(k).trim(); else if (kod(k) === 5 && a) { poradi.set(a, parseInt(hod(k), 16)); a = null; } } }
       i = j;
     } else while (i < N && !(kod(i) === 0 && hod(i).trim() === 'ENDSEC')) i += 2;
@@ -189,6 +191,7 @@ const cti0 = text => {
     for (const e of p) if (e.t === 'vyrez') e.zmraz = new Set((e.zmraz || []).map(h => hladinaPodle[h]).filter(Boolean));
     v.listy.push({ nazev: l.nazev, blok: b, vlastni: skryte.get(b), w: l.w || 420, h: l.h || 297, x: l.x, y: l.y, prvky: p, z: l.z, hLayout: l.hLayout, poradi: l.poradi });
   }
+  for (const o of [...Z.obrazy].reverse()) { const b = v.bloky.get(o.blok); if (b) b.prvky.unshift(o.e); }
   Z.puvodni = new Map(v.listy.map(l => [l.blok, l.prvky.map(e => e.z).filter(Boolean)]));
   if (!v.hladiny.has('0')) v.hladiny.set('0', { nazev: '0', barva: 7, tl: .25, typ: 'Continuous', vid: true, tisk: true });
   const ver = +((Z.hlav.$ACADVER !== undefined ? hod(Z.hlav.$ACADVER) : '').match(/AC(\d+)/) || [, 0])[1];
@@ -205,6 +208,7 @@ const novyZaklad = v => {
 };
 
 // ── zápis ──
+const HEX2 = Array.from({ length: 256 }, (_, i) => i.toString(16).toUpperCase().padStart(2, '0'));
 const f = n => { const s = (Math.abs(n) < 1e-12 ? 0 : n).toFixed(10).replace(/\.?0+$/, ''); return s === '-0' ? '0' : s; };
 // DXF zná jen pevnou řadu tlouštěk, kvůli jiné odmítne celý soubor
 const RADA_TL = [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211], tlDxf = t => RADA_TL.reduce((a, b) => Math.abs(b - t * 100) < Math.abs(a - t * 100) ? b : a);
@@ -301,6 +305,12 @@ const zapis = (v) => {
     const K = Z.objekty[Z.koren], klic = (D, n) => { for (let i = 0; i < D.t.length - 1; i++) if (D.t[i][0] === 3 && D.t[i][1].trim() === n) return D.t[i + 1][1].trim(); return null; }, obj = r => pridej(Z.sekce.OBJECTS[1], ven(r));
     if (K && !klic(K, 'ACAD_WIPEOUT_VARS')) { const h = H(); pridej(K.z[1], ven([3, 'ACAD_WIPEOUT_VARS', 350, h])); obj([0, 'WIPEOUTVARIABLES', 5, h, 330, Z.koren, 100, 'AcDbWipeoutVariables', 70, 0]); }
     if (K) { const g = klic(K, 'AcDbVariableDictionary'), S = g && Z.objekty[g], d = S ? g : H(); if (!g || S && !klic(S, 'WIPEOUTFRAME')) { const h = H(); if (S) pridej(S.z[1], ven([3, 'WIPEOUTFRAME', 350, h])); else { pridej(K.z[1], ven([3, 'AcDbVariableDictionary', 350, d])); obj([0, 'DICTIONARY', 5, d, 330, Z.koren, 100, 'AcDbDictionary', 281, 1, 3, 'WIPEOUTFRAME', 350, h]); } obj([0, 'DICTIONARYVAR', 5, h, 330, d, 100, 'DictionaryVariables', 280, 0, 1, '0']); } }
+  }
+  { // rastry z podkladů: slovník AUTOED_OBRAZKY, v něm XRECORD s daty obrázku. Jiný CAD ukáže jen rámeček podkladu
+    const O = [...v.bloky.values()].filter(b => uzite.has(b.nazev)).flatMap(b => b.prvky.filter(e => e.t === 'obraz').map(e => [b.nazev, e])), K = Z.objekty[Z.koren]; for (const o of Z.obrazy || []) upr.push([o.z[0], o.z[1], []]);
+    if (K && (O.length || (Z.obrazy || []).length)) { const k = K.t.findIndex(q => q[0] === 3 && q[1].trim() === 'AUTOED_OBRAZKY'), stary = k >= 0 && K.t[k + 1][1].trim(), S = stary && Z.objekty[stary], d = S ? stary : H(), hs = O.map(() => H()), kam = Z.sekce.OBJECTS[1]; if (S) upr.push([S.z[0], S.z[1], []]); else pridej(K.z[1], ven([3, 'AUTOED_OBRAZKY', 350, d]));
+      pridej(kam, ven([0, 'DICTIONARY', 5, d, 330, Z.koren, 100, 'AcDbDictionary', 280, 1, 281, 1, ...hs.flatMap((h, i) => [3, 'OBR' + (i + 1), 360, h])]));
+      O.forEach(([n, e], i) => { const D = e.data.data, r = ven([0, 'XRECORD', 5, hs[i], 330, d, 100, 'AcDbXrecord', 280, 1, 1, 'AUTOED_OBRAZ', 2, n, 3, e.data.typ, ...e.b.flatMap((q, k) => [10 + k, q[0], 20 + k, q[1]])]); for (let q = 0; q < D.length; q += 127) { let s = ''; for (let w = q; w < min(D.length, q + 127); w++) s += HEX2[D[w]]; r.push('310', s); } pridej(kam, r); }); }
   }
   // WIPEOUT z cizích převodníků nemá odkazy 340 a 360 ani uzavřený obrys; jiný CAD by kvůli tomu odmítl celý soubor
   for (let i = Z.sekce.BLOCKS[0]; i < Z.sekce.ENTITIES[1]; i += 2) if (+R[i] === 0 && R[i + 1].trim() === 'WIPEOUT') { const m = {}; let k = i + 2; for (; k < R.length && +R[k] !== 0; k += 2) m[+R[k]] = k; if (!m[340] && m[23]) upr.push([m[23] + 2, m[23] + 2, ['340', '0']]); if (!m[360] && m[71]) upr.push([m[71], m[71], ['360', '0']]);
