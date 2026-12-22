@@ -165,6 +165,49 @@ const uchopyZarizeni = (v, e) => { // hrana se táhne, protější stojí; kulat
   const y0 = o.b.stred ? -o.h / 2 : o.b.vpred ? 0 : -o.h, y1 = y0 + o.h, yS = (y0 + y1) / 2, sir = i => (q, k = 10) => { const w = z(i * zp(q)[0] + o.s / 2, k); return upravZarizeni(v, e, { s: w, p: na(i * (w - o.s) / 2, 0) }); }, hl = i => (q, k = 10) => { const y = zp(q)[1], h = z(i > 0 ? y - y0 : y1 - y, k), d = i * (h - o.h); return upravZarizeni(v, e, { h, p: na(0, o.b.stred ? d / 2 : o.b.vpred ? (i > 0 ? 0 : d) : i > 0 ? d : 0) }); };
   return [[na(o.s / 2, yS), sir(1), 'strana', sv], [na(-o.s / 2, yS), sir(-1), 'strana', sv], [na(0, y0), hl(-1), 'strana', !sv], [na(0, y1), hl(1), 'strana', !sv]];
 };
+// ── měřítko obsahu bloků a kontrola výřezů ──
+// Šrafa uvnitř bloku má hustotu v definici, takže ji sdílí všechny kusy.
+// Blok „podle výkresu“ má definici v měřítku výkresu. Kus s vlastním měřítkem (nebo v oblasti měřítka) má svou definici „Název M1_20“, proto to platí i v jiném CADu.
+const VLASTNI = /^(.+) M1_([\d.]+)$/, zaklad = n => { const m = VLASTNI.exec(n); return m ? m[1] : n; }, jmenoVMeritku = (n, m) => m ? `${zaklad(n)} M1_${+(+m).toFixed(3)}` : zaklad(n);
+const meritkoBloku = e => { const m = e && e.t === 'blok' && VLASTNI.exec(e.nazev); return m && +m[2] > 0 ? +m[2] : 0; }; // vlastní měřítko, 0 = podle výkresu
+const cizi = b => !b || b.xref || b.docasny || /^Podklad /.test(b.nazev), srafa = e => e.t === 'srafa' && !e.maska && e.rady && e.rady.length > 0;
+const maSrafu = (v, n, h = 0) => { const b = v.bloky.get(n); return !cizi(b) && h < 9 && b.prvky.some(e => srafa(e) || e.t === 'blok' && maSrafu(v, e.nazev, h + 1)); };
+const maMeritko = (v, e) => e.t === 'blok' && !cizi(v.bloky.get(e.nazev)) && v.rozloz(e).g.some(g => g.k === 'srafa' || g.k === 'cara' && ((v.typy.get(g.vz.typ) || {}).vzor || []).length > 0); // má uvnitř něco, co se měřítkem řídí
+const hustota = (e, f) => { const n = OS.kopie(e); if (srafa(e)) n.rady = OS.upravRady(e.rady, f); return n; };
+// Definice bloku pro měřítko m (0 = podle výkresu). M = měřítko výkresu, bloky = rozdělaná mapa definic. Vnořené bloky se šrafou dostanou stejné měřítko
+const definice = (v, bloky, n, m, M, h = 0) => {
+  const cil = jmenoVMeritku(n, m); if (bloky.has(cil) || h > 8) return cil; const b0 = bloky.get(zaklad(n)), z = b0 || bloky.get(n); if (!z) return n;
+  const f = (m || M) / (b0 ? M : meritkoBloku({ t: 'blok', nazev: n })), w = { bloky };
+  bloky.set(cil, { nazev: cil, baze: [...z.baze], ...(z.vlastni ? { vlastni: true } : {}), prvky: z.prvky.map(e => { const q = hustota(e, f); if (e.t === 'blok' && maSrafu(w, e.nazev)) q.nazev = definice(v, bloky, e.nazev, m, M, h + 1); return q; }) }); return cil;
+};
+const sMeritkem = (e, nazev) => { const n = OS.kopie(e); n.nazev = nazev; return n; };
+// Kusy bloku do jiného měřítka → { bloky, nove }
+const blokyDoMeritka = (v, kusy, m, M) => { const bloky = new Map(v.bloky); return { bloky, nove: kusy.map(e => sMeritkem(e, definice(v, bloky, e.nazev, m, M))) }; };
+// Změna měřítka výkresu a → b: definice se šrafou se přepočítají, kusy v oblasti měřítka (oblast(e) > 0) si svoje měřítko nechají v samostatné definici
+const blokyNaMeritko = (v, a, b, oblast = () => 0) => {
+  const bloky = new Map(v.bloky), stare = [], nove = [], uzite = new Set(), jdi = (p, s) => { for (const e of p) if (e.t === 'blok' && !s.has(e.nazev)) { s.add(e.nazev); const q = v.bloky.get(e.nazev); if (q) jdi(q.prvky, s); } return s; };
+  jdi(v.model.prvky, uzite); const papir = new Set(); for (const l of v.listy) if (!l.model) jdi(l.prvky, papir);
+  for (const e of v.model.prvky) { if (e.t !== 'blok' || meritkoBloku(e) || !maSrafu(v, e.nazev)) continue; const m = oblast(e); if (m > 0) { stare.push(e); nove.push(sMeritkem(e, definice(v, bloky, e.nazev, m, a))); } }
+  for (const [n, q] of v.bloky) { if (cizi(q) || VLASTNI.test(n) || papir.has(n) && !uzite.has(n) || !q.prvky.some(srafa)) continue; bloky.set(n, { ...q, zm: true, puv: q.puv || q.prvky.map(e => e.z).filter(Boolean), prvky: q.prvky.map(e => srafa(e) ? hustota(e, b / a) : e) }); }
+  return { bloky, stare, nove };
+};
+
+// ── výřez na listu: popisy a šrafy v něm mají být pro stejné měřítko, v jakém výřez kreslí ──
+const meritkoVyrezu = (v, e) => round(e.vm / e.h * v.naMm() * 100) / 100;
+// Pro jaké měřítko je prvek udělaný. 0 = měřítkem se neřídí. oblast(e) = měřítko oblasti v místě prvku, M = měřítko výkresu
+const meritkoPrvku = (v, e, M, oblast) => {
+  if (e.t === 'blok') { const w = meritkoBloku(e), o = (OS.mistnost && OS.mistnost(e) || OS.otvor && OS.otvor(e) || {}).m, z = OS.vyska && (OS.vyska(e) || OS.osaBlok(v, e)); if (w || o) return w || o; if (z) return z.k * v.naMm(); if (!maSrafu(v, e.nazev)) return 0; }
+  else if (e.t !== 'kota' && e.t !== 'text' && !srafa(e)) return 0;
+  return oblast(e) || M;
+};
+// → { m: měřítko výřezu, jina: [[měřítko, počet prvků]…] od nejčastějšího } nebo null, když všechno sedí
+const kontrolaVyrezu = (v, vyrez, M, oblast = () => 0) => {
+  const m = meritkoVyrezu(v, vyrez), c = Math.cos(vyrez.uhel || 0), s = Math.sin(vyrez.uhel || 0), k = vyrez.vm / vyrez.h, w = vyrez.w * k / 2, h = vyrez.vm / 2, P = new Map();
+  for (const e of v.model.prvky) { const H = v.hladina(e.hl); if (e.skryty || !H.vid || vyrez.zmraz && vyrez.zmraz.has(e.hl)) continue; const x = meritkoPrvku(v, e, M, oblast); if (!x || abs(Math.log(x / m)) < .02) continue;
+    const o = v.rozloz(e).o, d = [(o[0] + o[2]) / 2 - vyrez.stred[0], (o[1] + o[3]) / 2 - vyrez.stred[1]]; if (abs(d[0] * c - d[1] * s) > w || abs(d[0] * s + d[1] * c) > h) continue; const j = round(x * 100) / 100; P.set(j, (P.get(j) || 0) + 1); }
+  return P.size ? { m, jina: [...P].sort((a, b) => b[1] - a[1]) } : null;
+};
+Object.assign(OS, { meritkoBloku, maSrafu, maMeritko, blokyDoMeritka, blokyNaMeritko, meritkoVyrezu, kontrolaVyrezu });
 // ── podklad: cizí výkres jako jeden blok v barvě své hladiny; místo xrefu, nic se nepřipojuje ──
 // Měřítko typů čar se mezi výkresy liší; poměr drží čárky stejně dlouhé. k = měřítko vložení, papir = jednotek na 1 mm papíru v cíli
 const pomerCar = (z, v, k, papir) => z.ltscale / v.ltscale * (z.psltscale ? 1 : k / (v.psltscale ? papir : 1));
