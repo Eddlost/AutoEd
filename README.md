@@ -28,7 +28,7 @@ V úvodním okně nebo přes **Průvodce** v horní liště si vyber jednu ze š
 
 **Ukaž mi** přehraje pohyb myši, kliknutí i zadání kláves bez kreslení. Když začneš něco dělat, ukázka zmizí. Po dvou sekundách bez činnosti začne znovu. Pak si krok vyzkoušej sám. Například u místnosti klikni na první roh, posuň myš doprava nahoru a zadej `4000` → `Tab` → `3000` → `Enter`. Po splnění se objeví další krok. Můžeš také krok přeskočit, vrátit se nebo průvodce ukončit. K rozpracované kapitole se vrátíš ve stejném prohlížeči přes **Průvodce**.
 
-Tlačítko **Nástroje** přepíná mezi popisky a kompaktními ikonami. Šipka v rohu nástroje otevře další možnosti, například tvary schodiště. Klik na nástroj pak spustí tu, kterou jsi použil naposledy. Vpravo můžeš hledat hladiny i bez diakritiky.
+Tlačítko **Nástroje** přepíná mezi popisky a kompaktními ikonami. Šipka v rohu nástroje otevře další možnosti, například tvary schodiště. Klik na nástroj pak spustí tu, kterou jsi v nabídce vybral naposledy. Napsaný příkaz se panelem neřídí: `C` začne vždy kružnicí ze středu a poloměru, jinou zvolíš písmenem, například `C` → `Enter` → `T` → `Enter` pro tři body. Vpravo můžeš hledat hladiny i bez diakritiky.
 
 ### Jak přepnout WC z půdorysu do řezu
 
@@ -101,7 +101,7 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `vykres/teren.js` | připojené výkresy, síť z vrstevnic, roviny, kubatury |
 | `vykres/kresba.js` | kreslení na obrazovku i do PDF |
 | `vykres/app.js` | příkazy, myš, klávesnice, panely a řízení průvodce |
-| `vykres/pruvodce.js` | kapitoly, cvičné výkresy a přehrávání ukázek |
+| `vykres/pruvodce.js` | kapitoly, dílčí pokyny, cvičné výkresy a přehrávání ukázek |
 | `vykres/editor.css` | rozvržení editoru, nástroje, knihovna a úvodní okno |
 | `hlaseni/` | tlačítko Nahlásit chybu a služba, která z hlášení založí issue ([návod](hlaseni/README.md)) |
 | `test/vykres.js` | `node test/vykres.js` |
@@ -120,7 +120,7 @@ U každého pull requestu běží automaticky:
 - `node test/vykres.js`, `node test/dwg.js` a `node test/pdf.js`: testy jádra, čtení a zápisu.
 - `node test/hlaseni.js`: text hlášení chyby a služba, která z něj založí issue.
 - `node test/prohlizec.js chromium` a `webkit`: program se v prohlížeči načte bez chyb a jde v něm kreslit. WebKit je jádro prohlížeče Safari.
-- `node test/pruvodce.js chromium` a `webkit`: každý krok průvodce jde splnit přesně podle své ukázky.
+- `node test/pruvodce.js chromium` a `webkit`: každý krok průvodce jde splnit po dílčích pokynech podle jejich ukázky a průvodce se vrátí na správný pokyn po Esc, jiném příkazu i jiném pořadí.
 - Kompatibilita: změna nerozbije program, který na AutoEd navazuje. U pull requestů z cizích forků se přeskočí.
 
 První tři příkazy pustíš i u sebe, nepotřebují nic kromě Node. Zkouška v prohlížeči potřebuje Playwright, postup je na začátku souboru `test/prohlizec.js`.
