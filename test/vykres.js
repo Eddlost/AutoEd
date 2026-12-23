@@ -114,6 +114,11 @@ t('místnost: plocha, úchop, otočení, uložení', () => {
   const l = OS.uchopyMistnosti(v, e)[7][1]([1000, 0]); a.deepEqual(l.p, [1000, 0]); a.equal(OS.mistnost(l).w, 3000); const o = OS.srovnejMistnost(v, OS.preved(e, OS.M.otoc(Math.PI / 2))); a.deepEqual(OS.mistnost(o), { w: 3000, h: 4000, m: 50 }); blizko(o.p[0], -3000); a.equal(o.uhel, 0);
   v.zmen(v.model, [], [e]); const w = OS.cti(OS.zapis(v)).model.prvky[0]; a.equal(OS.mistnost(w).w, 4000); a.equal(OS.hodnotyBloku(w).NAZEV, 'M1');
 });
+t('místnost: popis zůstane uvnitř po zrcadlení i otočení, posunutý se zrcadlí s ní', () => {
+  const v = OS.prazdny(), e = mist(v, 1000, 500, 4000, 3000, 1), { zrcadli, otoc } = OS.M, stred = (q, d) => { const s = OS.srovnejMistnost(v, q), r = OS.ramMistnosti(v, s), N = s.at.find(x => x.tag === 'NAZEV').p; blizko(N[0], (r[0] + r[2]) / 2 + d[0]); blizko(N[1], (r[1] + r[3]) / 2 + d[1]); };
+  for (const m of [zrcadli([0, 0], [0, 1]), zrcadli([0, 0], [1, 0]), zrcadli([0, 0], [1, 1]), otoc(Math.PI / 2), otoc(Math.PI)]) stred(OS.preved(e, m), [0, 0]);
+  stred(OS.preved(OS.posunPopis(e, [700, 300]), zrcadli([0, 0], [0, 1])), [-700, 300]);
+});
 t('magnety: zarovnání i mezera na příčku', () => { const v = OS.prazdny(), m = OS.magnety(v, [mist(v, 0, 0, 4000, 3000, 1)], new Set(), 150); blizko(OS.prichyt(m, 100, { x0: 4120 }), 30); blizko(OS.prichyt(m, 100, { y1: 2950 }), 50); a.equal(OS.prichyt(m, 100, { x0: 2000 }), null); });
 t('stěny z místností: obvod, příčka a správná plocha', () => {
   const v = OS.prazdny(), b = OS.stenyZMistnosti(v, [mist(v, 0, 0, 4000, 3000, 1), mist(v, 4150, 0, 2000, 3000, 2)], 300); a.equal(b.length, 3); const S = b.map(OS.plocha), P = S.filter(x => x > 0).reduce((x, y) => x + y, 0), D = S.filter(x => x < 0).reduce((x, y) => x + y, 0); blizko(P, 6750 * 3600, 1); blizko(-D, 4000 * 3000 + 2000 * 3000, 1); b.forEach(q => a.equal(q.length, 4));
@@ -462,5 +467,7 @@ t('typ čáry: čára začíná i končí celou čárkou a rohy jsou plné, vzor
   const L = kresba([[0, 0], [40, 0], [40, 27]]); a.equal(L.length, 2, 'lomená čára se v rohu dělí'); L.forEach(uplne);
   a.deepEqual(kresba([[0, 0], [2, 0]])[0][0], [], 'čára kratší než čárka je plná');
   a.equal(kresba([...Array(40)].map((_, i) => [i, i % 2])).length, 1, 'drobně lomená čára drží vzor přes rohy');
+  const pas = OS.sablona(OS.prazdny()), Zp = { hl: 'Hydroizolace' }; let ploch = 0; // zaokrouhlení nesmí smyčku obdélníků zastavit na místě
+  for (let i = 1; i <= 400; i++) OS.kresli(pas, [{ t: 'cara', b: [[50900.3 + i, 20000.1], [50000.7, 20014.3 + i / 7]], uz: false, ...Zp }], { cara() {}, text() {}, plocha() { ploch++; } }, [1, 0, 0, -1, 0, 0], { okno: [-1e6, -1e6, 1e6, 1e6], tisk: true, tlk: 1, lts: 6 + i / 97 }); a(ploch > 400 * 5, 'obdélníků je ' + ploch);
 });
 console.log(`\n${n} testů v pořádku`);
