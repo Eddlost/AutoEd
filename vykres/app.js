@@ -1369,13 +1369,15 @@ function nastavKrok(i) {
   $('#postupBar').max = kap.kroky.length;
   $('#postupBar').value = i;
   $('#lekceNazev').textContent = krok?.nadpis || 'Konec kapitoly';
-  $('#pokyn').textContent = krok?.pokyn || 'Splněno ' + splneno.size + ' z ' + kap.kroky.length + ' kroků. Vyber si další kapitolu nebo pokračuj v kreslení.';
+  $('#pokynInfo').textContent = '';
+  $('#dilci').hidden = true;
+  $('#pokyn').textContent = krok ? '' : 'Splněno ' + splneno.size + ' z ' + kap.kroky.length + ' kroků. Vyber si další kapitolu nebo pokračuj v kreslení.';
   $('#preskocKrok').hidden = !krok;
   $('#zpetLekce').disabled = i === 0;
   $('#dalsi').disabled = false;
   $('#dalsi').textContent = krok ? 'Ukaž mi' : 'Další kapitoly';
   prikaz.focus();
-  if (krok?.vybaveni && !bezi?.b) $('#pokyn').textContent = 'Vyber WC přes KN. ' + krok.pokyn;
+  obnovPokyn();
   if (krok?.odpoved) simulujOdpoved();
   else if (krok) ukazSam();
 }
@@ -1384,20 +1386,63 @@ function zaznamLekce(udalost) {
   lekce[udalost] = true;
   obnovLekci();
 }
+// Stav programu, podle kterého průvodce pozná, který dílčí pokyn je na řadě.
+const stavLekce = () => ({ ...lekce, v:V, l:L, hladina, mer:MER, vyrez:uvnitrVyrezu,
+  vkladany:bezi?.b, rez:bezi?.par?.rez, nove:V.model.prvky.filter(e => !lekce.pred.has(e)),
+  pripominky:lekce.kap.id === 'agent' ? OS.vsechnyPripominky(V) : [],
+  bezi:bezi?.n, ptam:ceka?.text || '', od:ceka?.od, bodu:ceka?.dalsi?.length || 0, psano:prikaz.value.trim(),
+  pole:dyn.pole, kurzor:cil, vyber:[...vyber], nahled:() => ceka?.nahled?.(cil || [0,0]),
+  vidim:q => !!$(q)?.getClientRects().length, aktivni:q => !!$(q) && document.activeElement === $(q),
+  hodnota:q => $(q)?.value ?? '', zmeneno:q => { const e = $(q); return e && e.value !== e._v ? e.value.trim() : ''; } });
+let pozorT = 0;
+function obnovPokyn(s = stavLekce()) {
+  if (!lekce?.krok || lekce.hotovo) return;
+  const { krok } = lekce, { pokyn, i, odbocka } = Pruvodce.aktualni(krok,s), pred = lekce.pokyn;
+  lekce.pokyn = pokyn;
+  // Upozornění až po chvíli klidu: rozepsané číslo ještě není chyba.
+  const pozor = pokyn.pozor?.(s) || krok.pozor?.(s) || '';
+  if (pozor !== lekce.pozor) { lekce.pozor = pozor; pozorT = performance.now(); }
+  const varuj = pozor && performance.now()-pozorT > 600, info = varuj ? pozor : pokyn.info || '';
+  if ($('#pokynInfo').textContent !== info) $('#pokynInfo').textContent = info;
+  $('#pokynInfo').classList.toggle('pozor',!!varuj);
+  // Cíl v panelu zůstává zvýrazněný, i když ukázka zrovna nehraje. Funguje i v otevřeném okně.
+  if ($('#duch').hidden) {
+    const c = pokyn.ukazka[0]?.na && $(pokyn.ukazka[0].na);
+    $$('.cilLekce').forEach(e => { if (e !== c) e.classList.remove('cilLekce'); });
+    if (c && c.getClientRects().length) c.classList.add('cilLekce');
+  }
+  // Okno příkazu může panel zakrýt, proto se pokyn ukáže i v něm.
+  if ($('#okno').open && i > 0) {
+    let o = $('#okno .pokynOkna');
+    if (!o) $('#okno').prepend(o = el('p',{ className:'pokynOkna', role:'status' }));
+    if (o.textContent !== pokyn.text) o.textContent = pokyn.text;
+  }
+  if (pred && pred.text === pokyn.text) return;
+  const n = krok.dilci.length, dal = pred && !odbocka && i > (lekce.dilci ?? 0);
+  lekce.dilci = i;
+  $('#pokyn').textContent = pokyn.text;
+  $('#dilci').hidden = n < 2;
+  $('#dilci').setAttribute('aria-label','Pokyn ' + (i+1) + ' z ' + n);
+  $('#dilci').replaceChildren(...krok.dilci.map((_,j) => el('i',{ className:j < i ? 'ok' : j === i ? 'ted' : '', textContent:j < i ? '✓' : '' })));
+  const panel = $('#lekce'); // krátká odezva na splněný pokyn
+  panel.classList.remove('dal');
+  if (dal) { void panel.offsetWidth; panel.classList.add('dal'); }
+  if (!pred) return;
+  prehravac.stop();
+  $('#dalsi').textContent = 'Ukaž mi';
+  ukazSam();
+}
+setInterval(() => { if (lekce) obnovLekci(); },100); // psaní, pohyb myši a pole ve Vlastnostech nemají společnou událost
 function obnovLekci() {
   if (!lekce) return;
   if (V !== cvicny || edB) { ukonciLekci(); return; }
   const s = lekce;
   if (!s.krok || s.hotovo || uvod.open) return;
-  if (s.krok.vybaveni) {
-    const text = (bezi?.b ? '' : 'Vyber WC přes KN. ') + s.krok.pokyn;
-    if ($('#pokyn').textContent !== text) $('#pokyn').textContent = text;
-  }
-  const hotovo = s.krok.hotovo({ ...s, v:V, l:L, hladina, mer:MER, vyrez:uvnitrVyrezu,
-    vkladany:bezi?.b, nove:V.model.prvky.filter(e => !s.pred.has(e)),
-    pripominky:s.kap.id === 'agent' ? OS.vsechnyPripominky(V) : [] });
-  if (!hotovo) return;
+  const stav = stavLekce();
+  if (!s.krok.hotovo(stav)) { obnovPokyn(stav); return; }
   s.hotovo = true;
+  $$('#dilci i').forEach(e => { e.className = 'ok'; e.textContent = '✓'; });
+  $('#pokynInfo').textContent = '';
   s.splneno.add(s.i);
   pamatuj(s.i+1);
   prehravac.stop();
@@ -1508,13 +1553,13 @@ function ukazKrok() {
   if (!s?.krok) return;
   clearTimeout(samaUkazka);
   $('#dalsi').textContent = 'Ukaž znovu';
-  prehravac.ukaz(s.krok.vybaveni && !bezi?.b ? s.kap.kroky[s.i-1].ukazka : s.krok.ukazka)
+  prehravac.ukaz(s.pokyn.ukazka,mysOkna) // jen pokyn, který je právě na řadě
     .then(cela => { if (cela && lekce === s) ukazSam(NECINNOST); });
 }
 // Ukázka se spustí sama chvíli po zobrazení kroku. Činnost ji zastaví, po dvou sekundách klidu začne znovu.
 // Kurzor nechává, kde je: člověk může mít rozepsané pole nebo příkaz.
 const NECINNOST = 2000;
-let samaUkazka = 0, drziMys = false;
+let samaUkazka = 0, drziMys = false, mysOkna = null;
 function ukazSam(za = 900) {
   clearTimeout(samaUkazka);
   const s = lekce;
@@ -1537,7 +1582,7 @@ for (const [id,d] of [['#zpetLekce',-1],['#preskocKrok',1]]) $(id).onclick = () 
   zaloha();
 };
 for (const udalost of ['pointerdown','pointerup','pointercancel','pointermove','keydown','resize','wheel']) addEventListener(udalost,e => {
-  if (udalost.startsWith('pointer')) drziMys = e.buttons > 0;
+  if (udalost.startsWith('pointer')) { drziMys = e.buttons > 0; mysOkna = [e.clientX,e.clientY]; }
   if (!lekce) return;
   const hraje = !$('#duch').hidden;
   if (hraje && /^pointer(move|up|cancel)$/.test(udalost)) return; // pohyb myši běžící ukázku neruší
@@ -1563,5 +1608,5 @@ nacti(novyVykres('mm'), 'Nový výkres', { prazdny: true }); snimek(); prikaz.fo
 let poprve = true;
 try { poprve = !localStorage.os_uvod; } catch { /* soukromé okno */ }
 if (poprve) $('#navod').click();
-nactiMoje(); if (OS.hlaseni && OS.hlaseni.nastav) OS.hlaseni.nastav({ stav: () => ({ prvku: V.model.prvky.length, listu: V.listy ? V.listy.length : 0 }) }); window.OSapp = { get stopa() { return stopa.slice(); }, doky, predej, hlidej, otevriHandle, uloz, vlozMuj, upravBlok, konecBloku, get moje() { return mojeB; }, get dyn() { return dyn; }, get sledovane() { return sledovane; }, get horky() { return horky; }, get drzPsani() { return drzPsani; }, get ceka() { return ceka; }, get prehra() { return prehra && { zbyva: prehra.skryte.size, celkem: prehra.n, kurzor: prehra.kurzor }; }, get ramecek() { return ramecek; }, pohled: () => pohledy.get(L), kresli, get cil() { return cil; }, get chyceny() { return chyceny; }, get V() { return V; }, get L() { return L; }, get vyber() { return vyber; }, spust, prejdi, otevriText, pripravTisk, naPx, ukazVse, zapis: () => OS.zapis(V), nastavMer };
+nactiMoje(); if (OS.hlaseni && OS.hlaseni.nastav) OS.hlaseni.nastav({ stav: () => ({ prvku: V.model.prvky.length, listu: V.listy ? V.listy.length : 0 }) }); window.OSapp = { get lekce() { return lekce; }, get stopa() { return stopa.slice(); }, doky, predej, hlidej, otevriHandle, uloz, vlozMuj, upravBlok, konecBloku, get moje() { return mojeB; }, get dyn() { return dyn; }, get sledovane() { return sledovane; }, get horky() { return horky; }, get drzPsani() { return drzPsani; }, get ceka() { return ceka; }, get prehra() { return prehra && { zbyva: prehra.skryte.size, celkem: prehra.n, kurzor: prehra.kurzor }; }, get ramecek() { return ramecek; }, pohled: () => pohledy.get(L), kresli, get cil() { return cil; }, get chyceny() { return chyceny; }, get V() { return V; }, get L() { return L; }, get vyber() { return vyber; }, spust, prejdi, otevriText, pripravTisk, naPx, ukazVse, zapis: () => OS.zapis(V), nastavMer };
 })();
