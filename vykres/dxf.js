@@ -189,7 +189,7 @@ const cti0 = text => {
   for (const [b, l] of [...papirove].sort((a, b) => a[1].poradi - b[1].poradi)) {
     if (!b || /^\*model_space$/i.test(b)) continue; const p = serad(b === aktivni ? vEntitach.papir : (v.bloky.get(b) || { prvky: [] }).prvky); const sam = p.findIndex(e => e.t === 'vyrez' && abs(e.vm - e.h) < e.h * 1e-3 && e.h > 1); if (sam >= 0 && p.filter(e => e.t === 'vyrez').length > 1 && p.findIndex(e => e.t === 'vyrez') === sam) { const [q] = p.splice(sam, 1); skryte.set(b, q.z); }
     for (const e of p) if (e.t === 'vyrez') e.zmraz = new Set((e.zmraz || []).map(h => hladinaPodle[h]).filter(Boolean));
-    v.listy.push({ nazev: l.nazev, blok: b, vlastni: skryte.get(b), w: l.w || 420, h: l.h || 297, x: l.x, y: l.y, prvky: p, z: l.z, hLayout: l.hLayout, poradi: l.poradi });
+    v.listy.push({ nazev: l.nazev, blok: b, vlastni: skryte.get(b), w: l.w || 420, h: l.h || 297, x: l.x, y: l.y, prvky: p, z: l.z, jmPuv: l.nazev, hLayout: l.hLayout, poradi: l.poradi });
   }
   for (const o of [...Z.obrazy].reverse()) { const b = v.bloky.get(o.blok); if (b) b.prvky.unshift(o.e); }
   Z.puvodni = new Map(v.listy.map(l => [l.blok, l.prvky.map(e => e.z).filter(Boolean)]));
@@ -280,12 +280,16 @@ const zapis = (v) => {
   const uzite = new Set(), projdi = p => { for (const e of p) if (e.t === 'blok' && !uzite.has(e.nazev)) { uzite.add(e.nazev); const b = v.bloky.get(e.nazev); if (b && !b.xref) projdi(b.prvky); } }; v.listy.forEach(l => projdi(l.prvky)); for (const b of v.bloky.values()) if (b.zm || b.vlastni) { uzite.add(b.nazev); projdi(b.prvky); }
   for (const b of v.bloky.values()) if (!Z.bloky[b.nazev] && uzite.has(b.nazev)) blok(b.nazev, b.xref ? [] : b.prvky, b.baze);
   // prvky: původní zůstanou, smazané pryč, nové na konec své části
-  const puvodni = Z.puvodni;
+  const puvodni = Z.puvodni, seznamListu = () => Z.objekty[(Z.objekty[Z.koren].t.reduce((a, q) => a.hit ? { v: q[1].trim() } : a.v ? a : { hit: q[0] === 3 && q[1].trim() === 'ACAD_LAYOUT' }, {})).v];
   for (const l of v.listy) {
     if (!l.z && !l.model) { // nový list
       const hL = H(), n = (() => { let k = 0; while (T('BLOCK_RECORD').jmena['*Paper_Space' + k] || noveZaznamy['*Paper_Space' + k]) k++; return '*Paper_Space' + k; })(), vp = { t: 'vyrez', hl: '0', s: [l.w / 2, l.h / 2], w: l.w * 1.1, h: l.h * 1.1, stred: [l.w / 2, l.h / 2], vm: l.h * 1.1, id: 1 };
-      const r = blok(n, [vp, ...l.prvky.map(e => e)], [0, 0], true, hL), D = Z.objekty[(Z.objekty[Z.koren].t.reduce((a, q) => a.hit ? { v: q[1].trim() } : a.v ? a : { hit: q[0] === 3 && q[1].trim() === 'ACAD_LAYOUT' }, {})).v];
+      const r = blok(n, [vp, ...l.prvky.map(e => e)], [0, 0], true, hL), D = seznamListu();
       pridej(D.z[1], ven([3, l.nazev, 350, hL])); pridej(Z.sekce.OBJECTS[1], ven(layout(hL, D.t.find(q => q[0] === 5)[1].trim(), l, r, v.listy.indexOf(l)))); continue;
+    }
+    if (l.z && l.nazev !== l.jmPuv) { // přejmenovaný list ze souboru: jméno je v něm samém a v seznamu listů
+      let L = false; if (!l.zmFormat) for (let k = l.z[0] + 2; k < l.z[1]; k += 2) { if (+R[k] === 100 && R[k + 1].trim() === 'AcDbLayout') L = true; else if (L && +R[k] === 1) { upr.push([k, k + 2, ven([1, l.nazev])]); break; } }
+      const D = seznamListu(); if (D) for (let k = D.z[0] + 2; k < D.z[1] - 2; k += 2) if (+R[k] === 3 && /^3[56]0$/.test(R[k + 2].trim()) && R[k + 3].trim() === l.hLayout) { upr.push([k, k + 2, ven([3, l.nazev])]); break; }
     }
     if (l.zmFormat) { let L = false; for (let k = l.z[0] + 2; k < l.z[1]; k += 2) { const c = +R[k]; if (c === 100 && R[k + 1].trim() === 'AcDbLayout') L = true; const n = L ? { 1: l.nazev, 10: 0, 20: 0, 11: l.w, 21: l.h, 15: l.w, 25: l.h }[c] : { 2: 'none_device', 4: '', 40: 0, 41: 0, 42: 0, 43: 0, 44: l.w, 45: l.h, 73: 0 }[c]; if (n !== undefined) upr.push([k, k + 2, [R[k], String(n)]]); } } // jiný formát papíru u listu ze souboru
     const zbylo = new Set(), nove = [], spodni = []; for (const e of l.prvky) if (e.z) zbylo.add(e.z[0]); else (e.spod ? spodni : nove).push(e);
@@ -293,7 +297,7 @@ const zapis = (v) => {
     if (spodni.length) { const prvni = (puvodni.get(l.blok) || []).reduce((m, z) => Math.min(m, z[0]), 1 / 0), kde = prvni < 1 / 0 ? prvni : l.model || l.blok === Z.aktivni ? Z.sekce.ENTITIES[1] : Z.bloky[l.blok].konec; pridej(kde, spodni.flatMap(e => prvek(e, zaznamBloku(l.blok), !l.model))); }
     if (nove.length) { const vl = zaznamBloku(l.blok), pap = !l.model, kde = l.model || l.blok === Z.aktivni ? Z.sekce.ENTITIES[1] : Z.bloky[l.blok].konec; pridej(kde, nove.flatMap(e => prvek(e, vl, pap))); }
   }
-  for (const b of v.bloky.values()) if (b.zm && Z.bloky[b.nazev]) { // blok ze souboru, upravený tady
+  const listy = new Set(v.listy.map(l => l.blok)); for (const b of v.bloky.values()) if (b.zm && Z.bloky[b.nazev] && !listy.has(b.nazev)) { // blok ze souboru, upravený tady; prvky listů jsou zapsané výš, podruhé by v souboru byly dvakrát
     const zbylo = new Set(), nove = [], spodni = [], kde = Z.bloky[b.nazev].konec, vl = zaznamBloku(b.nazev); for (const e of b.prvky) if (e.z) zbylo.add(e.z[0]); else (e.spod ? spodni : nove).push(e);
     for (const z of b.puv) if (!zbylo.has(z[0])) { zbylo.add(z[0]); upr.push([z[0], z[1], []]); }
     if (spodni.length) pridej(b.puv.reduce((m, z) => Math.min(m, z[0]), kde), spodni.flatMap(e => prvek(e, vl))); if (nove.length) pridej(kde, nove.flatMap(e => prvek(e, vl)));

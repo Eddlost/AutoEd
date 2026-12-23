@@ -470,6 +470,20 @@ t('rozpiska s prázdnou definicí (obsah smazaný přes Upravit blok) se při vl
   const e = OS.rozpiska(w, [410, 10], { OBSAH: 'Znovu' }), b = w.bloky.get('OS_ROZPISKA'); a.equal(b.prvky.length, cele, 'definice zůstala prázdná'); a(b.zm, 'blok ze souboru se musí zapsat znovu'); a.equal(e.at.find(t => t.tag === 'OBSAH').s, 'Znovu');
   const l = w.listy.find(q => q.nazev === 'Půdorys'); l.prvky.push(e); const x = OS.cti(OS.zapis(w)); a.equal(x.bloky.get('OS_ROZPISKA').prvky.filter(q => q.t === 'cara').length, b.prvky.filter(q => q.t === 'cara').length, 'po uložení chybí čáry rozpisky');
   const vlastni = OS.prazdny(); vlastni.bloky.set('OS_ROZPISKA', { nazev: 'OS_ROZPISKA', baze: [0, 0], prvky: [{ t: 'cara', hl: '0', b: [[0, 0], [-100, 0]] }] }); OS.rozpiska(vlastni, [0, 0], {}); a.equal(vlastni.bloky.get('OS_ROZPISKA').prvky.length, 1, 'upravená rozpiska se nemá přepsat'); });
+t('list, jehož blok někdo označil za změněný, se neuloží dvakrát', () => {
+  const v = OS.prazdny(); for (const n of ['A', 'B']) v.listy.push({ nazev: n, w: 420, h: 297, x: 0, y: 0, prvky: [{ t: 'cara', hl: '0', b: [[0, 0], [100, 0]] }] }); const w = OS.cti(OS.zapis(v));
+  for (const n of ['A', 'B']) { const l = w.listy.find(q => q.nazev === n), b = w.bloky.get(l.blok); w.zmen(l, l.prvky, [{ t: 'kruh', hl: '0', s: [5, 5], r: 3 }, { t: 'kruh', hl: '0', s: [9, 9], r: 4 }]); if (b) w.bloky.set(l.blok, { ...b, prvky: l.prvky, zm: true, puv: b.prvky.map(e => e.z).filter(Boolean) }); }
+  const x = OS.cti(OS.overZapis(w, OS.zapis(w))); for (const n of ['A', 'B']) a.deepEqual(x.listy.find(q => q.nazev === n).prvky.map(e => e.t), ['kruh', 'kruh']);
+});
+t('list ze souboru jde přejmenovat a uložit', () => {
+  const v = OS.prazdny(); v.listy.push({ nazev: 'Původní', w: 420, h: 297, x: 0, y: 0, prvky: [{ t: 'cara', hl: '0', b: [[0, 0], [100, 0]] }] }); const w = OS.cti(OS.zapis(v)), jm = w.listy.map(l => l.nazev); w.listy.at(-1).nazev = 'Půdorys 1NP';
+  const t = OS.overZapis(w, OS.zapis(w)), x = OS.cti(t); a.deepEqual(x.listy.map(l => l.nazev), [...jm.slice(0, -1), 'Půdorys 1NP']); a.equal(x.listy.at(-1).prvky.length, 1); a(!t.includes('Původní'), 'staré jméno zůstalo v seznamu listů'); x.listy.at(-1).nazev = 'Řez'; a.equal(OS.cti(OS.zapis(x)).listy.at(-1).nazev, 'Řez');
+});
+t('změna měřítka výkresu přepočítá popisy mimo oblast měřítka a jde vrátit jedním krokem', () => {
+  const v = OS.sablona(OS.prazdny()); v.meritko = 50; const txt = p => ({ t: 'text', hl: 'Popisky', p, v: 125, uhel: 0, s: 'A', zar: 0, svis: 0, styl: 'Standard' }); v.hladiny.set('Měřítko 1_20', { nazev: 'Měřítko 1_20', barva: 8, tl: .13, typ: 'Continuous', vid: true, zamek: false, tisk: false });
+  v.zmen(v.model, [], [txt([0, 0]), txt([10000, 10000]), { t: 'cara', hl: 'Měřítko 1_20', uz: true, b: [[9000, 9000], [12000, 9000], [12000, 12000], [9000, 12000]] }]); const vysky = () => v.model.prvky.filter(e => e.t === 'text').map(e => e.v).sort((x, y) => x - y);
+  a.equal(OS.zmenMeritko(v, 50, 100), 1); a.equal(v.meritko, 100); a.deepEqual(vysky(), [125, 250]); a.equal(OS.cti(OS.zapis(v)).meritko, 100); v.zpet(); a.equal(v.meritko, 50); a.deepEqual(vysky(), [125, 125]);
+});
 t('typ čáry: čára začíná i končí celou čárkou a rohy jsou plné, vzor se přizpůsobí délce', () => {
   globalThis.document = { createElement: () => ({ getContext: () => ({ measureText: q => ({ width: q.length * 50 }) }) }) }; require('../vykres/kresba.js'); /* poslední test: kresba.js mění měření textu */ const v = OS.prazdny(), Z = { hl: '0', barva: 256, typ: 'DASHDOTX2', mt: .12, tl: .3 }; v.typy.set('DASHDOTX2', { nazev: 'DASHDOTX2', popis: '', vzor: [25.4, -12.7, 0, -12.7].map(d => ({ d })) });
   const kresba = b => { const o = []; OS.kresli(v, [{ t: 'cara', b, uz: false, ...Z }], { cara: (k, q) => o.push([k.split('|')[2].split(' ').filter(Boolean).map(Number), q]), text() {}, plocha() {} }, [1, 0, 0, -1, 0, 0], { tisk: true, tlk: 1, okno: [-500, -500, 500, 500] }); return o; }, delka = q => q.slice(1).reduce((l, p, i) => l + Math.hypot(p[0] - q[i][0], p[1] - q[i][1]), 0);
