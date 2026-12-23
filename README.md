@@ -101,7 +101,7 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `vykres/teren.js` | připojené výkresy, síť z vrstevnic, roviny, kubatury |
 | `vykres/kresba.js` | kreslení na obrazovku i do PDF |
 | `vykres/app.js` | příkazy, myš, klávesnice, panely a řízení průvodce |
-| `vykres/pruvodce.js` | kapitoly, cvičné výkresy a přehrávání ukázek |
+| `vykres/pruvodce.js` | kapitoly, dílčí pokyny, cvičné výkresy a přehrávání ukázek |
 | `vykres/editor.css` | rozvržení editoru, nástroje, knihovna a úvodní okno |
 | `hlaseni/` | tlačítko Nahlásit chybu a služba, která z hlášení založí issue ([návod](hlaseni/README.md)) |
 | `test/vykres.js` | `node test/vykres.js` |
@@ -120,7 +120,7 @@ U každého pull requestu běží automaticky:
 - `node test/vykres.js`, `node test/dwg.js` a `node test/pdf.js`: testy jádra, čtení a zápisu.
 - `node test/hlaseni.js`: text hlášení chyby a služba, která z něj založí issue.
 - `node test/prohlizec.js chromium` a `webkit`: program se v prohlížeči načte bez chyb a jde v něm kreslit. WebKit je jádro prohlížeče Safari.
-- `node test/pruvodce.js chromium` a `webkit`: každý krok průvodce jde splnit přesně podle své ukázky.
+- `node test/pruvodce.js chromium` a `webkit`: každý krok průvodce jde splnit po dílčích pokynech podle jejich ukázky a průvodce se vrátí na správný pokyn po Esc, jiném příkazu i jiném pořadí.
 
 První tři příkazy pustíš i u sebe, nepotřebují nic kromě Node. Zkouška v prohlížeči potřebuje Playwright, postup je na začátku souboru `test/prohlizec.js`.
 

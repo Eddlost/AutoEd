@@ -392,6 +392,23 @@ t('průvodce má šest samostatných kapitol a u každého kroku pokyn, ukázku 
     }
   }
 });
+t('průvodce ukazuje jeden krátký pokyn a vybírá ho podle stavu programu', () => {
+  const nic = { zmeny:new Set(), nove:[], pred:new Set(), vyber:[], pripominky:[], psano:'', ptam:'', pole:'d', bodu:0, l:{ model:true, prvky:[] },
+    nahled:() => null, vidim:q => q === '#zHl', aktivni:() => false, hodnota:() => '', zmeneno:() => '' };
+  for (const k of kurz.kapitoly) {
+    const v = OS.prazdny('mm'); kurz.priprav(v,k.id);
+    for (const krok of k.kroky) {
+      for (const [i,q] of krok.dilci.entries()) { a(q.text.length <= 60,q.text); a(q.ukazka.length,q.text); a(!i || typeof q.kdy === 'function',q.text); }
+      a(kurz.aktualni(krok,{ ...nic,v }).pokyn.text,krok.nadpis);
+    }
+  }
+  const rec = kurz.kapitoly[0].kroky.find(k => k.nadpis.startsWith('Obdélník')), s = { ...nic, v:OS.prazdny('mm') }, text = z => kurz.aktualni(rec,{ ...s,...z }).pokyn.text;
+  const bezi = { bezi:'obdelnik', ptam:'Protější roh, nebo rozměry 4000,3000', od:[0,0], kurzor:[0,0] };
+  a.equal(text({}),'Klikni na „Obdélník“ nebo napiš REC.'); a.equal(text({ psano:'rec' }),'Potvrď Enter.');
+  a.equal(text({ bezi:'obdelnik', ptam:'První roh' }),'Klikni na první roh.'); a.equal(text({ bezi:'cara', ptam:'První bod' }),'Klikni na „Obdélník“ nebo napiš REC.');
+  a.equal(text(bezi),'Posuň myš šikmo doprava nahoru.'); a.equal(text({ ...bezi, psano:'400' }),'Napiš šířku 4000.'); a.equal(text({ ...bezi, psano:'4000' }),'Stiskni Tab.');
+  a.equal(text({ ...bezi, pole:'u' }),'Napiš výšku 3000.'); a.equal(text({ ...bezi, pole:'u', psano:'2500' }),'Potvrď Enter.'); a.equal(text({ ...bezi, psano:'4000,3000' }),'Potvrď Enter.');
+});
 t('cvičné výkresy přežijí uložení a nezačínají splněným úkolem', () => {
   for (const k of kurz.kapitoly) {
     const cvicny = OS.prazdny('mm');
