@@ -248,6 +248,13 @@ class Vykres {
   }
   zahod() { for (const l of this.listy) for (const e of l.prvky) delete e._; for (const b of this.bloky.values()) for (const e of b.prvky) delete e._; }
 
+  // Použité typy čar se značkou z cizího souboru .shx. Program ho nečte, místo značky zůstane mezera. Vlnovku izolace (134) kreslí sám.
+  typyBezZnacky() {
+    const chybi = new Map(); for (const t of this.typy.values()) { const q = t.vzor.find(x => x.tvar && x.tvar !== 134 && !(x.f & 2) && !x.znak); if (q) chybi.set(t.nazev, (this.ktiTvar && q.styl && this.ktiTvar(q.styl) || {}).font || ''); }
+    const typy = new Set(); if (chybi.size) { const jdi = e => { const t = !e.typ || /^by(layer|block)$/i.test(e.typ) ? this.hladina(e.hl).typ : e.typ; if (chybi.has(t)) typy.add(t); }; for (const l of this.listy) l.prvky.forEach(jdi); for (const b of this.bloky.values()) b.prvky.forEach(jdi); }
+    return { typy: [...typy], soubory: [...new Set([...typy].map(t => chybi.get(t)).filter(Boolean))] };
+  }
+
   // ── vzhled ──
   pasIzolace(e, k = 1) { // obrys pásu, který kreslí čára tepelné izolace (vlnovka): z něj jde udělat šrafa. Jinak null. k = měřítko popisů u prvku
     const T = this.typy.get(this.vzhled(e).typ), q = T && T.vzor.find(x => x.tvar === 134); if (!q || e.t !== 'cara' || e.uz || e.b.length < 2) return null;
