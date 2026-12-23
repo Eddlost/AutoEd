@@ -1,0 +1,40 @@
+# Ověří, že změna nerozbije program, který na AutoEd navazuje. Zkouška běží v jeho repozitáři, tady je vidět jen výsledek.
+# Potřebuje tajemství NAVAZUJICI_REPO (vlastník/název) a NAVAZUJICI_TOKEN (jen ten repozitář, Actions: Read and write).
+# Bez nich se kontrola přeskočí. Platí to i pro pull requesty z cizích forků, ty tajemství nedostanou.
+name: Kompatibilita
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: kompatibilita-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  navazujici:
+    name: Navazující program
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Zkouška s touto změnou
+        env:
+          GH_REPO: ${{ secrets.NAVAZUJICI_REPO }}
+          GH_TOKEN: ${{ secrets.NAVAZUJICI_TOKEN }}
+          VERZE: ${{ github.event.pull_request.head.sha || github.sha }}
+          ZNACKA: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          if [ -z "$GH_REPO" ] || [ -z "$GH_TOKEN" ]; then echo "::notice::Kompatibilita se nezkoušela, chybí nastavení."; exit 0; fi
+          gh workflow run kompatibilita.yml -f verze="$VERZE" -f znacka="$ZNACKA" >/dev/null
+          for i in $(seq 60); do
+            sleep 10
+            stav=$(gh run list --workflow kompatibilita.yml --event workflow_dispatch --limit 30 --json displayTitle,status,conclusion --jq ".[] | select(.displayTitle == \"Kompatibilita $ZNACKA\") | .status + \" \" + .conclusion")
+            case "$stav" in
+              "completed success") echo "Navazující program s touto změnou funguje."; exit 0 ;;
+              completed*) echo "::error::Změna rozbije navazující program. Podrobnosti jsou v jeho repozitáři."; exit 1 ;;
+            esac
+          done
+          echo "::error::Zkouška kompatibility nedoběhla do 10 minut."; exit 1
