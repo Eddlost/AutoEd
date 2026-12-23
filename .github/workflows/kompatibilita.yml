@@ -28,10 +28,11 @@ jobs:
           ZNACKA: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           if [ -z "$GH_REPO" ] || [ -z "$GH_TOKEN" ]; then echo "::notice::Kompatibilita se nezkoušela, chybí nastavení."; exit 0; fi
-          gh workflow run kompatibilita.yml -f verze="$VERZE" -f znacka="$ZNACKA" >/dev/null
+          api="repos/$GH_REPO/actions/workflows/kompatibilita.yml" # přímo přes API: gh workflow run chce i právo číst obsah repozitáře
+          gh api "$api/dispatches" -f ref=main -f "inputs[verze]=$VERZE" -f "inputs[znacka]=$ZNACKA" --silent
           for i in $(seq 60); do
             sleep 10
-            stav=$(gh run list --workflow kompatibilita.yml --event workflow_dispatch --limit 30 --json displayTitle,status,conclusion --jq ".[] | select(.displayTitle == \"Kompatibilita $ZNACKA\") | .status + \" \" + .conclusion")
+            stav=$(gh api "$api/runs?event=workflow_dispatch&per_page=30" --jq ".workflow_runs[] | select(.display_title == \"Kompatibilita $ZNACKA\") | .status + \" \" + (.conclusion // \"\")")
             case "$stav" in
               "completed success") echo "Navazující program s touto změnou funguje."; exit 0 ;;
               completed*) echo "::error::Změna rozbije navazující program. Podrobnosti jsou v jeho repozitáři."; exit 1 ;;
