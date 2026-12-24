@@ -242,5 +242,26 @@ const podklad = (v, z, nazev, k = 1, papir = 1) => {
 };
 
 Object.assign(OS, { mistnost, vytvorMistnost, upravMistnost, posunPopis, ramMistnosti, srovnejMistnost, uchopyMistnosti, magnety, prichyt, hodnotyBloku: hodnoty, stenyZMistnosti, tabulka, tabulkaMistnosti, schody, vytvorSchody, navrhSchodu, delkySchodu, STUPEN, znackyNaMeritko, pocatekSchodu, zatacka, rozvrhSchodu, uchopySchodu, KOSY_MIN, KNIHOVNA, plugin, prvkyBloku, cistyBlok, zKnihovny, zarizeni, upravZarizeni, uchopyZarizeni, podklad, pomerCar });
+// ── změna měřítka výkresu ──
+// Oblast měřítka: uzavřená čára na hladině „Měřítko 1_N“. Od nejmenší → [{ r: [x0, y0, x1, y1], m }]
+const JE_OBLAST = /^Měřítko 1_([\d.]+)$/, oblastiMeritka = v => v.model.prvky.filter(e => e.t === 'cara' && e.uz && JE_OBLAST.test(e.hl)).map(e => ({ r: OS.ram(e.b), m: parseFloat(JE_OBLAST.exec(e.hl)[1]) })).filter(q => q.m > 0).sort((a, b) => (a.r[2] - a.r[0]) * (a.r[3] - a.r[1]) - (b.r[2] - b.r[0]) * (b.r[3] - b.r[1]));
+const oblastVBode = (o, p) => (o.find(q => p[0] >= q.r[0] && p[0] <= q.r[2] && p[1] >= q.r[1] && p[1] <= q.r[3]) || { m: 0 }).m, stredPrvku = (v, e) => { const q = v.rozloz(e).o; return [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]; };
+const prepoctiPopisy = (v, s, f) => s.map(e => { // kóty, texty a šrafy pro jiné měřítko; poloha zůstane
+  const k = OS.kopie(e); if (e.t === 'srafa') { k.rady = OS.upravRady(e.rady, f); return k; } k.v = e.v * f; if (e.t === 'text') { if (e.sl) k.sl = e.sl * f; return k; }
+  const S = v.stylKoty(e); k.kp = { ...(e.kp || {}), ...Object.fromEntries(['txt', 'asz', 'exo', 'exe', 'gap', 'dle'].map(w => [w, S[w] * f])) }; delete k.g;
+  if (e.tp) { const O = v.osaKoty(e), m = [(O.A[0] + O.B[0]) / 2, (O.A[1] + O.B[1]) / 2], h = [-O.d[1], O.d[0]], z = (e.tp[0] - m[0]) * h[0] + (e.tp[1] - m[1]) * h[1]; k.tp = [e.tp[0] + h[0] * z * (f - 1), e.tp[1] + h[1] * z * (f - 1)]; } return k; });
+const prvkyNaMeritko = (v, a, b, kde = (o => p => !oblastVBode(o, p))(oblastiMeritka(v))) => { // prvky modelu mimo oblasti měřítka přejdou z měřítka a na b: kóty, texty, šrafy, místnosti, značky oken a dveří, popis schodů, šipky LE, výškové kóty a značky os
+  const f = b / a, ven = e => kde(stredPrvku(v, e)), stare = [], nove = [], blizko = m => m > 0 && abs(Math.log(m / a)) < .05;
+  const Z = OS.znackyNaMeritko(v.model.prvky, a / v.naMm(), f, kde); stare.push(...Z.stare); nove.push(...Z.nove);
+  const pop = v.model.prvky.filter(e => !Z.vzato.has(e) && (e.t === 'kota' || e.t === 'text' || e.t === 'srafa' && !e.maska && e.rady && e.rady.length) && ven(e)); stare.push(...pop); nove.push(...prepoctiPopisy(v, pop, f));
+  for (const e of v.model.prvky) { if (e.t !== 'blok' || !ven(e)) continue; const mi = OS.mistnost(e), ot = OS.otvor(e), sch = OS.schody(e); let n = OS.znackaNaMeritko(v, e, a / v.naMm(), f);
+    if (mi && blizko(mi.m)) n = OS.upravMistnost(v, e, { m: b });
+    else if (ot && ot.m && blizko(ot.m)) n = OS.upravOtvor(v, e, { m: b, d: OS.vychoziZnacka({ ...ot, m: b }, ot.d < 0 ? -1 : 1) });
+    else if (sch && e.at[0]) { n = OS.kopie(e); const q = n.at[0], d = q.v * (f - 1); q.p = [q.p[0] - sin(e.uhel) * d, q.p[1] + cos(e.uhel) * d]; q.v *= f; } // jen popis; kresba schodiště na měřítku nezávisí a starší schody se nesmí překreslit
+    if (n) { for (const k of ['barva', 'tl', 'typ']) if (e[k] !== undefined) n[k] = e[k]; stare.push(e); nove.push(n); } }
+  return [stare, nove]; };
+// Celý výkres z měřítka a na b jako jeden krok zpět. nastav(m) řekne programu, jaké měřítko platí, par(starý, nový) dostane každou dvojici → počet přepočítaných prvků
+const zmenMeritko = (v, a, b, nastav = m => { v.meritko = m; }, par = null) => { const O = oblastiMeritka(v), [s, n] = prvkyNaMeritko(v, a, b), B = blokyNaMeritko(v, a, b, e => O.length ? oblastVBode(O, stredPrvku(v, e)) : 0), b0 = v.bloky; s.push(...B.stare); n.push(...B.nove); if (par) s.forEach((e, i) => par(e, n[i])); v.zmen(v.model, s, n); const k = v.zpetne.pop(); v.zapis({ u: () => { k.u(); v.bloky = b0; v.zahod(); nastav(a); }, d: () => { k.d(); v.bloky = B.bloky; v.zahod(); nastav(b); }, list: v.model }); return s.length; };
+Object.assign(OS, { oblastiMeritka, prepoctiPopisy, prvkyNaMeritko, zmenMeritko });
 if (typeof module !== 'undefined') module.exports = OS;
 })(typeof window !== 'undefined' ? window : globalThis);
