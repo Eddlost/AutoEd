@@ -421,7 +421,7 @@ function prehravac(duch) {
     if (k.okrajVyrezu) {
       const e = app.L.prvky.find(q => q.t === 'vyrez');
       if (!e) return null;
-      bod = [e.s[0]-.2*e.w,e.s[1]-e.h/2]; // horní a boční okraj splývá s rámečkem listu
+      bod = [e.s[0]-.2*e.w,e.s[1]-e.h/2];
     }
     if (k.kota) {
       const osy = v.model.prvky.filter(q => q.t === 'kota').map(q => v.osaKoty(q));
