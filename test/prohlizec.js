@@ -265,7 +265,7 @@ const server = http.createServer((q, r) => { const f = path.join(K, decodeURICom
         const n = await page.evaluate(() => { const n = _rz.n; OSapp.V.rozloz = _rz.f; delete window._rz; return n; }); await esc(); await esc(); return n; };
       await priprav(); await page.keyboard.press('ControlOrMeta+c'); await page.waitForTimeout(T); await page.evaluate(() => OSapp.vyber.clear());
       const m = await rozkladu(); a.equal(m, 0, `v modelu se náhled bloků rozkládal znovu: ${m}× za 10 pohybů`);
-      await page.click('#dolni [data-akce=list]'); await page.waitForTimeout(T); await page.getByRole('button', { name: 'Vytvořit' }).click(); await page.waitForTimeout(T); a(await page.evaluate(() => !OSapp.L.model), 'list se nezaložil');
+      await page.click('#dolni [data-akce=list]'); await page.waitForTimeout(T); await page.getByRole('button', { name: 'Vytvořit' }).click(); await page.waitForTimeout(T); a(await page.evaluate(() => !OSapp.L.model), 'list se nezaložil'); a.deepEqual(await page.evaluate(() => OSapp.L.prvky.map(e => e.nazev || e.t)), ['vyrez', 'OS_ROZPISKA'], 'nový list má mít jen výřez a rozpisku, bez rámečku (hlášení #89)');
       const l = await rozkladu(); a.equal(l, 0, `na listu se náhled bloků rozkládal znovu: ${l}× za 10 pohybů`);
       a.equal(await page.evaluate(() => OSapp.L.prvky.filter(e => e.nazev === 'ZKOUSKA_VLOZ').length), 0, 'Esc vložení nezrušil'); await page.evaluate(() => { const V = OSapp.V; V.zmen(V.model, window._vloz, []); delete window._vloz; }); });
     await t('smazanou rozpisku jde na listu přidat znovu s údaji listu, i když se smazal obsah bloku (hlášení #11)', async () => { await esc(); await esc(); a(await page.evaluate(() => !OSapp.L.model), 'nejsem na listu');
