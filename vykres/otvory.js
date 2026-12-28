@@ -29,7 +29,7 @@ const kresba = (v, o) => {
   const pres = k => pi && k === ki ? yi - t : 20 + (o.iz && (o.izs === 'B' ? -1 : 1) === k ? o.iz : 0) + (pred === k ? ram + 10 : 0); // o kolik maska přesáhne líc na straně k
   p.push({ t: 'srafa', maska: true, vzor: 'MASKA', rady: [], hr: [b(zub ? [[-ww, -S * (t + pres(-S))], [ww, -S * (t + pres(-S))], [ww, yz], [wn, yz], [wn, S * (t + pres(S))], [-wn, S * (t + pres(S))], [-wn, yz], [-ww, yz]] : [[-w, -t - pres(-1)], [w, -t - pres(-1)], [w, t + pres(1)], [-w, t + pres(1)]])], ...z }); // zakryje stěnu, zateplení i šrafu, čáry pod tím zůstanou celé
   if (pi) p.push({ t: 'srafa', maska: true, vzor: 'MASKA', rady: [], hr: [b([[-wi, ki * (yi - 20)], [wi, ki * (yi - 20)], [wi, ki * (t + o.iz + 20)], [-wi, ki * (t + o.iz + 20)]])], ...z }); // zateplení přesahuje do otvoru, zakryje se jen průhled mezi přesahy
-  if (o.iz) { const y1 = ki * (pi ? yi : t), y2 = ki * (t + o.iz); for (const k of [-1, 1]) cara(pi ? [[k * w, y1], [k * wi, y1], [k * wi, y2]] : [[k * w, y1], [k * w, y2]], .3); if (o.druh === 'OKNO') cara([[-wi, y2], [wi, y2]], .15); } // ostění v zateplení, u okna hrana parapetu
+  if (o.iz) { const y1 = ki * (pi ? yi : t), y2 = ki * (t + o.iz); for (const k of [-1, 1]) cara(pi ? [[k * w, y1], [k * wi, y1], [k * wi, y2]] : [[k * w, y1], [k * w, y2]], .6); if (o.druh === 'OKNO') cara([[-wi, y2], [wi, y2]], .15); } // ostění v zateplení je předěl hmoty a vzduchu, stejně silné jako ve zdivu; u okna hrana parapetu
   if (zub) { const ya = S * (t - hz / 2 - zar / 2); for (const k of [-1, 1]) { cara([[k * ww, -S * t], [k * ww, yz], [k * wn, yz], [k * wn, S * t]], .6); obd(k * w, ya, k * wn, yk, .3); } cara([[-w, ya], [w, ya]], .15); cara([[-w, yk], [w, yk]], .15); } // zub v ostění, v něm zárubeň a mezi zárubněmi hrany prahu
   else { cara([[-w, -t], [-w, t]], .6); cara([[w, -t], [w, t]], .6); }
   if (o.druh === 'DVERE') {
@@ -54,7 +54,12 @@ const kresba = (v, o) => {
   }
   return p;
 };
-const zaloz = (v, o) => { const n = nazev(o); if (!v.bloky.has(n)) v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: kresba(v, o) }); return n; };
+// Výkresy do prosince 2026 mají ostění v zateplení jen 0,3 mm. Blok se stejným jménem se srovná, jakmile se na otvor sáhne, jiné úpravy bloku zůstanou.
+const srovnejOsteni = (v, o, b) => {
+  if (!o.iz) return; const tol = 1e-3 / v.naMm(), nove = kresba(v, o).filter(q => q.t === 'cara' && q.tl === .6), stare = new Set(b.prvky.filter(e => e.t === 'cara' && !e.uz && e.tl === .3 && nove.some(q => q.b.length === e.b.length && q.b.every((p, i) => abs(p[0] - e.b[i][0]) < tol && abs(p[1] - e.b[i][1]) < tol)))); if (!stare.size) return;
+  v.bloky.set(b.nazev, { ...b, prvky: b.prvky.map(e => stare.has(e) ? { ...e, tl: .6, z: undefined } : e), zm: true, puv: b.puv || b.prvky.map(e => e.z).filter(Boolean) }); v.zahod();
+};
+const zaloz = (v, o) => { const n = nazev(o), b = v.bloky.get(n); if (b) srovnejOsteni(v, o, b); else v.bloky.set(n, { nazev: n, baze: [0, 0], prvky: kresba(v, o) }); return n; };
 const uhelCteni = u => { while (u > PI / 2 + 1e-6) u -= PI; while (u <= -PI / 2 + 1e-6) u += PI; return u; };
 const VYZVY = { TYP: 'Druh', CISLO: 'Číslo', OZN: 'Označení', SIRKA: 'Šířka', VYSKA: 'Výška' };
 // Texty značky. Bublina se čte vždy vodorovně. Dveře mají podél osy i rozměry: šířka nad čarou, výška pod ní.
