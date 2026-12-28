@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), K = path.join(__dirname, '..'), a = require('assert');
 let n = 0; const t = (jm, f) => { f(); n++; console.log('OK  ' + jm); };
-const VYNECH = new Set(['.git', 'node_modules', '.playwright-mcp']), soubory = [];
+const VYNECH = new Set(['.git', '.claude', 'node_modules', '.playwright-mcp']), soubory = [];
 (function jdi(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (VYNECH.has(e.name)) continue; const p = path.join(d, e.name); if (e.isDirectory()) jdi(p); else soubory.push(path.relative(K, p)); } })(K);
 const cti = f => fs.readFileSync(path.join(K, f), 'utf8'), js = soubory.filter(f => f.endsWith('.js')), text = soubory.filter(f => /\.(js|html|css|md|lin|pat|shp|yml|json|txt)$/.test(f));
 
