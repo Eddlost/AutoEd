@@ -1,5 +1,5 @@
 // DWG: čtení binárního výkresu (AC1015 = 2000, AC1018 = 2004, AC1021 = 2007, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018) a převod na text DXF, který přečte OS.cti.
-// Logika čtení vychází z knihovny ACadSharp (licence MIT, autor DomCR, github.com/DomCR/ACadSharp) a z veřejné specifikace ODA „Open Design Specification for .dwg“.
+// Logika čtení vychází z knihovny ACadSharp (licence MIT, autor DomCR, github.com/DomCR/ACadSharp, text v LICENCE-PREVZATE.md) a z veřejné specifikace ODA „Open Design Specification for .dwg“.
 // Formát 2000 má jednodušší stavbu: tabulka sekcí hned za hlavičkou, nic není stlačené a entity bloku tvoří řetěz (první, poslední, další).
 // Stavba souboru od 2004: zašifrovaná hlavička → mapa stránek → mapa sekcí → sekce stlačené LZ77. Objekty jsou proud bitů; od verze 2007 mají texty a odkazy vlastní proudy na konci objektu.
 // Formát 2007 má vlastní stavbu: hlavička a stránky jsou proložené kódem Reed-Solomon, jiná varianta LZ77, mapy z 64bitových čísel. Kontrolní bajty se jen přeskočí, poškozená data se z nich neopravují.
