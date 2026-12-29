@@ -491,6 +491,9 @@ t('list ze souboru jde přejmenovat a uložit', () => {
   const v = OS.prazdny(); v.listy.push({ nazev: 'Původní', w: 420, h: 297, x: 0, y: 0, prvky: [{ t: 'cara', hl: '0', b: [[0, 0], [100, 0]] }] }); const w = OS.cti(OS.zapis(v)), jm = w.listy.map(l => l.nazev); w.listy.at(-1).nazev = 'Půdorys 1NP';
   const t = OS.overZapis(w, OS.zapis(w)), x = OS.cti(t); a.deepEqual(x.listy.map(l => l.nazev), [...jm.slice(0, -1), 'Půdorys 1NP']); a.equal(x.listy.at(-1).prvky.length, 1); a(!t.includes('Původní'), 'staré jméno zůstalo v seznamu listů'); x.listy.at(-1).nazev = 'Řez'; a.equal(OS.cti(OS.zapis(x)).listy.at(-1).nazev, 'Řez');
 });
+t('zařízení: telefon, tablet a počítač podle dotyku a kratší strany obrazovky, iPad se hlásí jako Mac', () => {
+  const D = require('../vykres/zarizeni.js').druhZarizeni, dotyk = { dotyku: 5, hruby: true };
+  for (const [ceka, o] of [['telefon', { ...dotyk, sirka: 390, vyska: 844 }], ['telefon', { ...dotyk, sirka: 932, vyska: 430 }], ['tablet', { ...dotyk, sirka: 820, vyska: 1180 }], ['tablet', { dotyku: 5, mac: true, sirka: 1194, vyska: 834 }], ['tablet', { ...dotyk, sirka: 600, vyska: 960 }], ['pocitac', { mac: true, sirka: 1440, vyska: 900 }], ['pocitac', { dotyku: 10, sirka: 1920, vyska: 1080 }], ['pocitac', { sirka: 1024, vyska: 500 }], ['pocitac', {}]]) a.equal(D(o), ceka, JSON.stringify(o)); });
 t('změna měřítka výkresu přepočítá popisy mimo oblast měřítka a jde vrátit jedním krokem', () => {
   const v = OS.sablona(OS.prazdny()); v.meritko = 50; const txt = p => ({ t: 'text', hl: 'Popisky', p, v: 125, uhel: 0, s: 'A', zar: 0, svis: 0, styl: 'Standard' }); v.hladiny.set('Měřítko 1_20', { nazev: 'Měřítko 1_20', barva: 8, tl: .13, typ: 'Continuous', vid: true, zamek: false, tisk: false });
   v.zmen(v.model, [], [txt([0, 0]), txt([10000, 10000]), { t: 'cara', hl: 'Měřítko 1_20', uz: true, b: [[9000, 9000], [12000, 9000], [12000, 12000], [9000, 12000]] }]); const vysky = () => v.model.prvky.filter(e => e.t === 'text').map(e => e.v).sort((x, y) => x - y);
@@ -507,7 +510,4 @@ t('typ čáry: čára začíná i končí celou čárkou a rohy jsou plné, vzor
   const pas = OS.sablona(OS.prazdny()), Zp = { hl: 'Hydroizolace' }; let ploch = 0; // zaokrouhlení nesmí smyčku obdélníků zastavit na místě
   for (let i = 1; i <= 400; i++) OS.kresli(pas, [{ t: 'cara', b: [[50900.3 + i, 20000.1], [50000.7, 20014.3 + i / 7]], uz: false, ...Zp }], { cara() {}, text() {}, plocha() { ploch++; } }, [1, 0, 0, -1, 0, 0], { okno: [-1e6, -1e6, 1e6, 1e6], tisk: true, tlk: 1, lts: 6 + i / 97 }); a(ploch > 400 * 5, 'obdélníků je ' + ploch);
 });
-t('zařízení: telefon, tablet a počítač podle dotyku a kratší strany obrazovky, iPad se hlásí jako Mac', () => {
-  const D = require('../vykres/zarizeni.js').druhZarizeni, dotyk = { dotyku: 5, hruby: true };
-  for (const [ceka, o] of [['telefon', { ...dotyk, sirka: 390, vyska: 844 }], ['telefon', { ...dotyk, sirka: 932, vyska: 430 }], ['tablet', { ...dotyk, sirka: 820, vyska: 1180 }], ['tablet', { dotyku: 5, mac: true, sirka: 1194, vyska: 834 }], ['tablet', { ...dotyk, sirka: 600, vyska: 960 }], ['pocitac', { mac: true, sirka: 1440, vyska: 900 }], ['pocitac', { dotyku: 10, sirka: 1920, vyska: 1080 }], ['pocitac', { sirka: 1024, vyska: 500 }], ['pocitac', {}]]) a.equal(D(o), ceka, JSON.stringify(o)); });
 console.log(`\n${n} testů v pořádku`);
