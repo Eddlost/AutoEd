@@ -130,4 +130,4 @@ První tři příkazy pustíš i u sebe, nepotřebují nic kromě Node. Zkouška
 
 ## Licence
 
-[MIT](LICENSE). Používej, upravuj a šiř, jen nech uvedeného autora.
+[MIT](LICENSE). Používej, upravuj a šiř, jen nech uvedeného autora. Čtení DWG vychází z knihovny ACadSharp, její licence je v [LICENCE-PREVZATE.md](LICENCE-PREVZATE.md).
