@@ -47,22 +47,24 @@ const zalozZnacky = v => { // hladina a blok varování; patří do kroku histor
   const h = !v.hladiny.has(HL) && { nazev: HL, barva: 30, tl: .35, typ: 'Continuous', vid: true, zamek: false, tisk: false, zm: true }, b = !v.bloky.has(POZOR) && { nazev: POZOR, baze: [0, 0], prvky: [{ t: 'cara', b: [[-3, 0], [3, 0], [0, 5.2]], uz: true, ...Z0, tl: .35 }, { t: 'cara', b: [[0, 3.6], [0, 1.7]], uz: false, ...Z0, tl: .5 }, { t: 'cara', b: [[0, 1], [0, .7]], uz: false, ...Z0, tl: .5 }, ...[['DUVOD', 'Proč kóta nesedí'], ['A', 'Měřený bod'], ['B', 'Měřený bod']].map(([tag, vyzva]) => ({ ...atribut(tag, '', [0, 0], 1), sablona: true, vyzva }))] };
   return h || b ? { d() { if (h) v.hladiny.set(HL, h); if (b) v.bloky.set(POZOR, b); }, u() { if (h) v.hladiny.delete(HL); if (b) v.bloky.delete(POZOR); } } : null;
 };
-const vytvorZnacku = (v, e, duvod) => {
+const vytvorZnacku = (v, e, duvod, drzi = ['A', 'B']) => { // drzi: konec, který ležel na otvoru, má místo jména konce druh toho místa
   const at = (tag, s, p, k) => atribut(tag, s, p, k, e.styl);
   const k = v.stylKoty(e).txt / 2.5 || 1, { d } = v.osaKoty(e), T = v.stredTextu(e), s = d[0] < -1e-9 || abs(d[0]) <= 1e-9 && d[1] < 0 ? -1 : 1, n = [-d[1] * s, d[0] * s], p = [T[0] + n[0] * 5 * k, T[1] + n[1] * 5 * k];
-  return { t: 'blok', nazev: POZOR, hl: HL, p, sx: k, sy: k, uhel: 0, at: [at('DUVOD', DUVODY[duvod], p, k), at('A', 'A', [...e.a], k), at('B', 'B', [...e.b], k)] };
+  return { t: 'blok', nazev: POZOR, hl: HL, p, sx: k, sy: k, uhel: 0, at: [at('DUVOD', DUVODY[duvod], p, k), at('A', drzi[0], [...e.a], k), at('B', drzi[1], [...e.b], k)] };
 };
-const konce = z => { const b = k => (z.at || []).find(a => a.tag === k); return b('A') && b('B') ? [b('A').p, b('B').p] : null; }, textZnacky = z => ((z.at || []).find(a => a.tag === 'DUVOD') || {}).s || '';
+const konce = z => { const b = k => (z.at || []).find(a => a.tag === k); return b('A') && b('B') ? [b('A').p, b('B').p] : null; }, drziZnacky = z => ['A', 'B'].map(k => ((z.at || []).find(a => a.tag === k) || {}).s || k), textZnacky = z => ((z.at || []).find(a => a.tag === 'DUVOD') || {}).s || '';
 const patri = (v, z, e) => { const k = konce(z), t = 1 / v.naMm(); return !!k && vzd(k[0], e.a) < t && vzd(k[1], e.b) < t; };
 const varovaniKoty = (v, prvky, e) => { if (e.t !== 'kota') return null; const z = prvky.find(q => jeZnacka(q) && patri(v, q, e)); return z ? { znacka: z, duvod: textZnacky(z) } : null; };
 const vsechnaVarovani = v => v.listy.flatMap(l => l.prvky.filter(jeZnacka).map(z => ({ l, znacka: z, duvod: textZnacky(z), kota: l.prvky.find(e => e.t === 'kota' && patri(v, z, e)) }))).filter(q => q.kota);
 
 // Měří kóta oběma konci celý otvor? Potom má pod čarou jeho výšku a parapet.
 const celyOtvor = (v, s, e, d, tol) => { const k = q => mista(v, s, q, d, tol).filter(m => !m.sikma && /[LP]$/.test(m.k || '')).map(m => m.k), b = k(e.b); return k(e.a).some(x => b.includes(x.slice(0, -1) + (x.endsWith('L') ? 'P' : 'L'))); };
-// Sedí kóta? Oba konce na něčem leží a čísla odpovídají. Jen potom varování zmizí samo.
-const sedi = (v, prvky, e, tol) => {
-  const { d } = v.osaKoty(e), c = (e.text || '<>').split('\\X'), na = q => prvky.some(x => mista(v, x, q, d, tol).some(m => !m.sikma)); if (!na(e.a) || !na(e.b) || !c[0].includes('<>') && c[0].trim() !== v.textKoty({ ...e, text: '<>' })[0]) return false;
-  return !/\d/.test(c[1] || '') || prvky.every(x => { const o = x.t === 'blok' && prostyOtvor(x); return !o || c[1].trim() === OS.vyskaOtvoru(o) || !celyOtvor(v, x, e, d, tol); });
+// Na kterém místě otvoru bod leží: 'otvor' = ostění, 'osa' = střed, null = na žádném otvoru
+const naOtvoru = (v, prvky, q, d, tol) => { let r = null; for (const x of prvky) if (x.t === 'blok') for (const m of mista(v, x, q, d, tol)) if (m.k) { if (m.k !== 'osa') return 'otvor'; r = 'osa'; } return r; };
+// Sedí kóta? Oba konce na něčem leží a čísla odpovídají. Jen potom varování zmizí samo. Konec, který ležel na otvoru, musí zase podpírat otvor, úsečka na jeho místě nestačí.
+const sedi = (v, prvky, e, tol, drzi = ['A', 'B']) => {
+  const { d } = v.osaKoty(e), c = (e.text || '<>').split('\\X'), na = q => prvky.some(x => mista(v, x, q, d, tol).some(m => !m.sikma)); if (!na(e.a) || !na(e.b) || [e.a, e.b].some((q, i) => drzi[i].length > 1 && naOtvoru(v, prvky, q, d, tol) !== drzi[i]) || !c[0].includes('<>') && c[0].trim() !== v.textKoty({ ...e, text: '<>' })[0]) return false;
+  if (!/\d/.test(c[1] || '')) return true; const o = prvky.filter(x => x.t === 'blok' && prostyOtvor(x) && celyOtvor(v, x, e, d, tol)); return o.length > 0 && o.every(x => c[1].trim() === OS.vyskaOtvoru(OS.otvor(x)));
 };
 
 // ── přepočet ──
@@ -92,15 +94,17 @@ const navazKoty = (v, list, pred, smaz, pridej, po) => {
   const bod = (q, d, T = tol) => {
     const N = [-d[1], d[0]], posun = (e, n, m) => { const c = cil(v, e, n, m, q, d); if (!c) return { hne: true, neni: true }; const w = [c[0] - q[0], c[1] - q[1]], al = w[0] * d[0] + w[1] * d[1], kol = w[0] * N[0] + w[1] * N[1]; if (m.sikma) return { hne: hypot(al, kol) > eps, neni: true };
       const op = !mista(v, n, [q[0] + d[0] * al, q[1] + d[1] * al], d, T).length; return { al, kol, op, hne: abs(al) > eps || op }; };
-    const h = []; for (const [e, n] of uZmen(q)) { const M0 = mista(v, e, q, d, T), s = sila(M0); for (const m of M0) if (m.sila === s) h.push({ sila: s, ...posun(e, n, m) }); } // u jednoho prvku rozhoduje jeho hrana, ne konec
+    const h = []; for (const [e, n] of uZmen(q)) { const M0 = mista(v, e, q, d, T), s = sila(M0); for (const m of M0) if (m.sila === s) h.push({ sila: s, otvor: !!m.k, ...posun(e, n, m) }); } // u jednoho prvku rozhoduje jeho hrana, ne konec
     const hne = h.filter(x => x.hne), stoji = h.filter(x => !x.hne); let drzi = null; const opora = () => drzi ?? (drzi = max(sila(stoji), uStoji(q).reduce((s, e) => max(s, sila(mista(v, e, q, d, T))), 0)));
     if (hne.length) {
+      if (hne.some(x => x.otvor && x.op) && opora()) return { duvod: 'nejasne' }; // otvor bod opustil a zůstalo tam něco jiného: to není důkaz, že kóta pořád sedí
       if (opora()) return hne.every(x => !x.neni && abs(x.al) <= eps) ? null : opora() > sila(hne) ? { al: 0, kol: 0, pochyb: true } : { duvod: 'nejasne' };
       if (hne.some(x => x.neni)) return uNovych(q).some(([, n]) => mista(v, n, q, d, T).length) ? null : { duvod: 'tvar' };
       return hne.some(x => abs(x.al - hne[0].al) > eps || abs(x.kol - hne[0].kol) > eps) ? { duvod: 'nejasne' } : hne[0];
     }
     if (h.length) return stoji.every(x => abs(x.kol - h[0].kol) <= eps) && !uStoji(q).some(e => mista(v, e, q, d, T).length) ? h[0] : null; // hnul se jen napříč a bod na něm pořád leží
-    if (uPryc(q).some(e => mista(v, e, q, d, T).length)) return opora() || uNovych(q).some(([, n]) => mista(v, n, q, d, T).length) ? null : { duvod: 'smazano' };
+    const pry = uPryc(q).filter(e => mista(v, e, q, d, T).length), byl = naOtvoru(v, pry, q, d, T); if (byl && naOtvoru(v, [...uStoji(q), ...uNovych(q).map(w => w[1])], q, d, T) !== byl) return { duvod: 'smazano' };
+    if (pry.length) return opora() || uNovych(q).some(([, n]) => mista(v, n, q, d, T).length) ? null : { duvod: 'smazano' };
     for (const [e, n] of uZmen(q)) for (const m of mista(v, e, q, d, T, 1000 * U)) { const x = posun(e, n, m); if (!(x.neni ? x.hne : abs(x.al) > eps || !mista(v, n, q, d, T, 1000 * U).length)) continue; return opora() ? null : { duvod: 'volna' }; }
     return null;
   };
@@ -116,18 +120,19 @@ const navazKoty = (v, list, pred, smaz, pridej, po) => {
       if (op && !duvod && [[n.a, x], [n.b, y]].some(([q]) => !zmen.some(([, w]) => mista(v, w, q, d, tol).length))) duvod = 'napric'; }
     // text pod čarou: výška a parapet otvoru, který kóta měří celý. Přepíše se, jen když je vazba jistá a dosud seděl.
     if (e.text && !duvod && vysky.size) for (const w of uZmen(e.a)) { if (!vysky.has(w)) continue; const c = e.text.split('\\X'), s = w[0]; if (!/\d/.test(c[1] || '') || !celyOtvor(v, s, e, d, tol)) continue; if (c[1].trim() !== OS.vyskaOtvoru(OS.otvor(s)) || jine(e.a, d, tol, s) || jine(e.b, d, tol, s)) duvod = 'podtext'; else n.text = [c[0], OS.vyskaOtvoru(OS.otvor(w[1])), ...c.slice(2)].join('\\X'); }
+    if (!duvod && /\d/.test((e.text || '').split('\\X')[1] || '')) { const pry = uPryc(e.a).some(w => OS.otvor(w) && celyOtvor(v, w, e, d, tol)); if (pry && !uStoji(e.a).some(w => { const o = OS.otvor(w); return o && OS.vyskaOtvoru(o) === e.text.split('\\X')[1].trim() && celyOtvor(v, w, e, d, tol); })) duvod = 'smazano'; } // okno nahradilo jiné
     if (!duvod && vzd(n.a, e.a) <= eps && vzd(n.b, e.b) <= eps && n.text === e.text) continue; if (!duvod && v.hladina(e.hl).zamek) duvod = 'zamek';
-    if (duvod) { pozor.set(e, duvod); continue; }
+    if (duvod) { const na = q => [...uStoji(q), ...uPryc(q), ...uZmen(q).map(w => w[0])]; pozor.set(e, [duvod, [e.a, e.b].map((q, i) => naOtvoru(v, na(q), q, d, tol) || 'AB'[i])]); continue; }
     delete n.g; if (e.tp) { const s = (x.al + y.al) / 2; n.tp = [e.tp[0] + d[0] * s, e.tp[1] + d[1] * s]; } if (e.puvodni) n.puvodni = e.puvodni; nahrad.set(e, n); const i = pridej.indexOf(e); if (i >= 0) pridej[i] = n; info.zmenene.push([stara || e, n]);
   }
   // značky, které už ve výkresu jsou: s posunutou kótou se posunou, zmizí s ní, nebo když ji uživatel opravil a teď opravdu sedí
   const zPryc = new Set(), zNove = [];
   for (const [z, k] of hlidane) {
     const ted = dv.get(z) || z, n = dv.get(k) || k, t = textZnacky(z); if (!po.includes(ted)) continue; if (!po.includes(n)) { zPryc.add(ted); continue; }
-    const zmenil = (n.text || '') !== (k.text || '') || abs(delka(v, n) - delka(v, k)) > eps; if ((zmenil && t !== DUVODY.list || t === DUVODY.smazano) && sedi(v, po, n, tol)) zPryc.add(ted);
-    else if (!patri(v, ted, n)) { zPryc.add(ted); zNove.push(vytvorZnacku(v, n, Object.keys(DUVODY).find(q => DUVODY[q] === t) || 'tvar')); }
+    const zmenil = (n.text || '') !== (k.text || '') || abs(delka(v, n) - delka(v, k)) > eps; if ((zmenil && t !== DUVODY.list || t === DUVODY.smazano) && sedi(v, po, n, tol, drziZnacky(z))) zPryc.add(ted);
+    else if (!patri(v, ted, n)) { zPryc.add(ted); zNove.push(vytvorZnacku(v, n, Object.keys(DUVODY).find(q => DUVODY[q] === t) || 'tvar', drziZnacky(z))); }
   }
-  for (const [e, duvod] of pozor) { if (po.some(z => jeZnacka(z) && !zPryc.has(z) && patri(v, z, e))) continue; zNove.push(vytvorZnacku(v, e, duvod)); info.pozor.push({ kota: e, duvod: DUVODY[duvod], list }); }
+  for (const [e, [duvod, drzi]] of pozor) { if (po.some(z => jeZnacka(z) && !zPryc.has(z) && patri(v, z, e))) continue; zNove.push(vytvorZnacku(v, e, duvod, drzi)); info.pozor.push({ kota: e, duvod: DUVODY[duvod], list }); }
   // kóty na listech, které měří model přes výřez
   const dalsi = []; if (zmen.length || pryc.length) for (const l of listy) { const nz = []; for (const e of l.prvky) if (e.t === 'kota' && !varovaniKoty(v, l.prvky, e)) for (const w of l.prvky) {
     if (w.t !== 'vyrez') continue; const k = w.vm / w.h, c = cos(w.uhel || 0), s = sin(w.uhel || 0), T = max(tol, .2 * k), dn = v.osaKoty(e).d, dm = [c * dn[0] - s * dn[1], s * dn[0] + c * dn[1]], uvn = q => abs(q[0] - w.s[0]) < w.w / 2 && abs(q[1] - w.s[1]) < w.h / 2, na = ([x, y]) => [w.stred[0] + (c * (x - w.s[0]) - s * (y - w.s[1])) * k, w.stred[1] + (s * (x - w.s[0]) + c * (y - w.s[1])) * k];
