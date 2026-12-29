@@ -55,7 +55,7 @@ Výkres může ležet kdekoli v počítači, do repozitáře ho nedávej.
 ## Co umí
 
 - **Kreslit:** čára, obdélník, kružnice, oblouk, šrafy stavebních materiálů.
-- **Skica místností:** táhneš obdélníky, vidíš m², hrany se přichytí na mezeru pro příčku. Z hotové skici program udělá stěny i tabulku místností.
+- **Skica místností:** táhneš obdélníky, vidíš m², hrany se přichytí na mezeru pro příčku. Z hotové skici program udělá stěny i tabulku místností; stěny nabídne hned po první místnosti.
 - **Automatizace:** autokóty přes stěny, řetězce kót, legenda šraf, tabulka místností (před uložením a tiskem se přepočítá).
 - **Knihovna bloků (KN):** nábytek, zařizovací předměty, prostupy, zeleň a doprava; rozměry se mění ve Vlastnostech nebo tažením hrany.
 - **Vlastní bloky:** nový z výběru (B), úprava dvojklikem (BE). „Moje bloky“ si prohlížeč pamatuje pro všechny výkresy.
@@ -75,7 +75,8 @@ Výkres může ležet kdekoli v počítači, do repozitáře ho nedávej.
 - **Víc výkresů:** každý ve své záložce, kopírování mezi nimi přes `Cmd` + `C` a `Cmd` + `V`.
 - **Kóty z cizích výkresů:** převezme jejich styl. Táhnout jde měřený bod, kótovací čára i text, vybraný řetěz najednou.
 - **Hladiny:** barva, tloušťka čáry, zámek, viditelnost.
-- **Listy:** A4 až A0, výřezy v měřítku, rozpiska, tisk do vektorového PDF, černobíle i barevně.
+- **Listy:** A4 až A0, výřezy v měřítku, rozpiska, tisk do vektorového PDF, černobíle i barevně. Když list chybí, tlačítko „Vytisknout PDF“ ho nejdřív nabídne založit.
+- **Komu co poslat:** kdo má CAD, tomu pošli DXF. Kdo ho nemá, tomu pošli PDF.
 
 Ovládání je odměřené podle zavedeného CADu na Macu:
 
