@@ -502,6 +502,16 @@ const uchopy0 = e => {
   return [];
 };
 
+// Kóty na stejné kótovací čáře, které mají s bodem k ('a' nebo 'b') kóty e společný konec: [[kóta, p => nová kóta]]. Měřený bod souseda se posune
+// stejně podél čáry; když leží na stejném místě, posune se celý. Celková kóta na jiné čáře do řetězce nepatří.
+const sousedniKoty = (prvky, e, k, tol = 1e-6) => {
+  const osa = q => Vykres.prototype.osaKoty(q), O = osa(e), d = O.d, K = k === 'a' ? O.A : O.B, o = [];
+  for (const q of prvky) { if (q === e || q.t !== 'kota') continue; const R = osa(q); if (abs(d[0] * R.d[1] - d[1] * R.d[0]) > 1e-6) continue;
+    const j = vzd(R.A, K) <= tol ? 'a' : vzd(R.B, K) <= tol ? 'b' : null; if (!j) continue; const f = uchopy0(q).find(u => u[2] === 'bod' && u[0] === q[j])[1], w = q[j];
+    o.push([q, vzd(w, e[k]) <= tol ? f : p => { const t = (p[0] - w[0]) * d[0] + (p[1] - w[1]) * d[1]; return f([w[0] + d[0] * t, w[1] + d[1] * t]); }]); }
+  return o;
+};
+
 // Úhlová kóta mezi dvěma úsečkami: oblouk v té výseči, kde leží bod q, vynášecí čáry, čárky na koncích a úhel ve stupních
 const uhlovaKota = (a1, b1, a2, b2, q, o) => {
   const I = prusecik(a1, b1, a2, b2, false), r = I && vzd(q, I); if (!I || !(r > EPS)) return null; const nor = u => ((u % TAU) + TAU) % TAU;
@@ -522,6 +532,6 @@ const prevezmiVzhled = (z, c) => { // MA: vzhled prvku z dá prvku c; kóta dost
   if (z.t === c.t && z.t === 'srafa') { n.vzor = z.vzor; n.rady = hodnota(z.rady); } if (z.t === c.t && z.t === 'text') { n.v = z.v; n.styl = z.styl; }
   if (z.t === c.t && z.t === 'kota') { ['v', 'ks', 'kp', 'styl'].forEach(ber); delete n.g; } return n;
 };
-root.OS = { HYDRO, pulPasu, odsad, prevezmiVzhled, uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
+root.OS = { HYDRO, pulPasu, odsad, prevezmiVzhled, uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, sousedniKoty, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
 if (typeof module !== 'undefined') module.exports = root.OS;
 })(typeof window !== 'undefined' ? window : globalThis);
