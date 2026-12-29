@@ -225,3 +225,4 @@ input::placeholder,#prikaz::placeholder {color:var(--s)}
 #duch div:empty {display:none}
 #duch kbd {font:600 14px monospace;padding:3px 6px;border-radius:4px;background:var(--c);border-bottom:2px solid var(--l)}
 .cilLekce {outline:2px solid var(--aktivni)!important;outline-offset:-2px;background-color:var(--vyber)!important}
+#horni [data-akce="ulozitDwg"][hidden] {display:none}

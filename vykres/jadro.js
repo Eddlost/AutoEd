@@ -19,6 +19,7 @@ const ACI = (() => {
   [51, 91, 132, 173, 214, 255].forEach((g, i) => { c[250 + i] = '#' + x(g / 255).repeat(3); });
   return c;
 })();
+const nejblizsiACI = x => { const s = q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16)), a = s(x); let n = 7, m = 1 / 0; for (let i = 1; i < 256; i++) { const b = s(i === 7 ? '#ffffff' : ACI[i]), d = 2 * (a[0] - b[0]) ** 2 + 4 * (a[1] - b[1]) ** 2 + 3 * (a[2] - b[2]) ** 2; if (d < m) { m = d; n = i; } } return a.every(q => q < 24) ? 7 : n; }; // 7 je černá na papíře, bílá na tmavé ploše
 
 // ── geometrie ──
 const vzd = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
@@ -535,6 +536,6 @@ const prevezmiVzhled = (z, c) => { // MA: vzhled prvku z dá prvku c; kóta dost
   if (z.t === c.t && z.t === 'srafa') { n.vzor = z.vzor; n.rady = hodnota(z.rady); } if (z.t === c.t && z.t === 'text') { n.v = z.v; n.styl = z.styl; }
   if (z.t === c.t && z.t === 'kota') { ['v', 'ks', 'kp', 'styl'].forEach(ber); delete n.g; } return n;
 };
-root.OS = { HYDRO, pulPasu, odsad, prevezmiVzhled, uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, sousedniKoty, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
+root.OS = { HYDRO, pulPasu, odsad, prevezmiVzhled, uhlovaKota, Vykres, TAU, M, ACI, nejblizsiACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, sousedniKoty, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
 if (typeof module !== 'undefined') module.exports = root.OS;
 })(typeof window !== 'undefined' ? window : globalThis);

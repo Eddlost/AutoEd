@@ -1,6 +1,6 @@
 # Licence převzatých předloh
 
-AutoEd je pod licencí [MIT](LICENSE). Čtení DWG (`vykres/dwg.js`) vychází z knihovny [ACadSharp](https://github.com/DomCR/ACadSharp). Její licence:
+AutoEd je pod licencí [MIT](LICENSE). Čtení a zápis DWG (`vykres/dwg.js`, `vykres/dwg-zapis.js`) vychází z knihovny [ACadSharp](https://github.com/DomCR/ACadSharp). Její licence:
 
 ```text
 MIT License

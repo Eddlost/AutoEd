@@ -94,6 +94,7 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `vykres/jadro.js` | prvky, geometrie, šrafy, kóty, úpravy, zpět/vpřed |
 | `vykres/pdf.js` | čtení PDF, podklad z PDF a z obrázku, kalibrace, rozložení na čáry |
 | `vykres/dwg.js` | čtení DWG a převod na DXF; logika podle ACadSharp (MIT) |
+| `vykres/dwg-zapis.js` | zkušební zápis DWG 2000 s kontrolou po zápisu, tlačítko je zatím skryté (`?dwg=1`); logika podle ACadSharp (MIT) |
 | `vykres/dxf.js` | čtení a zápis DXF, prázdný výkres, rozpiska |
 | `vykres/otvory.js` | dveře, okna a hledání stěny |
 | `vykres/znacky.js` | výšková kóta a osa jako blok s atributem |
@@ -120,7 +121,7 @@ Prohlídka domu ve 3D a studie pozemku s terénem z ČÚZK jsou v repozitáři [
 U každého pull requestu běží automaticky:
 
 - `node test/repo.js`: žádné cizí balíčky, nic se nestahuje z cizí adresy, všechny skripty jdou přeložit.
-- `node test/vykres.js`, `node test/dwg.js` a `node test/pdf.js`: testy jádra, čtení a zápisu.
+- `node test/vykres.js`, `node test/dwg.js`, `node test/dwg-zapis.js` a `node test/pdf.js`: testy jádra, čtení a zápisu.
 - `node test/hlaseni.js`: text hlášení chyby a služba, která z něj založí issue.
 - `node test/prohlizec.js chromium` a `webkit`: program se v prohlížeči načte bez chyb a jde v něm kreslit. WebKit je jádro prohlížeče Safari.
 - `node test/pruvodce.js chromium` a `webkit`: každý krok průvodce jde splnit po dílčích pokynech podle jejich ukázky a průvodce se vrátí na správný pokyn po Esc, jiném příkazu i jiném pořadí.
@@ -130,4 +131,4 @@ První tři příkazy pustíš i u sebe, nepotřebují nic kromě Node. Zkouška
 
 ## Licence
 
-[MIT](LICENSE). Používej, upravuj a šiř, jen nech uvedeného autora. Čtení DWG vychází z knihovny ACadSharp, její licence je v [LICENCE-PREVZATE.md](LICENCE-PREVZATE.md).
+[MIT](LICENSE). Používej, upravuj a šiř, jen nech uvedeného autora. Čtení a zápis DWG vychází z knihovny ACadSharp, její licence je v [LICENCE-PREVZATE.md](LICENCE-PREVZATE.md).
