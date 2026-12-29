@@ -40,6 +40,13 @@ let n = 0; const t = async (jm, f) => { await f(); n++; console.log('OK  ' + jm)
       a.equal(volani[0].u, 'https://api.github.com/repos/Eddlost/AutoEd/issues'); a.deepEqual(volani[0].o.labels, ['hlášení']); a.equal(volani[0].o.body, H.teloHlaseni(d)); a.equal(r.headers.get('access-control-allow-origin'), 'https://eddlost.github.io');
     });
     await t('služba bez štítku zkusí znovu', async () => { volani = []; global.bezStitku = true; const r = await posli(d, { ip: '2.2.2.2' }); global.bezStitku = false; a.equal(r.status, 200); a.equal(volani.length, 2); a.equal(volani[1].o.labels, undefined); });
+    await t('štítek tablet nebo telefon přidá služba jen z povoleného seznamu, ne z textu klienta', async () => {
+      const stitky = async (zarizeni, ip) => { volani = []; a.equal((await posli({ ...d, zarizeni }, { ip })).status, 200); return volani.map(q => q.o.labels); };
+      a.deepEqual(await stitky('tablet', '2.2.2.3'), [['hlášení', 'tablet']]); a.deepEqual(await stitky('telefon', '2.2.2.3'), [['hlášení', 'telefon']]);
+      for (const q of ['pocitac', 'bug', 'Tablet', 'tablet,bug', ['tablet'], { a: 1 }, '__proto__', null, 7]) a.deepEqual(await stitky(q, '2.2.2.' + (q === null || typeof q === 'object' ? 4 : 5)), [['hlášení']], JSON.stringify(q)); a(!/tablet|telefon/.test(volani[0].o.body));
+      global.bezStitku = true; try { a.deepEqual(await stitky('tablet', '2.2.2.6'), [['hlášení', 'tablet'], ['hlášení']], 'bez štítku tablet se hlášení nesmí ztratit'); } finally { global.bezStitku = false; }
+      const odkaz = q => new URL(H.odkazNaGitHub('Eddlost/AutoEd', { ...d, zarizeni: q })).searchParams.get('labels'); a.equal(odkaz('telefon'), 'hlášení,telefon'); a.equal(odkaz('bug'), 'hlášení');
+    });
     // jen hlavička JPEG s rozměrem; na obsah obrazu se služba nedívá
     const jpeg = (w = 800, h = 600, navic = 0) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 1, 0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0, 0xff, 0xda, ...Array(navic).fill(0), 0xff, 0xd9]), b64 = b => Buffer.from(b).toString('base64');
     const falesneKV = () => { const m = new Map(); return { m, get: async k => m.get(k) ?? null, put: async (k, v, o) => { m.set(k, v); m.ttl = o.expirationTtl; }, delete: async k => { m.delete(k); } }; };

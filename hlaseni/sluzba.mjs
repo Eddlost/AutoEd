@@ -10,6 +10,7 @@ const MAX = { popis: 5000, ocekavani: 2000, kroky: 2000, technicke: 20000, telo:
 // 400 kB na snímek: v bezplatném 1 GB místa v KV je to nejmíň 2 600 snímků. Po 180 dnech se snímek smaže sám.
 const SNIMEK = { bajtu: 400 * 1024, strana: 2000, dnu: 180 }, MAX_BASE64 = Math.ceil(SNIMEK.bajtu / 3) * 4;
 const LIMIT = { okno: 24 * 60 * 60 * 1000, pocet: 10 }; // nejvýš 10 hlášení za 24 hodin z jedné adresy (Eda 19. 12. 2026)
+const ZARIZENI = ['tablet', 'telefon']; // jediné štítky, které si klient smí vybrat; cokoli jiného služba mlčky vynechá
 const zasahy = new Map();
 
 const bezZminek = s => String(s || '').replace(/@(?=[\w-])/g, '@\u200b').replace(/\r\n?/g, '\n');
@@ -80,7 +81,8 @@ export default {
     if (!(await povolenoVsude(env, req.headers.get('cf-connecting-ip') || 'neznama'))) return odpoved({ chyba: 'Z této adresy přišlo za posledních 24 hodin už 10 hlášení. Další můžeš poslat zítra.' }, 429);
     const ulozeny = foto && await ulozSnimek(env, foto), text = telo({ ...d, snimekUrl: ulozeny ? `${url.origin}/snimek/${ulozeny}.jpg` : null });
     const repo = env.REPO || 'Eddlost/AutoEd', zalozit = labels => fetch(`https://api.github.com/repos/${repo}/issues`, { method: 'POST', headers: { authorization: 'Bearer ' + env.GITHUB_TOKEN, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'user-agent': 'autoed-hlaseni', 'x-github-api-version': '2022-11-28' }, body: JSON.stringify({ title: nadpis(d.popis), body: text, ...(labels ? { labels } : {}) }) });
-    let r = await zalozit(['hlášení']); if (r.status === 422 || r.status === 403) r = await zalozit(null); // štítek chybí nebo ho token nesmí přidat
+    const odmitl = () => r.status === 422 || r.status === 403, zarizeni = ZARIZENI.find(q => q === d.zarizeni); let r = await zalozit(['hlášení', ...(zarizeni ? [zarizeni] : [])]);
+    if (odmitl() && zarizeni) r = await zalozit(['hlášení']); if (odmitl()) r = await zalozit(null); // štítek chybí nebo ho token nesmí přidat
     if (!r.ok && ulozeny) await env.HLASENI_LIMIT.delete('snimek:' + ulozeny).catch(() => {}); // bez issue nemá snímek zůstat veřejný
     if (!r.ok) return odpoved({ chyba: 'GitHub hlášení nepřijal.' }, 502);
     const i = await r.json(); return odpoved({ cislo: i.number, url: i.html_url, ...(foto ? { snimek: !!ulozeny } : {}) });

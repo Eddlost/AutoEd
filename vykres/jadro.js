@@ -232,8 +232,10 @@ class Vykres {
     const pred = list.prvky, pryc = new Set(smaz), misto = new Map();
     if (smaz.length === pridej.length && pryc.size === smaz.length && (s => smaz.every(e => s.has(e)))(new Set(pred))) smaz.forEach((e, i) => misto.set(e, pridej[i])); // úprava drží pořadí kreslení
     let po = misto.size ? pred.map(e => misto.get(e) || e) : [...pridej.filter(e => e.spod), ...pred.filter(e => !pryc.has(e)), ...pridej.filter(e => !e.spod)];
-    const k = root.OS.navazKoty && root.OS.navazKoty(this, list, pred, smaz, pridej, po), dalsi = k ? k.dalsi.map(q => [q.list, q.list.prvky, q.po]) : [], zaklad = k && k.zaklad; if (k) po = k.po; // kóty se posunou s prvkem, který měří, nebo dostanou varování
-    this.zapis({ u: () => { list.prvky = pred; for (const [l, a] of dalsi) l.prvky = a; if (zaklad) zaklad.u(); }, d: () => { if (zaklad) zaklad.d(); list.prvky = po; for (const [l, , b] of dalsi) l.prvky = b; }, list }); if (extra) extra(); return pridej;
+    const O = root.OS, m = O.navazMistnosti && O.navazMistnosti(this, list, pred, smaz, pridej, po); if (m) po = m.po; // plochy se přepočítají se stěnou, kóty se posunou s prvkem, který měří. Co není jisté, dostane varování.
+    const k = O.navazKoty && O.navazKoty(this, list, pred, smaz, pridej, po, m ? m.navic : undefined), dalsi = k ? k.dalsi.map(q => [q.list, q.list.prvky, q.po]) : [], zaklad = [m && m.zaklad, !(m && m.zaklad) && k && k.zaklad].filter(Boolean); if (k) po = k.po;
+    if (O.navazTabulky) for (const [l, p] of O.navazTabulky(this, list, [...smaz, ...pridej, ...(m ? m.navic.keys() : [])], po, dalsi)) { const d = dalsi.find(q => q[0] === l); if (l === list) po = p; else if (d) d[2] = p; else dalsi.push([l, l.prvky, p]); }
+    this.zapis({ u: () => { list.prvky = pred; for (const [l, a] of dalsi) l.prvky = a; for (const z of zaklad) z.u(); }, d: () => { for (const z of zaklad) z.d(); list.prvky = po; for (const [l, , b] of dalsi) l.prvky = b; }, list }); if (extra) extra(); return pridej;
   }
   zapis(k) { k.d(); this.zpetne.push(k); this.dalsi = []; if (this.zpetne.length > 300) this.zpetne.shift(); this.verze++; }
   zpet() { const k = this.zpetne.pop(); if (!k) return null; k.u(); this.dalsi.push(k); this.verze++; return k; }
@@ -503,6 +505,16 @@ const uchopy0 = e => {
   return [];
 };
 
+// Kóty na stejné kótovací čáře, které mají s bodem k ('a' nebo 'b') kóty e společný konec: [[kóta, p => nová kóta]]. Měřený bod souseda se posune
+// stejně podél čáry; když leží na stejném místě, posune se celý. Celková kóta na jiné čáře do řetězce nepatří.
+const sousedniKoty = (prvky, e, k, tol = 1e-6) => { // soused = stejná hladina, stejná kótovací čára, společný konec a pokračování na druhou stranu. Když jich je víc, není jasné, který do řetězce patří, a nevrátí se žádný.
+  const osa = q => Vykres.prototype.osaKoty(q), O = osa(e), d = O.d, K = k === 'a' ? O.A : O.B, Z = k === 'a' ? O.B : O.A, smer = q => (q[0] - K[0]) * d[0] + (q[1] - K[1]) * d[1], o = [];
+  for (const q of prvky) { if (q === e || q.t !== 'kota' || q.hl !== e.hl) continue; const R = osa(q); if (abs(d[0] * R.d[1] - d[1] * R.d[0]) > 1e-6) continue;
+    const j = vzd(R.A, K) <= tol ? 'a' : vzd(R.B, K) <= tol ? 'b' : null; if (!j || smer(j === 'a' ? R.B : R.A) * smer(Z) >= 0) continue; const f = uchopy0(q).find(u => u[2] === 'bod' && u[0] === q[j])[1], w = q[j];
+    o.push([q, vzd(w, e[k]) <= tol ? f : p => { const t = (p[0] - w[0]) * d[0] + (p[1] - w[1]) * d[1]; return f([w[0] + d[0] * t, w[1] + d[1] * t]); }]); }
+  return o.length === 1 ? o : [];
+};
+
 // Úhlová kóta mezi dvěma úsečkami: oblouk v té výseči, kde leží bod q, vynášecí čáry, čárky na koncích a úhel ve stupních
 const uhlovaKota = (a1, b1, a2, b2, q, o) => {
   const I = prusecik(a1, b1, a2, b2, false), r = I && vzd(q, I); if (!I || !(r > EPS)) return null; const nor = u => ((u % TAU) + TAU) % TAU;
@@ -523,6 +535,6 @@ const prevezmiVzhled = (z, c) => { // MA: vzhled prvku z dá prvku c; kóta dost
   if (z.t === c.t && z.t === 'srafa') { n.vzor = z.vzor; n.rady = hodnota(z.rady); } if (z.t === c.t && z.t === 'text') { n.v = z.v; n.styl = z.styl; }
   if (z.t === c.t && z.t === 'kota') { ['v', 'ks', 'kp', 'styl'].forEach(ber); delete n.g; } return n;
 };
-root.OS = { HYDRO, pulPasu, odsad, prevezmiVzhled, uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
+root.OS = { HYDRO, pulPasu, odsad, prevezmiVzhled, uhlovaKota, Vykres, TAU, M, ACI, VZORY, radyVzoru, srafuj, oblast, preved, kopie, vyskaBodu, rovnobezka, orizni, podelCary, prodluz, zpresni, spoj, zaobli, protahni, prerus, upravRady, bezier, hladka, naUseky, uchopy, sousedniKoty, narovnej, oblouk, zVyduti, prusecik, kolmice, doUsecky, uvnitr, plocha, ram, vzd, cislo };
 if (typeof module !== 'undefined') module.exports = root.OS;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -53,10 +53,10 @@ const zalozZnacky = v => { // hladina a blok varování; patří do kroku histor
   const h = !v.hladiny.has(HL) && { nazev: HL, barva: 30, tl: .35, typ: 'Continuous', vid: true, zamek: false, tisk: false, zm: true }, b = !v.bloky.has(POZOR) && { nazev: POZOR, baze: [0, 0], prvky: [{ t: 'cara', b: [[-3, 0], [3, 0], [0, 5.2]], uz: true, ...Z0, tl: .35 }, { t: 'cara', b: [[0, 3.6], [0, 1.7]], uz: false, ...Z0, tl: .5 }, { t: 'cara', b: [[0, 1], [0, .7]], uz: false, ...Z0, tl: .5 }, ...[['DUVOD', 'Proč kóta nesedí'], ['A', 'Měřený bod'], ['B', 'Měřený bod'], ['P', 'Kótovací čára']].map(([tag, vyzva]) => ({ ...atribut(tag, '', [0, 0], 1), sablona: true, vyzva }))] };
   return h || b ? { d() { if (h) v.hladiny.set(HL, h); if (b) v.bloky.set(POZOR, b); }, u() { if (h) v.hladiny.delete(HL); if (b) v.bloky.delete(POZOR); } } : null;
 };
-const vytvorZnacku = (v, e, duvod, drzi = ['A', 'B']) => { // drzi: konec, který ležel na otvoru, má místo jména konce druh toho místa
-  const at = (tag, s, p, k) => atribut(tag, s, p, k, e.styl);
+const znacka = (p, k, duvod, a, b, styl, drzi = ['A', 'B']) => ({ t: 'blok', nazev: POZOR, hl: HL, p, sx: k, sy: k, uhel: 0, at: [atribut('DUVOD', duvod, p, k, styl), atribut('A', drzi[0], [...a], k, styl), atribut('B', drzi[1], [...b], k, styl)] });
+const vytvorZnacku = (v, e, duvod, drzi) => { // drzi: konec, který ležel na otvoru, má místo jména konce druh toho místa
   const k = v.stylKoty(e).txt / 2.5 || 1, { d } = v.osaKoty(e), T = v.stredTextu(e), s = d[0] < -1e-9 || abs(d[0]) <= 1e-9 && d[1] < 0 ? -1 : 1, n = [-d[1] * s, d[0] * s], p = [T[0] + n[0] * 5 * k, T[1] + n[1] * 5 * k];
-  return { t: 'blok', nazev: POZOR, hl: HL, p, sx: k, sy: k, uhel: 0, at: [at('DUVOD', DUVODY[duvod], p, k), at('A', drzi[0], [...e.a], k), at('B', drzi[1], [...e.b], k), at('P', 'P', [...e.p], k)] };
+  const z = znacka(p, k, DUVODY[duvod], e.a, e.b, e.styl, drzi); z.at.push(atribut('P', 'P', [...e.p], k, e.styl)); return z;
 };
 const konce = z => { const b = k => (z.at || []).find(a => a.tag === k); return b('A') && b('B') ? [b('A').p, b('B').p] : null; }, drziZnacky = z => ['A', 'B'].map(k => ((z.at || []).find(a => a.tag === k) || {}).s || k), textZnacky = z => ((z.at || []).find(a => a.tag === 'DUVOD') || {}).s || '';
 // Dvě kóty mohou měřit stejné body a lišit se jen polohou kótovací čáry. P po uložení leží na čáře jinde, proto se porovnává jen vzdálenost napříč.
@@ -93,9 +93,9 @@ const dvojice = (smaz, pridej) => { // starý prvek → nový; když to není ji
 };
 const stejnaKota = (a, b) => vzd(a.a, b.a) < 1e-6 && vzd(a.b, b.b) < 1e-6 && (a.text || '') === (b.text || ''), delka = (v, e) => { const { d } = v.osaKoty(e); return (e.b[0] - e.a[0]) * d[0] + (e.b[1] - e.a[1]) * d[1]; };
 // Vrátí { po, dalsi: [{ list, po }] } nebo null, když se kóty nemění. Co se stalo, připíše do v.koty = { zmenene: [[stará, nová]], pozor: [{ kota, duvod, list }] }.
-const navazKoty = (v, list, pred, smaz, pridej, po) => {
+const navazKoty = (v, list, pred, smaz, pridej, po, navic = []) => { // navic: další dvojice stará → nová, které přibyly přepočtem místností
   const U = 1 / v.naMm(), tol = U, eps = .01 * U, znackyPred = pred.filter(jeZnacka), listy = list.model ? v.listy.filter(l => !l.model && l.prvky.some(e => e.t === 'kota') && l.prvky.some(e => e.t === 'vyrez')) : []; if (!smaz.length && !znackyPred.length || !po.some(e => e.t === 'kota') && !znackyPred.length && !listy.length) return null;
-  const dv = dvojice(smaz, pridej), pryc = smaz.filter(e => !dv.has(e) && !bokem(e)), zmen = [...dv].filter(([e]) => !bokem(e)), noveZ = new Set(zmen.map(q => q[1])), stoji = po.filter(e => !noveZ.has(e) && !bokem(e)), zpet = new Map([...dv].map(([a, b]) => [b, a])), nahrad = new Map(), pozor = new Map(), novych = new Set(pridej), info = v.koty || (v.koty = { zmenene: [], pozor: [] });
+  const dv = new Map([...dvojice(smaz, pridej), ...navic]), pryc = smaz.filter(e => !dv.has(e) && !bokem(e)), zmen = [...dv].filter(([e]) => !bokem(e)), noveZ = new Set(zmen.map(q => q[1])), stoji = po.filter(e => !noveZ.has(e) && !bokem(e)), zpet = new Map([...dv].map(([a, b]) => [b, a])), nahrad = new Map(), pozor = new Map(), novych = new Set(pridej), info = v.koty || (v.koty = { zmenene: [], pozor: [] });
   const body = zmen.length || pryc.length ? po.filter(e => e.t === 'kota').flatMap(e => [e.a, e.b]) : [], blizko = (s, prvek, dal) => body.length ? okoliBodu(v, body, s, prvek, dal) : () => s;
   const uZmen = blizko(zmen, q => q[0], 1001 * U), uNovych = blizko(zmen, q => q[1], 2 * tol), uPryc = blizko(pryc, e => e, 2 * tol); let uStoji = q => (uStoji = blizko(stoji, e => e, 2 * tol))(q); // stojící prvky jsou potřeba, jen když se něco u kóty hnulo
   const sila = m => m.reduce((s, x) => max(s, x.sila), 0);
@@ -151,6 +151,6 @@ const navazKoty = (v, list, pred, smaz, pridej, po) => {
   if (!nahrad.size && !zPryc.size && !zNove.length && !dalsi.length) return null;
   return { zaklad: zNove.length || dalsi.length ? zalozZnacky(v) : null, po: [...po.filter(e => !zPryc.has(e)).map(e => nahrad.get(e) || e), ...zNove], dalsi };
 };
-Object.assign(OS, { navazKoty, varovaniKoty, vsechnaVarovani, DUVODY_KOT: DUVODY, HLADINA_KONTROLY: HL });
+Object.assign(OS, { kontrola: { bokem, hrany, dvojice, jeZnacka, zalozZnacky, znacka, konce, textZnacky }, navazKoty, varovaniKoty, vsechnaVarovani, DUVODY_KOT: DUVODY, HLADINA_KONTROLY: HL });
 if (typeof module !== 'undefined') module.exports = OS;
 })(typeof window !== 'undefined' ? window : globalThis);
