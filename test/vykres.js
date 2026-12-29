@@ -552,6 +552,37 @@ t('zateplený otvor nahrazený užším bez zateplení: kóty na líci zateplen�
     v.zmen(v.model, [okno], [novy]); a.deepEqual(koty(v), w0, 'nahrazení míry nezmění'); a.deepEqual(pozor(v), []); const n = v.model.prvky.find(e => OS.otvor(e)), c = -100 * U;
     v.zmen(v.model, [n], [OS.preved(n, OS.M.posun(c * Math.cos(u), c * Math.sin(u)))]); a.deepEqual(pozor(v), []); a.deepEqual(koty(v).map(x => x.split('/')[0].replace(/\D/g, '')), jed === 'mm' ? ['1610', '1500', '4050', '7160'] : ['161', '150', '405', '716'], 'po posunu'); }
 });
+const uzsiOkno = ({ v, okno, U, f }, o = {}, posun = [0, 0], puv = true) => ({ ...OS.vytvorOtvor(v, { ...OS.VYCHOZI_OTVOR.OKNO, s: 1500, v: 1200, par: 1200, t: 160, m: 0, d: 900, ...o }, f([2460 + posun[0], 150 + posun[1]]), okno.uhel, H), ...(puv ? { puvodni: okno.hnd } : {}) }), bodyKot = v => v.model.prvky.filter(e => e.t === 'kota').map(e => [e.a, e.b].map(q => q.map(x => Math.round(x * 1e6) / 1e6)));
+t('otvor nahrazený užším: zarovnaná kóta nezmění směr ani číslo, dostane varování', () => { // kóta bez uhel měří spojnici bodů
+  for (const u of [0, .7]) { const k = domekKot('mm', u), { v, okno } = k, zar = v.model.prvky.filter(e => e.t === 'kota').map(e => { const n = { ...e }; delete n.uhel; return n; }); v.zmen(v.model, v.model.prvky.filter(e => e.t === 'kota'), zar); const w = koty(v), b = bodyKot(v); v.zmen(v.model, [okno], [uzsiOkno(k)]);
+    a.deepEqual(koty(v), w); a.deepEqual([bodyKot(v)[0], bodyKot(v)[2]], [b[0], b[2]]); a.equal(pozor(v).length, 2, 'kóty od okna k rohu stěny se označí, kóta okna se přenese oběma konci stejně'); }
+});
+t('otvor nahrazený užším: když v ostění končí čára, kóta zůstane a dostane varování, další posun ji nezfalšuje', () => {
+  const k = domekKot(), { v, okno } = k; v.zmen(v.model, [], [cara([[0, 460], [1710, 460]])]); const b = bodyKot(v); v.zmen(v.model, [okno], [uzsiOkno(k)]); a.deepEqual(bodyKot(v).slice(0, 2), b.slice(0, 2)); a.deepEqual(pozor(v), [D.nejasne, D.nejasne]);
+  const n = v.model.prvky.find(e => OS.otvor(e)); v.zmen(v.model, [n], [OS.preved(n, OS.M.posun(-100, 0))]); a.deepEqual(koty(v), ['1710', '1500/1200(1200)', '4050', '7160']); a.deepEqual(pozor(v), [D.nejasne, D.nejasne]);
+});
+t('otvor posunutý napříč a zároveň užší: kóty se za ním netáhnou a dostanou varování', () => {
+  for (const [o, p, puv] of [[{ t: 298 }, [0, 1000], true], [{}, [0, 3000], false], [{}, [0, 20], true]]) for (const zar of [false, true]) { const k = domekKot(), { v, okno } = k, K = v.model.prvky.filter(e => e.t === 'kota'); if (zar) v.zmen(v.model, K, K.map(e => { const n = { ...e }; delete n.uhel; return n; })); const w = koty(v), b = bodyKot(v);
+    v.zmen(v.model, [okno], [uzsiOkno(k, o, p, puv)]); a.deepEqual(koty(v), w); a.deepEqual([0, 2, 3].map(i => bodyKot(v)[i]), [0, 2, 3].map(i => b[i])); a(pozor(v).length >= 2); }
+});
+t('náhodná zkouška: po nahrazení otvoru a posunech má každá kóta správné číslo, nebo varování', () => {
+  let sem = 20261229, kot = 0, preneseno = 0; const rnd = () => (sem = (sem * 1664525 + 1013904223) % 4294967296) / 4294967296, vyb = p => p[Math.floor(rnd() * p.length)];
+  for (let i = 0; i < 2500; i++) {
+    const v = OS.prazdny(vyb(['mm', 'm'])), U = 1 / v.naMm(), u = vyb([0, Math.PI / 2, .7, Math.PI]), f = q => OS.M.bod(OS.M.otoc(u), q.map(x => x * U)), zpet = q => OS.M.bod(OS.M.otoc(-u), q).map(x => x / U), us = (p, q) => cara([f(p), f(q)]), lin = rnd() < .5, druh = vyb(['OKNO', 'OKNO', 'DVERE']);
+    const T = vyb([200, 300, 450]), iz = vyb([0, 100, 160]), izs = vyb(['A', 'B']), W = vyb([900, 1500]), hor = T + (izs === 'A' ? iz : 0), dol = izs === 'A' ? 0 : -iz, lic = vyb([hor, dol, hor, T, 0, hor - 1]), L = 2460 - W / 2, P = 2460 + W / 2, nt = vyb([100, 160, T - 2, T, T + 50]), nLic = T / 2 + nt / 2;
+    const otvor = (s, t, z, n, p) => OS.vytvorOtvor(v, { ...OS.VYCHOZI_OTVOR[druh], s, v: 1200, par: druh === 'OKNO' ? 1200 : 0, t, iz: z, izs: n, m: Math.min(50, t >> 1), d: 900 }, f(p), u, H), prvni = otvor(W, T, iz, izs, [2460, T / 2]);
+    const steny = [us([0, dol], [7160, dol]), us([0, hor], [7160, hor]), us([0, dol], [0, hor]), us([7160, dol], [7160, hor]), ...(iz ? [us([0, izs === 'A' ? T : 0], [7160, izs === 'A' ? T : 0])] : [])], ost = vyb([[], [], [us([0, lic], [L, lic])], [us([P, lic], [7160, lic])], [us([L, dol], [L, hor])], [us([L, dol], [L, T / 2]), us([P, dol], [P, T / 2])], [us([L, lic], [L - 300, lic - 200])], [us([0, nLic], [L, nLic])], [us([P, dol - 50], [P, nLic])]]);
+    const konce = [['0', 'L'], ['L', 'P'], ['P', 'E'], ['0', 'E'], ['0', 'S']], x0 = { 0: 0, E: 7160, L, P, S: 2460 }, y = () => rnd() < .15 ? vyb([hor, dol, T]) : lic; let ted = konce.map(([p, q]) => ({ t: 'kota', hl: 'Kóty', a: f([x0[p], y()]), b: f([x0[q], y()]), p: f([0, 1500]), v: 125 * U, ...(lin ? { uhel: u } : {}) })); v.zmen(v.model, [], [...steny, ...ost, prvni, ...ted]);
+    const sikmo = ted.map(e => lin ? 0 : zpet(e.b)[1] - zpet(e.a)[1]), kde = { x: 2460, w: W }, krok = (co, dalsi) => {
+      const pred = v.koty ? v.koty.zmenene.length : 0; Object.assign(kde, dalsi); v.zmen(v.model, [v.model.prvky.find(e => OS.otvor(e))], [co]); const m = new Map(v.koty.zmenene), hlida = new Set(OS.vsechnaVarovani(v).map(q => q.kota)), x = { 0: 0, E: 7160, L: kde.x - kde.w / 2, P: kde.x + kde.w / 2, S: kde.x };
+      ted = ted.map(e => { while (m.has(e) && !v.model.prvky.includes(e)) e = m.get(e); return e; }); preneseno += v.koty.zmenene.length - pred;
+      ted.forEach((e, j) => { kot++; a(v.model.prvky.includes(e), 'kóta zmizela'); if (hlida.has(e)) return; const [p, q] = konce[j], O = v.osaKoty(e), jm = `pokus ${i}, kóta ${p}${q}`; a(Math.abs(zpet(e.a)[0] - x[p]) < 1 && Math.abs(zpet(e.b)[0] - x[q]) < 1, jm + ' měří jiné místo a nevaruje'); a(Math.abs(OS.vzd(O.A, O.B) / U - Math.hypot(x[q] - x[p], sikmo[j])) < 1, jm + ' má špatné číslo a nevaruje'); }); };
+    const nahrad = () => { const w = rnd() < .7 ? kde.w : vyb([900, 1200, 1500]), dx = rnd() < .75 ? 0 : vyb([-100, 150]), n = otvor(w, vyb([nt, nt, T]), vyb([0, 0, 60, iz]), rnd() < .8 ? izs : vyb(['A', 'B']), [kde.x + dx, T / 2 + (rnd() < .7 ? 0 : vyb([20, -60, 1000, 3000]))]); if (rnd() < .8) n.puvodni = v.model.prvky.find(e => OS.otvor(e)).hnd; krok(n, { x: kde.x + dx, w }); };
+    const posun = () => { const d = vyb([-100, 150]); krok(OS.preved(v.model.prvky.find(e => OS.otvor(e)), OS.M.posun(d * U * Math.cos(u), d * U * Math.sin(u))), { x: kde.x + d }); };
+    nahrad(); posun(); nahrad(); posun();
+  }
+  a(kot === 50000 && preneseno > 5000, 'zkouška opravdu přepočítává: ' + preneseno);
+});
 t('okno 1500 → 1800: řetězec kót se přepočítá, celková kóta zůstane, Zpět vrátí všechno', () => {
   for (const u of [0, Math.PI / 2, .7]) { const { v, okno } = domekKot('mm', u); a.deepEqual(koty(v), KOTY0); v.zmen(v.model, [okno], [OS.upravOtvor(v, okno, { s: 1800 })]); a.deepEqual(koty(v), ['1560', '1800/1200(1200)', '3800', '7160']); a.deepEqual(pozor(v), []); a.equal(v.koty.zmenene.length, 3); v.zpet(); a.deepEqual(koty(v), KOTY0); v.vpred(); a.equal(koty(v)[1], '1800/1200(1200)'); }
   const m = domekKot('m'); m.v.zmen(m.v.model, [m.okno], [OS.upravOtvor(m.v, m.okno, { s: 1800 })]); a.deepEqual(koty(m.v).slice(0, 3), ['1,56', '1,80/1200(1200)', '3,80']); });
