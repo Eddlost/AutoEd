@@ -7,7 +7,7 @@
 'use strict';
 const OS = typeof module !== 'undefined' ? {} : (root.OS = root.OS || {});
 const MAX_POPIS = 5000, MAX_TECH = 20000, MIN_POPIS = 3; // stejné meze má hlaseni/sluzba.mjs
-const SNIMEK = { strana: 1600, bajtu: 400 * 1024 };
+const SNIMEK = { strana: 1600, bajtu: 400 * 1024 }, ZARIZENI = ['tablet', 'telefon']; // stejný seznam má hlaseni/sluzba.mjs
 
 // ── čisté funkce (testuje je test/hlaseni.js) ──
 const bezZminek = s => String(s || '').replace(/@(?=[\w-])/g, '@\u200b').replace(/\r\n?/g, '\n'); // @jméno by na GitHubu někoho upozornilo
@@ -22,7 +22,7 @@ const teloHlaseni = d => {
   o.push('', '---', '_Odesláno z AutoEd tlačítkem Nahlásit chybu._'); return o.join('\n');
 };
 // Předvyplněné issue na GitHubu (když služba není nastavená). Adresa nesmí být moc dlouhá, technické údaje se zkrátí.
-const odkazNaGitHub = (repo, d) => { const u = t => `https://github.com/${repo}/issues/new?title=${encodeURIComponent(nadpisHlaseni(d.popis))}&labels=${encodeURIComponent('hlášení')}&body=${encodeURIComponent(t)}`; let x = u(teloHlaseni(d)); if (x.length > 7500 && d.technicke) x = u(teloHlaseni({ ...d, technicke: { zkraceno: true, prohlizec: d.technicke.prohlizec, chyby: (d.technicke.chyby || []).slice(-2) } })); return x.length > 7500 ? u(teloHlaseni({ ...d, technicke: null })) : x; };
+const odkazNaGitHub = (repo, d) => { const u = t => `https://github.com/${repo}/issues/new?title=${encodeURIComponent(nadpisHlaseni(d.popis))}&labels=${encodeURIComponent(['hlášení', ...(ZARIZENI.includes(d.zarizeni) ? [d.zarizeni] : [])].join(','))}&body=${encodeURIComponent(t)}`; let x = u(teloHlaseni(d)); if (x.length > 7500 && d.technicke) x = u(teloHlaseni({ ...d, technicke: { zkraceno: true, prohlizec: d.technicke.prohlizec, chyby: (d.technicke.chyby || []).slice(-2) } })); return x.length > 7500 ? u(teloHlaseni({ ...d, technicke: null })) : x; };
 // Stav issue z GitHub API pro uživatele
 const stavIssue = i => { if (!i || !i.state) return { text: 'Neznámý', druh: 'neznamy' }; const l = (i.labels || []).map(q => (q.name || q).toLowerCase());
   if (i.state === 'closed') return i.state_reason === 'not_planned' ? { text: 'Uzavřeno bez opravy', druh: 'zamitnuto' } : { text: 'Opraveno', druh: 'hotovo' };
@@ -62,6 +62,8 @@ const cesta = s => String(s || '').replace(/\(?(?:https?|file):\/\/[^\s)]*\/([^/
 const zapisChybu = (zprava, zasobnik) => { chyby.push({ zprava: cesta(zprava).slice(0, 300), kde: cesta(zasobnik).split('\n').slice(0, 4).join('\n').slice(0, 600), cas: new Date().toISOString().slice(11, 19) }); if (chyby.length > 5) chyby.shift(); if (!nabidnuto) { nabidnuto = true; setTimeout(nabidni, 300); } };
 addEventListener('error', e => zapisChybu(e.message, e.error && e.error.stack));
 addEventListener('unhandledrejection', e => zapisChybu('Nezachycená chyba: ' + (e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
+const ZPET = document.querySelector('#platno') ? 'Zpět ke kreslení' : 'Zavřít';
+const zarizeni = () => ZARIZENI.find(q => q === document.documentElement.dataset.zarizeni); // určí vykres/zarizeni.js podle dotyku a velikosti obrazovky, počítač nic neposílá
 const technicke = () => { let s = {}; try { s = stavFn() || {}; } catch { /* stav není důležitý */ } return { adresa: location.origin + location.pathname, prohlizec: navigator.userAgent, okno: `${innerWidth} × ${innerHeight}`, jazyk: navigator.language, ...s, prikazy: [...prikazy], chyby: chyby.map(q => ({ ...q })) }; };
 
 const el = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (k in e && !/^aria-|^data-/.test(k)) e[k] = v; else e.setAttribute(k, v); e.append(...d); return e; };
@@ -115,17 +117,17 @@ const noveHlaseni = () => {
     el('div', { className: 'hRada' }, zpet, el('button', { type: 'button', textContent: 'Odebrat snímek', onclick: () => nastavSnimek(null) })));
   // technické údaje
   const tech = el('input', { type: 'checkbox', id: 'hTech', checked: true }), udaje = el('pre', { className: 'hNahled' }), pasti = el('input', { name: 'web', tabIndex: -1, autocomplete: 'off', className: 'hPast', 'aria-hidden': 'true' });
-  const det = el('details', { ontoggle: () => { udaje.textContent = JSON.stringify(technicke(), null, 1); } }, el('summary', { textContent: 'Co se odešle s textem' }), el('label', { className: 'hZaskrt' }, tech, ' Technické údaje: prohlížeč, posledních 15 příkazů a chyby programu'), udaje);
+  const det = el('details', { ontoggle: () => { udaje.textContent = JSON.stringify(technicke(), null, 1); } }, el('summary', { textContent: 'Co se odešle s textem' }), el('label', { className: 'hZaskrt' }, tech, ' Technické údaje: prohlížeč, posledních 15 příkazů a chyby programu'), udaje, ...(zarizeni() ? [el('p', { className: 'hMale', textContent: `Hlášení dostane štítek „${zarizeni()}“, ať víme, kde chyba vznikla.` })] : []));
   const odeslat = el('button', { type: 'submit', className: 'hl', textContent: 'Odeslat', title: 'Enter' });
   const f = el('form', { noValidate: true }, el('label', { htmlFor: 'hPopis', textContent: 'Co se stalo?' }), popis, chyba,
-    el('div', { className: 'hRada' }, el('button', { type: 'button', textContent: 'Vyfotit výkres', onclick: () => pridej('vykres') }), el('button', { type: 'button', textContent: 'Vybrat obrázek', onclick: () => soubor.click() }), el('span', { className: 'hMale', textContent: 'nebo ho sem vlož či přetáhni' }), soubor),
+    el('div', { className: 'hRada' }, ...(document.querySelector('#platno') ? [el('button', { type: 'button', textContent: 'Vyfotit výkres', onclick: () => pridej('vykres') })] : []), el('button', { type: 'button', textContent: 'Vybrat obrázek', onclick: () => soubor.click() }), el('span', { className: 'hMale', textContent: 'nebo ho sem vlož či přetáhni' }), soubor),
     snimek, det, pasti, el('p', { className: 'hMale' }, 'Hlášení je veřejné na GitHubu. Nepiš do něj osobní údaje. Soubor s výkresem se neposílá.'),
     el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: 'Moje hlášení', onclick: moje }), odeslat));
   f.onsubmit = async e => {
     e.preventDefault(); if (odeslat.disabled) return; rekni(''); const text = popis.value.trim(), jenSnimek = !text && zaklad && znacky.length > 0;
     if (text.length < MIN_POPIS && !jenSnimek) { rekni(zaklad ? 'Napiš pár slov, co se stalo, nebo označ místo na snímku.' : 'Napiš pár slov, co se stalo.'); popis.focus(); return; }
     if (pasti.value) { zavri(); return; } // vyplnil ho robot
-    const d = { popis: text || 'Označené místo na snímku.', technicke: tech.checked ? technicke() : null }; odeslat.disabled = true; odeslat.textContent = 'Odesílám…'; let foto = null;
+    const d = { popis: text || 'Označené místo na snímku.', technicke: tech.checked ? technicke() : null, zarizeni: zarizeni() }; odeslat.disabled = true; odeslat.textContent = 'Odesílám…'; let foto = null;
     try {
       // bez služby: okno s GitHubem se musí otevřít hned po kliknutí, jinak ho prohlížeč zablokuje
       if (!SLUZBA) { window.open(odkazNaGitHub(REPO, d), '_blank', 'noopener'); if (zaklad) foto = await zabal(obraz); pracovni = null; return ukazGitHub(foto); }
@@ -149,14 +151,14 @@ const bezSnimku = foto => { if (!foto) return []; const u = URL.createObjectURL(
 const hotovo = (q, foto) => obsah(`Díky! Hlášení č. ${q.cislo} je odeslané.`, ...bezSnimku(foto),
   el('p', {}, 'Agent ho projde do druhého dne. Když chybu potvrdí, připraví opravu. Stav hlášení sleduješ na tomto odkazu:'), odkazRadek(q.url),
   el('p', { className: 'hMale' }, 'Odkaz najdeš i později: Nahlásit chybu → Moje hlášení. Na GitHubu můžeš hlášení doplnit komentářem.'),
-  el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: 'Moje hlášení', onclick: moje }), el('button', { type: 'button', className: 'hl', textContent: 'Zpět ke kreslení', onclick: zavri })));
+  el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: 'Moje hlášení', onclick: moje }), el('button', { type: 'button', className: 'hl', textContent: ZPET, onclick: zavri })));
 const ukazGitHub = foto => { const vstup = el('input', { placeholder: `https://github.com/${REPO}/issues/…`, 'aria-label': 'Odkaz na hlášení' });
   obsah('Dokonči hlášení na GitHubu', ...bezSnimku(foto), el('p', {}, 'V nové kartě se otevřel GitHub s vyplněným hlášením. Klikni tam na Create (Vytvořit). Potřebuješ účet na GitHubu.'),
     el('p', {}, 'Agent hlášení projde do druhého dne. Když chybu potvrdí, připraví opravu. Odkaz z adresního řádku vlož sem a AutoEd ti bude ukazovat stav:'), vstup,
-    el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: 'Zpět ke kreslení', onclick: zavri }), el('button', { type: 'button', className: 'hl', textContent: 'Uložit odkaz', onclick: () => { const c = cisloZOdkazu(vstup.value); if (!c) { vstup.setCustomValidity('Tohle není odkaz na issue na GitHubu.'); vstup.reportValidity(); return; } uloz({ url: vstup.value.trim().split(/[?#]/)[0], cislo: c.cislo, nadpis: 'Hlášení č. ' + c.cislo, kdy: new Date().toISOString().slice(0, 10) }); moje(); } }))); };
+    el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: ZPET, onclick: zavri }), el('button', { type: 'button', className: 'hl', textContent: 'Uložit odkaz', onclick: () => { const c = cisloZOdkazu(vstup.value); if (!c) { vstup.setCustomValidity('Tohle není odkaz na issue na GitHubu.'); vstup.reportValidity(); return; } uloz({ url: vstup.value.trim().split(/[?#]/)[0], cislo: c.cislo, nadpis: 'Hlášení č. ' + c.cislo, kdy: new Date().toISOString().slice(0, 10) }); moje(); } }))); };
 async function moje() {
   const s = ulozena(), seznam = el('ul', { className: 'hSeznam' });
-  obsah('Moje hlášení', s.length ? seznam : el('p', {}, 'Zatím jsi z tohoto prohlížeče nic nenahlásil.'), el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: pracovni ? 'Zpět k hlášení' : 'Nové hlášení', onclick: otevri }), el('button', { type: 'button', className: 'hl', textContent: 'Zpět ke kreslení', onclick: zavri })));
+  obsah('Moje hlášení', s.length ? seznam : el('p', {}, 'Zatím jsi z tohoto prohlížeče nic nenahlásil.'), el('div', { className: 'hTlacitka' }, el('button', { type: 'button', textContent: pracovni ? 'Zpět k hlášení' : 'Nové hlášení', onclick: otevri }), el('button', { type: 'button', className: 'hl', textContent: ZPET, onclick: zavri })));
   for (const q of s) { const st = el('span', { className: 'hStav', textContent: 'zjišťuji…' }); seznam.append(el('li', {}, el('a', { href: q.url, target: '_blank', rel: 'noopener', textContent: `č. ${q.cislo}: ${q.nadpis.replace(/^Hlášení: /, '')}` }), st, el('small', { textContent: q.kdy }))); const c = cisloZOdkazu(q.url), adresa = c && API_GH + `/repos/${c.repo}/issues/${c.cislo}`;
     if (c) fetch(adresa, { headers: { accept: 'application/vnd.github+json' } }).then(r => r.ok ? r.json() : null).then(i => { const x = stavIssue(i); st.textContent = i ? x.text : 'stav teď nejde zjistit'; st.dataset.druh = x.druh; }).catch(() => { st.textContent = 'stav teď nejde zjistit'; }); }
 }
