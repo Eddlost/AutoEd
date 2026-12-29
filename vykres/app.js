@@ -1248,7 +1248,7 @@ const zavriVarianty = zpet => {
 };
 const otevriVarianty = (t, klavesou) => {
   zavriVarianty();
-  nabidkaV = { ...t, klavesou };
+  nabidkaV = { ...t, klavesou, y:t.sipka.getBoundingClientRect().top };
   menuV.setAttribute('aria-label', t.nazev);
   menuV.replaceChildren(...t.moznosti.map(m => el('button', {
     type:'button', role:'menuitemradio', tabIndex:-1, 'aria-checked':String(m === t.ted()), 'data-n':m.n, 'data-v':m.v ?? '',
@@ -1275,7 +1275,7 @@ addEventListener('keydown', e => {
 }, true);
 addEventListener('mousedown', e => { if (!e.target.closest('#varianty,.vice')) zavriVarianty(); }, true);
 addEventListener('resize', () => zavriVarianty());
-$('#nastroje').addEventListener('scroll', () => zavriVarianty());
+$('#nastroje').addEventListener('scroll', () => { if (nabidkaV && Math.abs(nabidkaV.sipka.getBoundingClientRect().top - nabidkaV.y) > 1) zavriVarianty(); }); // prohlížeč hlásí rolování se zpožděním, i když skončilo před otevřením nabídky
 function pamatujVariantu(n, v) {
   const t = varianty.get(n), m = t && t.moznosti.find(q => q.n === n && q.v === v);
   if (!m || m === t.ted()) return;
