@@ -103,7 +103,7 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `vykres/app.js` | příkazy, myš, klávesnice, panely a řízení průvodce |
 | `vykres/pruvodce.js` | kapitoly, dílčí pokyny, cvičné výkresy a přehrávání ukázek |
 | `vykres/zarizeni.js` | pozná telefon a tablet; telefon pošle na `telefon.html`, tablet dostane upozornění |
-| `telefon.html`, `telefon/` | uvítání na telefonu s odkazem na počítač a místem pro video |
+| `telefon.html`, `telefon/` | uvítání na telefonu s odkazem na počítač a videem, které se stáhne jen na telefonu |
 | `vykres/editor.css` | rozvržení editoru, nástroje, knihovna a úvodní okno |
 | `hlaseni/` | tlačítko Nahlásit chybu a služba, která z hlášení založí issue ([návod](hlaseni/README.md)) |
 | `test/vykres.js` | `node test/vykres.js` |
