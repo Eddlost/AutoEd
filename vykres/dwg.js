@@ -207,9 +207,9 @@ const preved = (buf, volby) => {
     const jdi = s => { for (const q of s.split(' ')) { if (!q) continue; const [a, kam] = q.split(':'), [typ, n] = a.split('*'); for (let k = 0; k < (+n || 1); k++) { let x;
       switch (typ) { case 'B': x = bit(); break; case 'BS': x = bs(); break; case 'BL': x = bl(); break; case 'BLL': x = bll(); break; case 'BD': x = bd(); break; case 'TV': x = tv(); break; case '3BD': b3(); break; case '2RD': rd(); rd(); break; case 'CMC': cmc(); break; case 'MH': x = oh(); break; case 'H': x = r2007 ? hr() : oh(); break; }
       if (kam) hl[kam] = x; } } };
-    jdi((r2013 ? 'BLL ' : '') + 'BD*4 TV*4 BL*2 ' + (r2004 ? '' : 'MH ') + 'B*7 B:psltscale ' + (r2004 ? 'B*13 BS*8 BL*3' : 'B*12 BS*8') + ' BS*19 BD:ltscale BD*20 TV ' + (r2004 ? 'BL*11' : 'BL*8') + ' CMC MH:seed H*3 ' + (r2007 ? 'H ' : '') + 'H*2 BD 3BD*3 2RD*2 BD 3BD*3 H H BS H 3BD*6 3BD*3 2RD*2 BD 3BD*3 H H BS H 3BD*6 TV*2 BD*9 ' + (r2007 ? 'BD*2 BS CMC ' : '') + 'B*6 BS*3 ' + (r2007 ? 'BS ' : '') + 'BD*9 B BS B*4 CMC*3 BS*11 B*2 BS*4 B BS ' + (r2007 ? 'B ' : '') + (r2010 ? 'B BD TV BD TV ' : '') + 'H*5 ' + (r2007 ? 'H*3 ' : '') + 'BS*2 H*9 H*2 H:koren BS*2 TV*2 H*3 ' + (r2004 ? 'H*2 ' : '') + (r2007 ? 'H ' : '') + (r2013 ? 'H ' : '') + 'BL BS:insunits');
+    jdi((r2013 ? 'BLL ' : '') + 'BD*4 TV*4 BL*2 ' + (r2004 ? '' : 'MH ') + 'B*7 B:psltscale ' + (r2004 ? 'B*13 BS*8 BL*3' : 'B*12 BS*8') + ' BS*19 BD:ltscale BD*20 TV ' + (r2004 ? 'BL*11' : 'BL*8') + ' CMC MH:seed H*3 ' + (r2007 ? 'H ' : '') + 'H*2 BD 3BD*3 2RD*2 BD 3BD*3 H H BS H 3BD*6 3BD*3 2RD*2 BD 3BD*3 H H BS H 3BD*6 TV*2 BD:dimscale BD*8 ' + (r2007 ? 'BD*2 BS CMC ' : '') + 'B*6 BS*3 ' + (r2007 ? 'BS ' : '') + 'BD*9 B BS B*4 CMC*3 BS*11 B*2 BS*4 B BS ' + (r2007 ? 'B ' : '') + (r2010 ? 'B BD TV BD TV ' : '') + 'H*5 ' + (r2007 ? 'H*3 ' : '') + 'BS*2 H*9 H*2 H:koren BS*2 TV*2 H*3 ' + (r2004 ? 'H*2 ' : '') + (r2007 ? 'H ' : '') + (r2013 ? 'H ' : '') + 'BL BS:insunits');
     if (!(hl.ltscale > 0 && hl.ltscale < 1e9)) hl.ltscale = 1; if (!(hl.insunits >= 0 && hl.insunits <= 24)) hl.insunits = 4; if (!(hl.seed > 0) || mensi(hl.seed)) hl.seed = dalsi;
-  } catch (e) { hl.ltscale = hl.ltscale > 0 ? hl.ltscale : 1; hl.insunits = 4; hl.seed = dalsi; }
+  } catch (e) { hl.ltscale = hl.ltscale > 0 ? hl.ltscale : 1; hl.insunits = 4; hl.seed = dalsi; hl.dimscale = 0; }
 
   // ── 1. průchod: tabulky, bloky, slovníky, listy ──
   B = dObj;
@@ -478,7 +478,7 @@ const preved = (buf, volby) => {
 
   // hlavička
   const d = (...q) => { for (const x of q) o.push(x); };
-  d('0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', jm, '9', '$DWGCODEPAGE', '3', 'ANSI_' + cp, '9', '$INSUNITS', '70', hl.insunits, '9', '$MEASUREMENT', '70', hl.insunits === 1 || hl.insunits === 2 ? 0 : 1, '9', '$LTSCALE', '40', hl.ltscale, '9', '$PSLTSCALE', '70', hl.psltscale ? 1 : 0, '9', '$HANDSEED', '5', hx(hl.seed), '0', 'ENDSEC');
+  d('0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', jm, '9', '$DWGCODEPAGE', '3', 'ANSI_' + cp, '9', '$INSUNITS', '70', hl.insunits, '9', '$MEASUREMENT', '70', hl.insunits === 1 || hl.insunits === 2 ? 0 : 1, '9', '$LTSCALE', '40', hl.ltscale, ...(hl.dimscale > 0 && hl.dimscale < 1e9 ? ['9', '$DIMSCALE', '40', hl.dimscale] : []), '9', '$PSLTSCALE', '70', hl.psltscale ? 1 : 0, '9', '$HANDSEED', '5', hx(hl.seed), '0', 'ENDSEC');
   d('0', 'SECTION', '2', 'CLASSES'); for (const t of tridy.values()) d('0', 'CLASS', '1', t.dxf, '2', t.cpp, '3', t.app, '90', t.pr, '91', t.n, '280', t.zom, '281', t.ent ? 1 : 0); d('0', 'ENDSEC');
 
   // tabulky
