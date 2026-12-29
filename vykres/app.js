@@ -1540,7 +1540,7 @@ function nabidkaKurzu() {
   prehravac.stop();
   $('#volbaKapitol').replaceChildren(...Pruvodce.kapitoly.map((k,i) => {
     const p = postup[k.id], n = k.kroky.length;
-    const info = !p ? n+' kroků' : rozpracovany(k) ? 'Pokračovat · '+(p.i+1)+'/'+n :
+    const info = !p ? (i ? '' : 'Začni tady · ')+n+' kroků' : rozpracovany(k) ? 'Pokračovat · '+(p.i+1)+'/'+n :
       p.splneno.length === n ? '✓ Znovu' : p.splneno.length+'/'+n+' · Znovu';
     return el('button',{onclick:() => spustKapitolu(k)},el('b',{textContent:'0'+(i+1)}),k.nazev,el('small',{textContent:info}));
   }));
@@ -1615,6 +1615,16 @@ nacti(novyVykres('mm'), 'Nový výkres', { prazdny: true }); snimek(); prikaz.fo
 (async () => { const z = await db(s => s.getAll()); await db(s => s.delete('posledni')); for (const d of z) if (d && d.t) try { otevriText(d.t, d.jmeno, { id: d.id || ++dokId, neulozeno: d.neulozeno, cviceni:d.cviceni }); Object.assign(dok, { cas: d.cas, zdroj: d.zdroj, vlastni: d.vlastni }); if (!d.id || d.t.length > 2e7) await zaloha(); } catch (e) { console.warn('záloha', e); } })().catch(() => {});
 let poprve = true;
 try { poprve = !localStorage.os_uvod; } catch { /* soukromé okno */ }
-if (poprve) $('#navod').click();
+// Telefon (i naležato) nebo hodně úzké okno: místo průvodce řekni, že AutoEd je pro počítač, a pomoz s odkazem. Nic se nikam neposílá samo.
+const uzkaObrazovka = matchMedia('(max-width:750px),(pointer:coarse) and (max-height:500px)').matches, telefon = $('#telefon'), odkaz = location.href.split(/[?#]/)[0];
+const kopirujOdkaz = async () => { try { await navigator.clipboard.writeText(odkaz); $('#odkazStav').textContent = 'Odkaz je zkopírovaný. Vlož ho třeba do e-mailu sobě.'; } catch { $('#odkazStav').textContent = 'Odkaz si opiš nebo podrž prst a zkopíruj: ' + odkaz; } };
+$('#kopirovatOdkaz').onclick = kopirujOdkaz;
+$('#poslatOdkaz').onclick = async () => { // nabídka sdílení telefonu, kde chybí, tam prázdný e-mail s odkazem
+  if (!navigator.share) { location.href = 'mailto:?subject=' + encodeURIComponent('AutoEd na počítač') + '&body=' + encodeURIComponent(odkaz); return; }
+  try { await navigator.share({ title:'AutoEd', url:odkaz }); } catch (e) { if (e.name !== 'AbortError') await kopirujOdkaz(); }
+};
+$('#presto').onclick = () => telefon.close();
+telefon.onclose = () => { if (poprve) $('#navod').click(); else prikaz.focus(); };
+if (uzkaObrazovka) telefon.showModal(); else if (poprve) $('#navod').click();
 nactiMoje(); if (OS.hlaseni && OS.hlaseni.nastav) OS.hlaseni.nastav({ stav: () => ({ prvku: V.model.prvky.length, listu: V.listy ? V.listy.length : 0 }) }); window.OSapp = { get lekce() { return lekce; }, get stopa() { return stopa.slice(); }, doky, predej, naPredani: null, pripoj: (d, h) => pripoj(d, h, d.vlastni), hlidej, otevriHandle, uloz, vlozMuj, upravBlok, konecBloku, get moje() { return mojeB; }, get dyn() { return dyn; }, get sledovane() { return sledovane; }, get horky() { return horky; }, get drzPsani() { return drzPsani; }, get ceka() { return ceka; }, get prehra() { return prehra && { zbyva: prehra.skryte.size, celkem: prehra.n, kurzor: prehra.kurzor }; }, get ramecek() { return ramecek; }, pohled: () => pohledy.get(L), kresli, zmena, prehraj, get cil() { return cil; }, get chyceny() { return chyceny; }, get V() { return V; }, get L() { return L; }, get vyber() { return vyber; }, spust, prejdi, otevriText, pripravTisk, naPx, ukazVse, zapis: () => OS.zapis(V), nastavMer };
 })();

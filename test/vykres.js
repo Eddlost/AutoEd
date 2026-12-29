@@ -406,8 +406,8 @@ t('šikmá kóta ukáže skutečnou délku, úhlová kóta úhel ve stupních', 
   const g = OS.uhlovaKota([0, 0], [1000, 0], [0, 0], [0, 1000], [3000, 3000], o), ob = g.find(e => e.t === 'oblouk'); blizko(ob.a1 - ob.a0, Math.PI / 2); a.equal(g.filter(e => e.t === 'cara').length, 4); // krátké úsečky: vynášecí čáry k oblouku a dvě čárky
 });
 const kurz = require('../vykres/pruvodce.js');
-t('průvodce má šest samostatných kapitol a u každého kroku pokyn, ukázku a kontrolu', () => {
-  a.deepEqual(kurz.kapitoly.map(k => k.id), ['zaklady','pudorys','nastaveni','automatizace','podklad','agent']);
+t('průvodce má sedm samostatných kapitol a u každého kroku pokyn, ukázku a kontrolu', () => {
+  a.deepEqual(kurz.kapitoly.map(k => k.id), ['prvni','zaklady','pudorys','nastaveni','automatizace','podklad','agent']);
   for (const k of kurz.kapitoly) {
     a(k.nazev.trim() && k.kroky.length);
     for (const krok of k.kroky) {
@@ -430,7 +430,7 @@ t('průvodce ukazuje jeden krátký pokyn a vybírá ho podle stavu programu', (
       a(kurz.aktualni(krok,{ ...nic,v }).pokyn.text,krok.nadpis);
     }
   }
-  const rec = kurz.kapitoly[0].kroky.find(k => k.nadpis.startsWith('Obdélník')), s = { ...nic, v:OS.prazdny('mm') }, text = z => kurz.aktualni(rec,{ ...s,...z }).pokyn.text;
+  const rec = kurz.kapitoly.find(k => k.id === 'zaklady').kroky.find(k => k.nadpis.startsWith('Obdélník')), s = { ...nic, v:OS.prazdny('mm') }, text = z => kurz.aktualni(rec,{ ...s,...z }).pokyn.text;
   const bezi = { bezi:'obdelnik', ptam:'Protější roh, nebo rozměry 4000,3000', od:[0,0], kurzor:[0,0] };
   a.equal(text({}),'Klikni na „Obdélník“ nebo napiš REC.'); a.equal(text({ psano:'rec' }),'Potvrď Enter.');
   a.equal(text({ bezi:'obdelnik', ptam:'První roh' }),'Klikni na první roh.'); a.equal(text({ bezi:'cara', ptam:'První bod' }),'Klikni na „Obdélník“ nebo napiš REC.');
