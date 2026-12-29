@@ -507,4 +507,7 @@ t('typ čáry: čára začíná i končí celou čárkou a rohy jsou plné, vzor
   const pas = OS.sablona(OS.prazdny()), Zp = { hl: 'Hydroizolace' }; let ploch = 0; // zaokrouhlení nesmí smyčku obdélníků zastavit na místě
   for (let i = 1; i <= 400; i++) OS.kresli(pas, [{ t: 'cara', b: [[50900.3 + i, 20000.1], [50000.7, 20014.3 + i / 7]], uz: false, ...Zp }], { cara() {}, text() {}, plocha() { ploch++; } }, [1, 0, 0, -1, 0, 0], { okno: [-1e6, -1e6, 1e6, 1e6], tisk: true, tlk: 1, lts: 6 + i / 97 }); a(ploch > 400 * 5, 'obdélníků je ' + ploch);
 });
+t('zařízení: telefon, tablet a počítač podle dotyku a kratší strany obrazovky, iPad se hlásí jako Mac', () => {
+  const D = require('../vykres/zarizeni.js').druhZarizeni, dotyk = { dotyku: 5, hruby: true };
+  for (const [ceka, o] of [['telefon', { ...dotyk, sirka: 390, vyska: 844 }], ['telefon', { ...dotyk, sirka: 932, vyska: 430 }], ['tablet', { ...dotyk, sirka: 820, vyska: 1180 }], ['tablet', { dotyku: 5, mac: true, sirka: 1194, vyska: 834 }], ['tablet', { ...dotyk, sirka: 600, vyska: 960 }], ['pocitac', { mac: true, sirka: 1440, vyska: 900 }], ['pocitac', { dotyku: 10, sirka: 1920, vyska: 1080 }], ['pocitac', { sirka: 1024, vyska: 500 }], ['pocitac', {}]]) a.equal(D(o), ceka, JSON.stringify(o)); });
 console.log(`\n${n} testů v pořádku`);

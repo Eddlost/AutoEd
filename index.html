@@ -2,7 +2,7 @@
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://*.workers.dev; form-action 'none'">
 <meta name="os-repo" content="Eddlost/AutoEd"><meta name="os-hlaseni" content="https://autoed-hlaseni.eddolostak.workers.dev">
-<title>AutoEd</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2213%22 fill=%22%231f2630%22/%3E%3Cpath d=%22M8 50h48%22 stroke=%22%233b82f6%22 stroke-width=%224%22 stroke-linecap=%22round%22/%3E%3Ctext x=%2232%22 y=%2241%22 text-anchor=%22middle%22 font-family=%22Arial%2CHelvetica%2Csans-serif%22 font-weight=%22700%22 font-size=%2227%22 fill=%22%23fff%22%3E%3Ctspan fill=%22%238fb8ff%22%3Ec%3C/tspan%3EED%3C/text%3E%3C/svg%3E">
+<script src="vykres/zarizeni.js"></script><title>AutoEd</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2213%22 fill=%22%231f2630%22/%3E%3Cpath d=%22M8 50h48%22 stroke=%22%233b82f6%22 stroke-width=%224%22 stroke-linecap=%22round%22/%3E%3Ctext x=%2232%22 y=%2241%22 text-anchor=%22middle%22 font-family=%22Arial%2CHelvetica%2Csans-serif%22 font-weight=%22700%22 font-size=%2227%22 fill=%22%23fff%22%3E%3Ctspan fill=%22%238fb8ff%22%3Ec%3C/tspan%3EED%3C/text%3E%3C/svg%3E">
 <style id="vzhled">
 *{box-sizing:border-box;margin:0}:root{--a:#2b323c;--b:#363f4b;--c:#434d5b;--l:#4c5766;--t:#dfe4e9;--s:#98a3ae;--m:#3b82f6}html,body{height:100%}body{display:grid;grid-template:38px 28px 1fr 30px 30px/140px 1fr 290px;overflow:hidden;background:var(--b);color:var(--t);font:12.5px/1.35 system-ui,sans-serif;user-select:none;-webkit-user-select:none;color-scheme:dark}
 button,select,input,textarea{font:inherit;color:inherit}button{border:0;background:none;border-radius:4px;padding:5px 9px;cursor:pointer;text-align:left}button:hover{background:var(--c)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--m);outline-offset:-1px}
@@ -78,18 +78,10 @@ dialog{margin:auto;border:1px solid var(--l);border-radius:10px;padding:20px 22p
     <path stroke="#78e4d1" d="M47 55V29M273 55V29M34 42H133M187 42H286M42 47L52 37M268 47L278 37"/>
     <g fill="#78e4d1" stroke="none" text-anchor="middle" font-family="monospace" font-size="12"><text x="160" y="46">4 800</text><text x="160" y="326">01  /  OBÝVACÍ POKOJ</text></g>
   </svg>
-</dialog><dialog id="telefon" aria-labelledby="telefonNadpis">
-  <svg viewBox="0 0 260 150" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round">
-    <path d="M50 8H210V112H50ZM20 128H240L228 142H32Z" stroke-width="3"/>
-    <path d="M78 92V34H182V92H140M112 92H78" stroke="#78e4d1" stroke-width="5"/>
-    <path d="M112 92V64A28 28 0 0 1 140 92M108 34H152M78 22H182M78 17V27M182 17V27" stroke="#78e4d1"/>
-  </svg>
-  <h1 id="telefonNadpis">AutoEd je pro počítač</h1>
-  <p>Půdorysy se v něm kreslí myší a klávesnicí, na telefon je to moc malé. Pošli si odkaz a otevři ho na počítači.</p>
-  <button id="poslatOdkaz">Poslat si odkaz</button>
-  <button id="kopirovatOdkaz">Zkopírovat odkaz</button>
-  <p id="odkazStav" role="status"></p>
-  <button id="presto">Přesto otevřít tady</button>
+</dialog><dialog id="tablet" aria-labelledby="tabletNadpis">
+  <h1 id="tabletNadpis">Na tabletu můžeš narazit na chyby</h1>
+  <p>AutoEd ještě není na tablet připravený. Vyzkoušet ho můžeš, nejlíp ale funguje na počítači s myší a klávesnicí.</p>
+  <form method="dialog"><button value="ok">Rozumím</button></form>
 </dialog><dialog id="okno"></dialog><input type="file" id="soubor" accept=".dxf,.dwg,.lin,.pat" multiple hidden><div id="tisk"></div>
 <script src="vykres/jadro.js"></script><script src="vykres/dxf.js"></script><script src="vykres/podpora.js"></script><script src="vykres/dwg.js"></script><script src="vykres/pdf.js"></script><script src="vykres/otvory.js"></script><script src="vykres/skica.js"></script><script src="vykres/znacky.js"></script><script src="vykres/pripominky.js"></script><script src="vykres/sablona.js"></script><script src="vykres/teren.js"></script><script src="pluginy/architektura.js"></script><script src="vykres/kresba.js"></script><script src="hlaseni/klient.js"></script><div id="duch" hidden aria-hidden="true"><i hidden></i><svg viewBox="0 0 28 34" width="28" height="34"><path d="M2 2L25 19L15 20L11 31Z" fill="#56dfc6" stroke="#071a23" stroke-width="2" stroke-linejoin="round"/></svg><div></div></div>
 <script src="vykres/pruvodce.js"></script><script src="vykres/app.js"></script>

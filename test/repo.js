@@ -32,6 +32,7 @@ t('stránka načítá jen skripty, které existují, a každý skript programu j
   const s = cti('index.html'), src = [...s.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]); a(src.length >= 8);
   for (const f of src) a(soubory.includes(f), 'index.html načítá ' + f + ', ale soubor není');
   for (const f of soubory.filter(q => /^vykres\/.+\.js$/.test(q))) a(src.includes(f), f + ' není načtený v index.html');
+  for (const m of cti('telefon.html').matchAll(/<(?:script|img|video|link)\b[^>]*\b(?:src|href|poster)="([^"]+)"/g)) if (!m[1].startsWith('telefon/ukazka.mp4')) a(soubory.includes(m[1]), 'telefon.html načítá ' + m[1] + ', ale soubor není');
   for (const m of s.matchAll(/<link\b[^>]*\bhref="([^"]+\.css)"/g)) a(soubory.includes(m[1]), 'index.html načítá ' + m[1] + ', ale soubor není');
 });
 
