@@ -413,8 +413,8 @@ t('šikmá kóta ukáže skutečnou délku, úhlová kóta úhel ve stupních', 
   const g = OS.uhlovaKota([0, 0], [1000, 0], [0, 0], [0, 1000], [3000, 3000], o), ob = g.find(e => e.t === 'oblouk'); blizko(ob.a1 - ob.a0, Math.PI / 2); a.equal(g.filter(e => e.t === 'cara').length, 4); // krátké úsečky: vynášecí čáry k oblouku a dvě čárky
 });
 const kurz = require('../vykres/pruvodce.js');
-t('průvodce má šest samostatných kapitol a u každého kroku pokyn, ukázku a kontrolu', () => {
-  a.deepEqual(kurz.kapitoly.map(k => k.id), ['zaklady','pudorys','nastaveni','automatizace','podklad','agent']);
+t('průvodce má sedm samostatných kapitol a u každého kroku pokyn, ukázku a kontrolu', () => {
+  a.deepEqual(kurz.kapitoly.map(k => k.id), ['prvni','zaklady','pudorys','nastaveni','automatizace','podklad','agent']);
   for (const k of kurz.kapitoly) {
     a(k.nazev.trim() && k.kroky.length);
     for (const krok of k.kroky) {
@@ -437,7 +437,7 @@ t('průvodce ukazuje jeden krátký pokyn a vybírá ho podle stavu programu', (
       a(kurz.aktualni(krok,{ ...nic,v }).pokyn.text,krok.nadpis);
     }
   }
-  const rec = kurz.kapitoly[0].kroky.find(k => k.nadpis.startsWith('Obdélník')), s = { ...nic, v:OS.prazdny('mm') }, text = z => kurz.aktualni(rec,{ ...s,...z }).pokyn.text;
+  const rec = kurz.kapitoly.find(k => k.id === 'zaklady').kroky.find(k => k.nadpis.startsWith('Obdélník')), s = { ...nic, v:OS.prazdny('mm') }, text = z => kurz.aktualni(rec,{ ...s,...z }).pokyn.text;
   const bezi = { bezi:'obdelnik', ptam:'Protější roh, nebo rozměry 4000,3000', od:[0,0], kurzor:[0,0] };
   a.equal(text({}),'Klikni na „Obdélník“ nebo napiš REC.'); a.equal(text({ psano:'rec' }),'Potvrď Enter.');
   a.equal(text({ bezi:'obdelnik', ptam:'První roh' }),'Klikni na první roh.'); a.equal(text({ bezi:'cara', ptam:'První bod' }),'Klikni na „Obdélník“ nebo napiš REC.');
@@ -498,6 +498,9 @@ t('list ze souboru jde přejmenovat a uložit', () => {
   const v = OS.prazdny(); v.listy.push({ nazev: 'Původní', w: 420, h: 297, x: 0, y: 0, prvky: [{ t: 'cara', hl: '0', b: [[0, 0], [100, 0]] }] }); const w = OS.cti(OS.zapis(v)), jm = w.listy.map(l => l.nazev); w.listy.at(-1).nazev = 'Půdorys 1NP';
   const t = OS.overZapis(w, OS.zapis(w)), x = OS.cti(t); a.deepEqual(x.listy.map(l => l.nazev), [...jm.slice(0, -1), 'Půdorys 1NP']); a.equal(x.listy.at(-1).prvky.length, 1); a(!t.includes('Původní'), 'staré jméno zůstalo v seznamu listů'); x.listy.at(-1).nazev = 'Řez'; a.equal(OS.cti(OS.zapis(x)).listy.at(-1).nazev, 'Řez');
 });
+t('zařízení: telefon, tablet a počítač podle dotyku a kratší strany obrazovky, iPad se hlásí jako Mac', () => {
+  const D = require('../vykres/zarizeni.js').druhZarizeni, dotyk = { dotyku: 5, hruby: true };
+  for (const [ceka, o] of [['telefon', { ...dotyk, sirka: 390, vyska: 844 }], ['telefon', { ...dotyk, sirka: 932, vyska: 430 }], ['tablet', { ...dotyk, sirka: 820, vyska: 1180 }], ['tablet', { dotyku: 5, mac: true, sirka: 1194, vyska: 834 }], ['tablet', { ...dotyk, sirka: 600, vyska: 960 }], ['pocitac', { mac: true, sirka: 1440, vyska: 900 }], ['pocitac', { dotyku: 10, sirka: 1920, vyska: 1080 }], ['pocitac', { sirka: 1024, vyska: 500 }], ['pocitac', {}]]) a.equal(D(o), ceka, JSON.stringify(o)); });
 t('změna měřítka výkresu přepočítá popisy mimo oblast měřítka a jde vrátit jedním krokem', () => {
   const v = OS.sablona(OS.prazdny()); v.meritko = 50; const txt = p => ({ t: 'text', hl: 'Popisky', p, v: 125, uhel: 0, s: 'A', zar: 0, svis: 0, styl: 'Standard' }); v.hladiny.set('Měřítko 1_20', { nazev: 'Měřítko 1_20', barva: 8, tl: .13, typ: 'Continuous', vid: true, zamek: false, tisk: false });
   v.zmen(v.model, [], [txt([0, 0]), txt([10000, 10000]), { t: 'cara', hl: 'Měřítko 1_20', uz: true, b: [[9000, 9000], [12000, 9000], [12000, 12000], [9000, 12000]] }]); const vysky = () => v.model.prvky.filter(e => e.t === 'text').map(e => e.v).sort((x, y) => x - y);

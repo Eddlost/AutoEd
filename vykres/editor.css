@@ -145,6 +145,11 @@ input::placeholder,#prikaz::placeholder {color:var(--s)}
   #uvod>svg {display:none}
   .pozvanka {padding:30px}
 }
+/* Upozornění na tabletu */
+#tablet {width:min(440px,92vw);border-radius:18px;padding:26px}
+#tablet h1 {font-size:23px;line-height:1.2;letter-spacing:-.5px;margin-bottom:10px}
+#tablet p {font-size:16px;line-height:1.5;color:#c4d2df;margin-bottom:20px}
+#tablet button {display:block;width:100%;padding:14px;font-size:16px;font-weight:650;text-align:center;background:var(--aktivni);color:#082626;border-radius:10px}
 #kompakt {
   grid-area:2/1;display:flex;align-items:center;gap:8px;padding:0 15px;
   background:#16202c;border-radius:0;color:var(--s);border-bottom:1px solid var(--linka)

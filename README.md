@@ -24,7 +24,7 @@ Program vznikl z mé frustrace při práci s jiným CAD softwarem. Jméno je vti
 
 ## Poprvé v AutoEd?
 
-V úvodním okně nebo přes **Průvodce** v horní liště si vyber jednu ze šesti kapitol. Začít můžeš základy kreslení, půdorysem a bloky, nastavením výkresu, automatizací, podkladem z PDF nebo kreslením s agentem. Každá kapitola má vlastní cvičnou záložku. Předání agentovi v ní probíhá jen jako místní simulace.
+V úvodním okně nebo přes **Průvodce** v horní liště si vyber jednu ze sedmi kapitol. Začni **Prvním půdorysem**: v osmi krocích nakreslíš místnost se stěnami, dveřmi, oknem a kótami a dáš ji do PDF. Další kapitoly jsou základy kreslení, půdorys a bloky, nastavení výkresu, automatizace, podklad z PDF a kreslení s agentem. Každá kapitola má vlastní cvičnou záložku. Předání agentovi v ní probíhá jen jako místní simulace.
 
 **Ukaž mi** přehraje pohyb myši, kliknutí i zadání kláves bez kreslení. Když začneš něco dělat, ukázka zmizí. Po dvou sekundách bez činnosti začne znovu. Pak si krok vyzkoušej sám. Například u místnosti klikni na první roh, posuň myš doprava nahoru a zadej `4000` → `Tab` → `3000` → `Enter`. Po splnění se objeví další krok. Můžeš také krok přeskočit, vrátit se nebo průvodce ukončit. K rozpracované kapitole se vrátíš ve stejném prohlížeči přes **Průvodce**.
 
@@ -102,6 +102,8 @@ Otevřený soubor zůstává v paměti celý. Při uložení se přepíše jen t
 | `vykres/kresba.js` | kreslení na obrazovku i do PDF |
 | `vykres/app.js` | příkazy, myš, klávesnice, panely a řízení průvodce |
 | `vykres/pruvodce.js` | kapitoly, dílčí pokyny, cvičné výkresy a přehrávání ukázek |
+| `vykres/zarizeni.js` | pozná telefon a tablet; telefon pošle na `telefon.html`, tablet dostane upozornění |
+| `telefon.html`, `telefon/` | uvítání na telefonu s odkazem na počítač a videem, které se stáhne jen na telefonu |
 | `vykres/editor.css` | rozvržení editoru, nástroje, knihovna a úvodní okno |
 | `hlaseni/` | tlačítko Nahlásit chybu a služba, která z hlášení založí issue ([návod](hlaseni/README.md)) |
 | `test/vykres.js` | `node test/vykres.js` |

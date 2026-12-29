@@ -116,12 +116,51 @@ const vyberWC = krok('Knihovna bloků · KN',[
 ] });
 const jeSirka = e => dvere(e) && root.OS.pruchodOtvoru(root.OS.otvor(e)) === 1250;
 const delkaKoty = e => Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1]);
+// Kroky, které jsou ve dvou kapitolách
+const pohyb = krok('Přibliž a posuň výkres',[
+  d('Otoč kolečkem myši.',{ model:[2500,1000], popis:'Otoč kolečkem' },null,{ info:'Na trackpadu štípni dvěma prsty.' }),
+  d('Stiskni kolečko a táhni.',{ model:[3700,1800], popis:'Drž kolečko a táhni' },s => s.zoom,{ info:'Na trackpadu drž Alt a táhni.' })
+],s => s.zoom && s.posun,{ vycentruj:true });
+const mistnost = sPrikazem('Místnost · MS','mistnost','Místnost','MS',[
+  d('Klikni na první roh.',bod(-2000,-1500),pta(/první roh/)),
+  ...dveHodnoty([2000,1500],'Posuň myš šikmo doprava nahoru.','šířku','4000','hloubku','3000',s => !!s.od)
+],prikaz('mistnost',e => !!root.OS.mistnost(e)));
+const steny = sPrikazem('Stěny se šrafou · SM','steny','Stěny','SM',[
+  d('Klikni na „Vytvořit“.',na('#okno button[value="ok"]','Vytvořit'),s => s.vidim('#okno #f_v'),{ info:'Tloušťka 300 mm a šrafa Zdivo už jsou nastavené.' })
+],prikaz('steny',e => e.t === 'srafa'),{ odbocky:[maMistnost,
+  d('V poli Šrafa vyber Zdivo.',na('#okno #f_v','Šrafa: Zdivo'),s => s.vidim('#okno #f_v') && s.hodnota('#f_v') === 'bez šrafy')] });
+const vlozDvere = sPrikazem('Dveře · DV','dvere','Dveře','DV',[
+  d('Klikni na spodní stěnu.',roh(.35,0),pta(/^Klikni na stěnu/)),
+  d('Klikni dovnitř místnosti, vlevo od dveří.',roh(.22,.3),pta(/^(Kam se|Na kterou)/),{ info:'Tím určíš směr otevírání a stranu závěsu.' })
+],prikaz('dvere',dvere),{ odbocky:[maMistnost] });
+const vlozOkno = sPrikazem('Okno · OK','okno','Okno','OK',[
+  d('Klikni na horní stěnu.',roh(.5,1),pta(/^Klikni na stěnu/)),
+  d('Klikni nad stěnu: tam bude značka okna.',roh(.5,1.3),pta(/^Na kterou stranu/))
+],prikaz('okno',e => root.OS.otvor(e)?.druh === 'OKNO'),{ odbocky:[maMistnost] });
+const autokoty = sPrikazem('Autokóty · AK','autokoty','Autokóty','AK',[
+  d('Klikni vlevo od místnosti.',bod(-3100,-600),pta(/^Začátek čáry/)),
+  d('Klikni vpravo od místnosti.',bod(3100,-600),pta(/^Konec čáry/),{ info:'Čára musí protnout obě stěny.' }),
+  d('Klikni pod místnost: tam budou kóty.',bod(0,-2500),pta(/^Kam s řetězcem/))
+],prikaz('autokoty',e => e.t === 'kota'));
 const kapitoly = [
+  { id:'prvni', nazev:'První půdorys', kroky:[
+    mistnost,
+    pohyb,
+    steny,
+    vlozDvere,
+    vlozOkno,
+    autokoty,
+    krok('Papír s rozpiskou',[
+      d('Dole klikni na „+ List“.',na('[data-akce="list"]')),
+      d('Klikni na „Vytvořit“.',na('#okno button[value="ok"]','Vytvořit'),s => s.vidim('#okno #f_mer'),{ info:'Papír A3 a měřítko 1:50 už jsou nastavené.' })
+    ],s => !s.l.model && s.l.prvky.some(e => e.t === 'vyrez'),{ odbocky:[maMistnost] }),
+    krok('Hotový výkres do PDF',[
+      d('Nahoře klikni na „Vytisknout PDF“.',na('[data-akce="pdf"]')),
+      d('Klikni na „Pokračovat“.',na('#okno button[value="ok"]','Pokračovat'),s => s.vidim('#okno #f_co'),{ info:'V okně tisku pak zvol Uložit jako PDF.' })
+    ],s => s.tisk,{ odbocky:[maList] })
+  ]},
   { id:'zaklady', nazev:'Základy kreslení', kroky:[
-    krok('Přibliž a posuň výkres',[
-      d('Otoč kolečkem myši.',{ model:[2500,1000], popis:'Otoč kolečkem' },null,{ info:'Na trackpadu štípni dvěma prsty.' }),
-      d('Stiskni kolečko a táhni.',{ model:[3700,1800], popis:'Drž kolečko a táhni' },s => s.zoom,{ info:'Na trackpadu drž Alt a táhni.' })
-    ],s => s.zoom && s.posun,{ vycentruj:true }),
+    pohyb,
     sPrikazem('Čára · L','cara','Čára','L',[
       d('Klikni na první bod.',bod(-3200,1300),pta(/^První bod/)),
       ...dveHodnoty([-500,2700],'Posuň myš šikmo doprava nahoru.','délku','3500','úhel','30',s => !!s.od),
@@ -175,28 +214,16 @@ const kapitoly = [
     ] })
   ]},
   { id:'pudorys', nazev:'Půdorys a bloky', kroky:[
-    sPrikazem('Místnost · MS','mistnost','Místnost','MS',[
-      d('Klikni na první roh.',bod(-2000,-1500),pta(/první roh/)),
-      ...dveHodnoty([2000,1500],'Posuň myš šikmo doprava nahoru.','šířku','4000','hloubku','3000',s => !!s.od)
-    ],prikaz('mistnost',e => !!root.OS.mistnost(e))),
-    sPrikazem('Stěny se šrafou · SM','steny','Stěny','SM',[
-      d('Klikni na „Vytvořit“.',na('#okno button[value="ok"]','Vytvořit'),s => s.vidim('#okno #f_v'),{ info:'Tloušťka 300 mm a šrafa Zdivo už jsou nastavené.' })
-    ],prikaz('steny',e => e.t === 'srafa'),{ odbocky:[maMistnost,
-      d('V poli Šrafa vyber Zdivo.',na('#okno #f_v','Šrafa: Zdivo'),s => s.vidim('#okno #f_v') && s.hodnota('#f_v') === 'bez šrafy')] }),
-    sPrikazem('Dveře · DV','dvere','Dveře','DV',[
-      d('Klikni na spodní stěnu.',roh(.35,0),pta(/^Klikni na stěnu/)),
-      d('Klikni dovnitř místnosti, vlevo od dveří.',roh(.22,.3),pta(/^(Kam se|Na kterou)/),{ info:'Tím určíš směr otevírání a stranu závěsu.' })
-    ],prikaz('dvere',dvere),{ odbocky:[maMistnost] }),
+    mistnost,
+    steny,
+    vlozDvere,
     krok('Asymetrické dveře',[
       d('Klikni na dveře.',{dvere:true,klik:true}),
       ...pole('Šířka průchodu','1250',vybrano(dvere),true),
       d('V poli Typ vyber „dvoukřídlé asymetrické“.',na('#vlast select[aria-label="Typ"]','Typ: dvoukřídlé asymetrické'),vybrano(jeSirka),{ info:'Níž pak nastavíš křídla, nadsvětlík i ostění.' })
     ],s => s.nove.some(e => { const o = root.OS.otvor(e); return o?.typ === 'A' && root.OS.pruchodOtvoru(o) === 1250; }),
     { odbocky:[chybi('dveře',s => model(s).some(dvere))] }),
-    sPrikazem('Okno · OK','okno','Okno','OK',[
-      d('Klikni na horní stěnu.',roh(.5,1),pta(/^Klikni na stěnu/)),
-      d('Klikni nad stěnu: tam bude značka okna.',roh(.5,1.3),pta(/^Na kterou stranu/))
-    ],prikaz('okno',e => root.OS.otvor(e)?.druh === 'OKNO'),{ odbocky:[maMistnost] }),
+    vlozOkno,
     krok('Schody · SCH',[
       d('Klikni na šipku u Schodů.',na('#nastroje [data-dalsi~="schody"]','Šipka: tvary schodiště')),
       d('Vyber „Do L, kosé stupně“.',na('#varianty [data-v="s"]','Do L, kosé stupně'),s => s.vidim('#varianty [data-n="schody"]')),
@@ -270,11 +297,7 @@ const kapitoly = [
     ],s => s.tisk,{ odbocky:[maList] })
   ]},
   { id:'automatizace', nazev:'Automatizace', kroky:[
-    sPrikazem('Autokóty · AK','autokoty','Autokóty','AK',[
-      d('Klikni vlevo od místnosti.',bod(-3100,-600),pta(/^Začátek čáry/)),
-      d('Klikni vpravo od místnosti.',bod(3100,-600),pta(/^Konec čáry/),{ info:'Čára musí protnout obě stěny.' }),
-      d('Klikni pod místnost: tam budou kóty.',bod(0,-2500),pta(/^Kam s řetězcem/))
-    ],prikaz('autokoty',e => e.t === 'kota')),
+    autokoty,
     kotaZNabidky('Pokračování řetězce · DCO','kotaDal','Pokračovat v řetězci','DCO',[
       d('Klikni na pravý konec řetězce kót.',{kota:true,klik:true},pta(/^Na kterou kótu/)),
       d('Klikni na další měřený bod vpravo.',bod(3600,-1500),pta(/^Další bod řetězce/))
@@ -360,7 +383,7 @@ function priprav(v,id) {
     OS.podkladPdf(v,'Podklad Ukázka PDF',{w:170,h:110,prvky,obrazy:[],meritka:[],preskoceno:{}},'Standard');
     v.hladiny.set('Podklad',{...v.hladiny.get('0'),nazev:'Podklad',barva:8,zamek:true});
     p.push({t:'blok',spod:true,hl:'Podklad',nazev:'Podklad Ukázka PDF',p:[-3700,-2700],sx:40,sy:40,uhel:0,at:[]});
-  } else if (id !== 'pudorys') {
+  } else if (id !== 'pudorys' && id !== 'prvni') {
     const m = OS.vytvorMistnost(v,{w:4000,h:3000,m:50},[-2000,-1500],0,'Místnosti',{CISLO:'1.01',NAZEV:'Pokoj'});
     const hr = OS.stenyZMistnosti(v,[m],300);
     p.push({t:'srafa',hl:'Šrafy',hr,vzor:'Zdivo',rady:OS.radyVzoru('Zdivo',50),spod:true},

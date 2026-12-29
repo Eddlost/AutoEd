@@ -1560,7 +1560,7 @@ function nabidkaKurzu() {
   prehravac.stop();
   $('#volbaKapitol').replaceChildren(...Pruvodce.kapitoly.map((k,i) => {
     const p = postup[k.id], n = k.kroky.length;
-    const info = !p ? n+' kroků' : rozpracovany(k) ? 'Pokračovat · '+(p.i+1)+'/'+n :
+    const info = !p ? (i ? '' : 'Začni tady · ')+n+' kroků' : rozpracovany(k) ? 'Pokračovat · '+(p.i+1)+'/'+n :
       p.splneno.length === n ? '✓ Znovu' : p.splneno.length+'/'+n+' · Znovu';
     return el('button',{onclick:() => spustKapitolu(k)},el('b',{textContent:'0'+(i+1)}),k.nazev,el('small',{textContent:info}));
   }));
@@ -1635,6 +1635,9 @@ nacti(novyVykres('mm'), 'Nový výkres', { prazdny: true }); snimek(); prikaz.fo
 (async () => { const z = await db(s => s.getAll()); await db(s => s.delete('posledni')); for (const d of z) if (d && d.t) try { otevriText(d.t, d.jmeno, { id: d.id || ++dokId, neulozeno: d.neulozeno, cviceni:d.cviceni }); Object.assign(dok, { cas: d.cas, zdroj: d.zdroj, vlastni: d.vlastni }); if (!d.id || d.t.length > 2e7) await zaloha(); } catch (e) { console.warn('záloha', e); } })().catch(() => {});
 let poprve = true;
 try { poprve = !localStorage.os_uvod; } catch { /* soukromé okno */ }
-if (poprve) $('#navod').click();
+// Tablet: jednou řekni, že na něj AutoEd není připravený. Telefon se sem nedostane, pošle ho pryč zarizeni.js.
+const uvitej = () => { if (poprve) $('#navod').click(); else prikaz.focus(); };
+let tabletVi = document.documentElement.dataset.zarizeni !== 'tablet'; try { tabletVi = tabletVi || !!localStorage.os_tablet; } catch { /* soukromé okno */ }
+if (tabletVi) { if (poprve) uvitej(); } else { const d = $('#tablet'); d.onclose = () => { if (d.returnValue === 'ok') try { localStorage.os_tablet = '1'; } catch { /* soukromé okno */ } uvitej(); }; d.showModal(); }
 nactiMoje(); if (OS.hlaseni && OS.hlaseni.nastav) OS.hlaseni.nastav({ stav: () => ({ prvku: V.model.prvky.length, listu: V.listy ? V.listy.length : 0 }) }); window.OSapp = { get lekce() { return lekce; }, get stopa() { return stopa.slice(); }, doky, predej, naPredani: null, pripoj: (d, h) => pripoj(d, h, d.vlastni), hlidej, otevriHandle, uloz, vlozMuj, upravBlok, konecBloku, get moje() { return mojeB; }, get dyn() { return dyn; }, get sledovane() { return sledovane; }, get horky() { return horky; }, get drzPsani() { return drzPsani; }, get ceka() { return ceka; }, get prehra() { return prehra && { zbyva: prehra.skryte.size, celkem: prehra.n, kurzor: prehra.kurzor }; }, get ramecek() { return ramecek; }, pohled: () => pohledy.get(L), kresli, zmena, prehraj, get cil() { return cil; }, get chyceny() { return chyceny; }, get V() { return V; }, get L() { return L; }, get vyber() { return vyber; }, spust, prejdi, otevriText, pripravTisk, naPx, ukazVse, zapis: () => OS.zapis(V), nastavMer };
 })();
