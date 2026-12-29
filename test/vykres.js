@@ -547,6 +547,11 @@ const domekKot = (jed = 'mm', uhel = 0) => { // stěna 300 se zateplením 160 d�
   const koty = [kota(0, 1710), kota(1710, 3210, { text: '<>\\X1200(1200)' }), kota(3210, 7160), kota(0, 7160, { p: f([0, 2000]) })]; v.zmen(v.model, [], [...steny, okno, ...koty]); return { v, okno, steny, koty, f, U, kota };
 };
 const koty = v => v.model.prvky.filter(e => e.t === 'kota').map(e => v.textKoty(e).join('/')), pozor = v => OS.vsechnaVarovani(v).map(q => q.duvod), D = OS.DUVODY_KOT, KOTY0 = ['1710', '1500/1200(1200)', '3950', '7160'];
+t('zateplený otvor nahrazený užším bez zateplení: kóty na líci zateplení zůstanou a jdou s novým otvorem dál', () => {
+  for (const jed of ['mm', 'm']) for (const u of [0, Math.PI / 2, .7]) { const { v, okno, U } = domekKot(jed, u), novy = { ...OS.vytvorOtvor(v, { ...OS.VYCHOZI_OTVOR.OKNO, s: 1500, v: 1200, par: 1200, t: 160, m: 0, d: 900 }, okno.p, u, H), puvodni: okno.hnd }, w0 = koty(v);
+    v.zmen(v.model, [okno], [novy]); a.deepEqual(koty(v), w0, 'nahrazení míry nezmění'); a.deepEqual(pozor(v), []); const n = v.model.prvky.find(e => OS.otvor(e)), c = -100 * U;
+    v.zmen(v.model, [n], [OS.preved(n, OS.M.posun(c * Math.cos(u), c * Math.sin(u)))]); a.deepEqual(pozor(v), []); a.deepEqual(koty(v).map(x => x.split('/')[0].replace(/\D/g, '')), jed === 'mm' ? ['1610', '1500', '4050', '7160'] : ['161', '150', '405', '716'], 'po posunu'); }
+});
 t('okno 1500 → 1800: řetězec kót se přepočítá, celková kóta zůstane, Zpět vrátí všechno', () => {
   for (const u of [0, Math.PI / 2, .7]) { const { v, okno } = domekKot('mm', u); a.deepEqual(koty(v), KOTY0); v.zmen(v.model, [okno], [OS.upravOtvor(v, okno, { s: 1800 })]); a.deepEqual(koty(v), ['1560', '1800/1200(1200)', '3800', '7160']); a.deepEqual(pozor(v), []); a.equal(v.koty.zmenene.length, 3); v.zpet(); a.deepEqual(koty(v), KOTY0); v.vpred(); a.equal(koty(v)[1], '1800/1200(1200)'); }
   const m = domekKot('m'); m.v.zmen(m.v.model, [m.okno], [OS.upravOtvor(m.v, m.okno, { s: 1800 })]); a.deepEqual(koty(m.v).slice(0, 3), ['1,56', '1,80/1200(1200)', '3,80']); });

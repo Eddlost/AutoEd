@@ -47,6 +47,10 @@ const cil = (v, e, n, m, q, d) => {
   const s = (a[0] - q[0]) * d[0] + (a[1] - q[1]) * d[1]; return [q[0] + d[0] * s, q[1] + d[1] * s]; // hrana je jen delší nebo kratší: platí její poloha ve směru kóty
 };
 
+// Bod na ostění otvoru, který je teď napříč užší (bez zateplení, tenčí): nejbližší místo na stejné svislici. Míra kóty se nemění, jen odkud vede vynášecí čára.
+const naLic = (v, n, q, d, tol) => { const o = prostyOtvor(n); if (!o) return null; const F = osyOtvoru(n, o), U = 1 / v.naMm(), y = krat([q[0] - n.p[0], q[1] - n.p[1]], F.n) / U, pul = o.t / 2, iz = o.iz || 0, z = max(-pul - (o.izs === 'B' ? iz : 0), min(pul + (o.izs === 'B' ? 0 : iz), y)) - y, w = [q[0] + F.n[0] * z * U, q[1] + F.n[1] * z * U];
+  return abs(krat(F.c, d)) > .999 && mista(v, n, w, d, tol).some(m => m.k && m.k !== 'osa') ? w : null; };
+
 // ── varování ve výkresu: blok na hladině, která se netiskne. Kterou kótu hlídá, říkají polohy atributů A, B a P (kótovací čára), takže vazba přežije posun i uložení ──
 const atribut = (tag, s, p, k, styl = 'Standard') => ({ t: 'text', tag, s, p, v: 2.5 * k, uhel: 0, zar: 0, svis: 0, styl, ...Z0, tl: -2, skryty: true });
 const zalozZnacky = v => { // hladina a blok varování; patří do kroku historie, ať po Zpět nic nezůstane
@@ -104,14 +108,15 @@ const navazKoty = (v, list, pred, smaz, pridej, po, navic = []) => { // navic: d
   // Co se stalo s jedním bodem kóty: { al, kol: posun podél a napříč, op: bod by na prvku přestal ležet, pochyb } | { duvod } | null = beze změny
   const bod = (q, d, T = tol) => {
     const N = [-d[1], d[0]], posun = (e, n, m) => { const c = cil(v, e, n, m, q, d); if (!c) return { hne: true, neni: true, tvar: /^[zu]/.test(m.k || '') }; const w = [c[0] - q[0], c[1] - q[1]], al = w[0] * d[0] + w[1] * d[1], kol = w[0] * N[0] + w[1] * N[1]; if (m.sikma) return { hne: hypot(al, kol) > eps, neni: true };
-      const op = !mista(v, n, [q[0] + d[0] * al, q[1] + d[1] * al], d, T).length; return { al, kol, op, hne: abs(al) > eps || op }; };
+      const op = !mista(v, n, [q[0] + d[0] * al, q[1] + d[1] * al], d, T).length; if (op && m.k && !mista(v, n, c, d, T).length) { const l = naLic(v, n, c, d, T); if (l) return { al, kol: 0, lic: krat([l[0] - q[0], l[1] - q[1]], N), op: false, hne: true, otvor: true }; }
+      return { al, kol, op, hne: abs(al) > eps || op }; };
     const h = []; for (const [e, n] of uZmen(q)) { const M0 = mista(v, e, q, d, T), s = sila(M0); for (const m of M0) if (m.sila === s) h.push({ sila: s, otvor: !!m.k, ...posun(e, n, m) }); } // u jednoho prvku rozhoduje jeho hrana, ne konec
     const hne = h.filter(x => x.hne), stoji = h.filter(x => !x.hne); let drzi = null; const opora = () => drzi ?? (drzi = max(sila(stoji), uStoji(q).reduce((s, e) => max(s, sila(mista(v, e, q, d, T))), 0)));
     if (hne.length) {
       if (hne.some(x => x.otvor && x.op) && opora()) return { duvod: 'nejasne' }; // otvor bod opustil a zůstalo tam něco jiného: to není důkaz, že kóta pořád sedí
       if (opora()) return hne.every(x => !x.neni && abs(x.al) <= eps) ? null : opora() > sila(hne) ? { al: 0, kol: 0, pochyb: true } : { duvod: 'nejasne' };
       if (hne.some(x => x.tvar)) return { duvod: 'tvar' }; if (hne.some(x => x.neni)) return uNovych(q).some(([, n]) => mista(v, n, q, d, T).length) ? null : { duvod: 'tvar' };
-      return hne.some(x => abs(x.al - hne[0].al) > eps || abs(x.kol - hne[0].kol) > eps) ? { duvod: 'nejasne' } : hne[0];
+      return hne.some(x => abs(x.al - hne[0].al) > eps || abs(x.kol - hne[0].kol) > eps || abs((x.lic || 0) - (hne[0].lic || 0)) > eps) ? { duvod: 'nejasne' } : hne[0];
     }
     if (h.length) return stoji.every(x => abs(x.kol - h[0].kol) <= eps) && !uStoji(q).some(e => mista(v, e, q, d, T).length) ? h[0] : null; // hnul se jen napříč a bod na něm pořád leží
     const pry = uPryc(q).filter(e => mista(v, e, q, d, T).length), byl = naOtvoru(v, pry, q, d, T); if (byl && naOtvoru(v, [...uStoji(q), ...uNovych(q).map(w => w[1])], q, d, T) !== byl) return { duvod: 'smazano' };
@@ -127,7 +132,7 @@ const navazKoty = (v, list, pred, smaz, pridej, po, navic = []) => { // navic: d
     const { d } = v.osaKoty(e), N = [-d[1], d[0]], A = bod(e.a, d), B = bod(e.b, d), nic = { al: 0, kol: 0 }, x = A || nic, y = B || nic, L0 = delka(v, e), n = kopie(e); let duvod = x.duvod || y.duvod || (uZmen(e.a).some(w => pribylDil(v, w[0], w[1], e, d, tol)) ? 'nejasne' : null);
     if (!duvod) { const L1 = L0 + y.al - x.al, op = x.op || y.op; // délka v původním směru, ať se pozná prohození i u šikmé kóty
       if (op && abs(x.kol - y.kol) > eps) duvod = 'napric'; else if (x.pochyb && abs(y.al) > eps || y.pochyb && abs(x.al) > eps) duvod = 'nejasne'; else if (L0 * L1 <= 0 || abs(L1) < tol) duvod = 'prohozeni'; else if (abs(L1 - L0) > eps && e.text && !e.text.includes('<>')) duvod = 'rucne';
-      for (const [k, z] of [['a', x], ['b', y]]) n[k] = [e[k][0] + d[0] * z.al + (op ? N[0] * z.kol : 0), e[k][1] + d[1] * z.al + (op ? N[1] * z.kol : 0)];
+      for (const [k, z] of [['a', x], ['b', y]]) { const w = z.lic ?? (op ? z.kol : 0); n[k] = [e[k][0] + d[0] * z.al + N[0] * w, e[k][1] + d[1] * z.al + N[1] * w]; }
       if (op && !duvod && [[n.a, x], [n.b, y]].some(([q]) => !zmen.some(([, w]) => mista(v, w, q, d, tol).length))) duvod = 'napric'; }
     // text pod čarou: výška a parapet otvoru, který kóta měří celý. Přepíše se, jen když je vazba jistá a dosud seděl.
     if (e.text && !duvod && vysky.size) for (const w of uZmen(e.a)) { if (!vysky.has(w)) continue; const c = e.text.split('\\X'), s = w[0]; if (!/\d/.test(c[1] || '') || !celyOtvor(v, s, e, d, tol)) continue; if (c[1].trim() !== OS.vyskaOtvoru(OS.otvor(s)) || jine(e.a, d, tol, s) || jine(e.b, d, tol, s)) duvod = 'podtext'; else n.text = [c[0], OS.vyskaOtvoru(OS.otvor(w[1])), ...c.slice(2)].join('\\X'); }
