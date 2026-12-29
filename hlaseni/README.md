@@ -7,6 +7,7 @@ Uživatel klikne v horní liště na **Nahlásit chybu**, napíše jednu větu a
 - Text, který uživatel napíše.
 - Snímek, jen když ho uživatel sám přidá: tlačítkem **Vyfotit výkres**, vložením ze schránky, přetažením nebo výběrem souboru. Uživatel ho vidí a tažením v něm označí místo. Klik bez tažení udělá kroužek. Snímek je veřejný. Program ho před odesláním zmenší na 1600 px a 400 kB a převede na JPEG, tím z něj odstraní i skryté údaje fotky.
 - Když nechá zaškrtnuté „Technické údaje“: adresu stránky, prohlížeč, velikost okna, jazyk, počet prvků a listů, posledních 15 příkazů a posledních 5 chyb programu. Uživatel to vidí v části „Co se odešle s textem“.
+- Z tabletu a telefonu navíc slovo `tablet` nebo `telefon`. AutoEd ho určí v prohlížeči podle dotyku a velikosti obrazovky, nic si kvůli tomu neukládá. Uživatel to vidí v části „Co se odešle s textem“. Služba z něj udělá štítek, jiná slova nepřijme.
 - Soubor s výkresem, jeho název ani cesty k souborům se neposílají.
 
 Síť se použije jen po odeslání hlášení a pro zjištění stavu vlastních hlášení (veřejné GitHub API). Kreslicí kód ve složce `vykres/` na síť nesmí. To hlídá `test/vykres.js`.
@@ -40,6 +41,16 @@ Na pořadí sloučení a nasazení nezáleží. Dokud běží starší služba, 
 5. Otevři `https://ADRESA-SLUŽBY/snimek/00000000000000000000000000000000.jpg`. Nová verze odpoví „Snímek neexistuje.“, stará „Neznámá adresa.“
 
 Token, proměnné ani práva se nemění.
+
+## Nasazení verze se štítky tablet a telefon
+
+Na pořadí sloučení a nasazení nezáleží. Dokud běží starší služba, hlášení odejde bez štítku.
+
+1. Na GitHubu založ štítky `tablet` a `telefon` (Issues → Labels). Když chybí, hlášení se založí i bez nich.
+2. Na dash.cloudflare.com otevři Workers & Pages → `autoed-hlaseni` → Edit code. Smaž starý kód, vlož celý obsah `sluzba.mjs` z větve `main` a klikni na Deploy.
+3. Pošli z tabletu nebo telefonu zkušební hlášení, zkontroluj štítek a issue zavři.
+
+Token, proměnné, práva ani KV se nemění.
 
 ## Snímky
 

@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="cs" data-telefon><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; media-src 'self' file:; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; media-src 'self' file:; connect-src https://api.github.com https://*.workers.dev; form-action 'none'">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#111922">
+<meta name="os-repo" content="Eddlost/AutoEd"><meta name="os-hlaseni" content="https://autoed-hlaseni.eddolostak.workers.dev">
 <title>AutoEd</title>
-<link rel="stylesheet" href="telefon/telefon.css"><script src="vykres/zarizeni.js"></script></head>
+<link rel="stylesheet" href="hlaseni/okenko.css"><link rel="stylesheet" href="telefon/telefon.css"><script src="vykres/zarizeni.js"></script></head>
 <body><main>
   <div class="znacka">AutoEd</div>
   <h1>AutoEd je zatím jen pro větší obrazovky</h1>
@@ -17,4 +18,5 @@
   <button id="poslatOdkaz" type="button">Poslat si odkaz</button>
   <p id="odkazStav" role="status"></p>
   <a id="naPocitaci" class="tlacitko" href="./" hidden>Otevřít AutoEd</a>
-</main><script src="telefon/telefon.js"></script></body></html>
+  <button id="napsat" type="button">Něco tu nefunguje? Napiš nám</button>
+</main><script src="hlaseni/klient.js"></script><script src="telefon/telefon.js"></script></body></html>

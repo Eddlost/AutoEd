@@ -7,5 +7,6 @@
     try { await navigator.share({ title: 'AutoEd', url: odkaz }); }
     catch (e) { if (e.name === 'AbortError') return; try { await navigator.clipboard.writeText(odkaz); stav.textContent = 'Odkaz je zkopírovaný. Vlož ho třeba do zprávy sobě.'; } catch { stav.textContent = 'Odkaz si opiš: ' + odkaz; } }
   };
+  document.querySelector('#napsat').onclick = () => OS.hlaseni.otevri();
   document.querySelector('#naPocitaci').hidden = document.documentElement.dataset.zarizeni === 'telefon'; // kdo stránku otevřel na počítači, dostane cestu do programu
 }
