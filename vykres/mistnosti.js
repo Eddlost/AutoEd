@@ -93,7 +93,7 @@ const navazMistnosti = (v, list, pred, smaz, pridej, po) => {
     if (hnuta) { if (!s || s.w !== m.w || s.h !== m.h || abs(p.uhel - e.uhel) > 1e-9) continue; // rozměr nebo natočení změnil ten, kdo mění výkres
       const A = opora(v, p, pred), B = opora(v, e, po); if (B.reduce((x, y) => x + y, 0) >= A.reduce((x, y) => x + y, 0) - .01) continue; } // místnost jela se stěnami
     if (abs(p.sx - 1) > 1e-9 || abs(p.sy - 1) > 1e-9) { const A = opora(v, { ...p, sy: 1 }, pred), B = opora(v, { ...p, sy: 1 }, po); if (A.some((x, i) => abs(x - B[i]) > .01)) pozor.set(e, 'tvar'); continue; }
-    const q = zmenaMistnosti(v, p, z); if (!q) continue; const a = atr(p, 'PLOCHA'), rucne = a && a.s.trim() && abs(parseFloat(a.s.replace(/\s(?=\d)/g, '').replace(',', '.')) - s.w * s.h / 1e6) > .0051;
+    const q = zmenaMistnosti(v, p, z); if (!q) continue; const a = atr(p, 'PLOCHA'), rucne = a && a.s.trim() && !(abs(parseFloat(a.s.replace(/\s(?=\d)/g, '').replace(',', '.')) - s.w * s.h / 1e6) <= .0051); // „cca 12 m²“ nebo „?“ číslem nezačíná, je tedy ruční
     const duvod = q.duvod || (rucne ? 'rucne' : v.hladina(e.hl).zamek ? 'zamek' : null); if (duvod) { pozor.set(e, duvod); continue; }
     const r = q.r, n = OS.upravMistnost(v, p, { w: r[2] - r[0], h: r[3] - r[1], p: naVykres(v, p, [r[0], r[1]]) }); if (a && !a.s.trim()) atr(n, 'PLOCHA').s = a.s; if (n.nazev === e.nazev && vzd(n.p, e.p) < 1e-6) continue;
     n.hl = e.hl; if (e.puvodni) n.puvodni = e.puvodni; nahrad.set(e, n); navic.set(p, n); const i = pridej.indexOf(e); if (i >= 0) pridej[i] = n; info.zmenene.push([p, n]);
