@@ -494,6 +494,12 @@ t('list, jehož blok někdo označil za změněný, se neuloží dvakrát', () =
   for (const n of ['A', 'B']) { const l = w.listy.find(q => q.nazev === n), b = w.bloky.get(l.blok); w.zmen(l, l.prvky, [{ t: 'kruh', hl: '0', s: [5, 5], r: 3 }, { t: 'kruh', hl: '0', s: [9, 9], r: 4 }]); if (b) w.bloky.set(l.blok, { ...b, prvky: l.prvky, zm: true, puv: b.prvky.map(e => e.z).filter(Boolean) }); }
   const x = OS.cti(OS.overZapis(w, OS.zapis(w))); for (const n of ['A', 'B']) a.deepEqual(x.listy.find(q => q.nazev === n).prvky.map(e => e.t), ['kruh', 'kruh']);
 });
+t('smazaná a znovu založená hladina se uloží jen jednou a s novými vlastnostmi', () => {
+  const jmena = s => { const r = s.split(/\r?\n/), o = []; for (let i = 0; i + 1 < r.length; i += 2) if (r[i].trim() === '0' && r[i + 1] === 'LAYER') { while (r[i].trim() !== '2') i += 2; o.push(r[i + 1]); } return o; }, nova = (n, o) => ({ nazev: n, barva: 5, tl: .6, typ: 'Continuous', vid: true, zamek: false, tisk: true, zm: true, ...o });
+  const v = OS.prazdny('mm'); for (const n of [...v.hladiny.keys()]) if (n !== '0') v.hladiny.delete(n); v.hladiny.set('Šrafy', nova('Šrafy')); v.hladiny.set('Moje', nova('Moje', { barva: '#102030' }));
+  const s = OS.zapis(v), j = jmena(s); a.equal(new Set(j).size, j.length, 'hladina je v souboru dvakrát: ' + j); const w = OS.cti(s); a.equal(w.hladiny.get('Šrafy').barva, 5); a.equal(w.hladiny.get('Šrafy').tl, .6); a.equal(w.hladiny.get('Moje').barva, '#102030'); a.deepEqual(jmena(OS.zapis(w)), j, 'druhé uložení změnilo seznam hladin');
+  const p = OS.cti(s); p.prejmenujHladinu('Šrafy', 'Výplně'); p.hladiny.set('Šrafy', nova('Šrafy', { barva: 3 })); const q = OS.cti(OS.zapis(p)), k = jmena(OS.zapis(p)); a.equal(new Set(k).size, k.length); a.equal(q.hladiny.get('Výplně').barva, 5); a.equal(q.hladiny.get('Šrafy').barva, 3);
+});
 t('list ze souboru jde přejmenovat a uložit', () => {
   const v = OS.prazdny(); v.listy.push({ nazev: 'Původní', w: 420, h: 297, x: 0, y: 0, prvky: [{ t: 'cara', hl: '0', b: [[0, 0], [100, 0]] }] }); const w = OS.cti(OS.zapis(v)), jm = w.listy.map(l => l.nazev); w.listy.at(-1).nazev = 'Půdorys 1NP';
   const t = OS.overZapis(w, OS.zapis(w)), x = OS.cti(t); a.deepEqual(x.listy.map(l => l.nazev), [...jm.slice(0, -1), 'Půdorys 1NP']); a.equal(x.listy.at(-1).prvky.length, 1); a(!t.includes('Původní'), 'staré jméno zůstalo v seznamu listů'); x.listy.at(-1).nazev = 'Řez'; a.equal(OS.cti(OS.zapis(x)).listy.at(-1).nazev, 'Řez');
