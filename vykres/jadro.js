@@ -505,12 +505,12 @@ const uchopy0 = e => {
 
 // Kóty na stejné kótovací čáře, které mají s bodem k ('a' nebo 'b') kóty e společný konec: [[kóta, p => nová kóta]]. Měřený bod souseda se posune
 // stejně podél čáry; když leží na stejném místě, posune se celý. Celková kóta na jiné čáře do řetězce nepatří.
-const sousedniKoty = (prvky, e, k, tol = 1e-6) => {
-  const osa = q => Vykres.prototype.osaKoty(q), O = osa(e), d = O.d, K = k === 'a' ? O.A : O.B, o = [];
-  for (const q of prvky) { if (q === e || q.t !== 'kota') continue; const R = osa(q); if (abs(d[0] * R.d[1] - d[1] * R.d[0]) > 1e-6) continue;
-    const j = vzd(R.A, K) <= tol ? 'a' : vzd(R.B, K) <= tol ? 'b' : null; if (!j) continue; const f = uchopy0(q).find(u => u[2] === 'bod' && u[0] === q[j])[1], w = q[j];
+const sousedniKoty = (prvky, e, k, tol = 1e-6) => { // soused = stejná hladina, stejná kótovací čára, společný konec a pokračování na druhou stranu. Když jich je víc, není jasné, který do řetězce patří, a nevrátí se žádný.
+  const osa = q => Vykres.prototype.osaKoty(q), O = osa(e), d = O.d, K = k === 'a' ? O.A : O.B, Z = k === 'a' ? O.B : O.A, smer = q => (q[0] - K[0]) * d[0] + (q[1] - K[1]) * d[1], o = [];
+  for (const q of prvky) { if (q === e || q.t !== 'kota' || q.hl !== e.hl) continue; const R = osa(q); if (abs(d[0] * R.d[1] - d[1] * R.d[0]) > 1e-6) continue;
+    const j = vzd(R.A, K) <= tol ? 'a' : vzd(R.B, K) <= tol ? 'b' : null; if (!j || smer(j === 'a' ? R.B : R.A) * smer(Z) >= 0) continue; const f = uchopy0(q).find(u => u[2] === 'bod' && u[0] === q[j])[1], w = q[j];
     o.push([q, vzd(w, e[k]) <= tol ? f : p => { const t = (p[0] - w[0]) * d[0] + (p[1] - w[1]) * d[1]; return f([w[0] + d[0] * t, w[1] + d[1] * t]); }]); }
-  return o;
+  return o.length === 1 ? o : [];
 };
 
 // Úhlová kóta mezi dvěma úsečkami: oblouk v té výseči, kde leží bod q, vynášecí čáry, čárky na koncích a úhel ve stupních
